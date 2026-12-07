@@ -111,7 +111,10 @@ Admetos (in the background), daily (`ensure_admetos_subscriptions` on
 Modal), and on demand (`python scripts/admetos_subscriptions.py [org]`).
 The manifest declares `events:subscribe` and every filter under
 `events.subscribes`, which is what an install grants. Every call to Admetos
-carries a `traceparent`.
+carries a `traceparent` and logs `admetos: <METHOD> <path> trace=<id> ->
+<status>`. A request from Admetos (a bus delivery, back-channel logout, a
+sign-in) continues the trace its own `traceparent` names
+(`admetos_bus.continue_trace`), so the calls it makes back are spans of it.
 
 **Verifying.** Header
 `admetos-signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>." + body)>`

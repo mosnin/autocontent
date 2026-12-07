@@ -28,8 +28,10 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -146,18 +148,53 @@ def subscription_endpoints(origin: str | None = None) -> dict[str, str]:
 # ------------------------------------------------------------------ tracing
 
 
-def traceparent() -> str:
-    """W3C trace context for an outbound call to Admetos: the current
-    OpenTelemetry span when one is recording, otherwise a new trace."""
+_TRACEPARENT = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
+
+# The trace a request from Admetos carried in (see continue_trace), for when
+# OpenTelemetry is off and so has no span to continue it.
+_inbound_trace: ContextVar[str | None] = ContextVar("admetos_inbound_trace", default=None)
+
+
+def trace_id_of(value: str | None) -> str | None:
+    """The trace id a valid traceparent names (version 00, non-zero ids)."""
+    m = _TRACEPARENT.match((value or "").strip().lower())
+    if not m or not m.group(1).strip("0") or not m.group(2).strip("0"):
+        return None
+    return m.group(1)
+
+
+def continue_trace(header: str | None) -> str:
+    """Join the trace a request from Admetos (a bus delivery, back-channel
+    logout, a sign-in) carries in its traceparent, so the calls Marketer makes
+    back to Admetos while handling it are spans of the same trace. A request
+    without one starts a trace. Returns the trace id, for log lines."""
+    trace_id = trace_id_of(header) or os.urandom(16).hex()
+    _inbound_trace.set(trace_id)
+    return trace_id
+
+
+def _otel_trace_id() -> str | None:
     try:
         from opentelemetry import trace  # noqa: PLC0415
 
         ctx = trace.get_current_span().get_span_context()
         if ctx.is_valid:
-            return f"00-{ctx.trace_id:032x}-{os.urandom(8).hex()}-01"
+            return f"{ctx.trace_id:032x}"
     except Exception:  # noqa: BLE001 - tracing must never break a call
         pass
-    return f"00-{os.urandom(16).hex()}-{os.urandom(8).hex()}-01"
+    return None
+
+
+def current_trace_id() -> str | None:
+    """The trace the current work belongs to: the recording OpenTelemetry
+    span, else the one a request from Admetos carried in."""
+    return _otel_trace_id() or _inbound_trace.get()
+
+
+def traceparent() -> str:
+    """W3C trace context for an outbound call to Admetos: a new span of the
+    current trace (current_trace_id), otherwise a new trace."""
+    return f"00-{current_trace_id() or os.urandom(16).hex()}-{os.urandom(8).hex()}-01"
 
 
 def trace_headers() -> dict[str, str]:
@@ -241,6 +278,22 @@ async def _default_send(method: str, url: str, **kw: Any) -> httpx.Response:
         return await client.request(method, url, **kw)
 
 
+async def _admetos_call(send: Send, method: str, url: str, **kw: Any) -> httpx.Response:
+    """Every call to Admetos: a traceparent (a new span of the current trace)
+    and one log line naming the call, its trace and its answer, so a failure
+    here can be found on the Admetos side."""
+    tp = traceparent()
+    kw["headers"] = {**(kw.get("headers") or {}), "traceparent": tp}
+    line = f"admetos: {method} {urlsplit(url).path} trace={trace_id_of(tp)}"
+    try:
+        res = await send(method, url, **kw)
+    except httpx.HTTPError as e:
+        log.warning("%s -> %s", line, type(e).__name__)
+        raise
+    log.info("%s -> %s", line, res.status_code)
+    return res
+
+
 _tokens: dict[str, tuple[str, float]] = {}
 
 
@@ -260,9 +313,9 @@ async def machine_token(cfg: BusConfig, org_id: str, scope: str, send: Send | No
         f"{quote(cfg.client_id, safe='')}:{quote(cfg.client_secret, safe='')}".encode()
     ).decode()
     try:
-        res = await send(
-            "POST", f"{cfg.issuer}/oauth2/token",
-            headers={"authorization": f"Basic {basic}", "accept": "application/json", **trace_headers()},
+        res = await _admetos_call(
+            send, "POST", f"{cfg.issuer}/oauth2/token",
+            headers={"authorization": f"Basic {basic}", "accept": "application/json"},
             data={"grant_type": "client_credentials", "org": org_id,
                   "resource": EVENTS_AUDIENCE, "scope": scope},
         )
@@ -331,8 +384,7 @@ async def ensure_subscriptions(
         auth = {"authorization": f"Bearer {token}", "accept": "application/json"}
 
         async def call(method: str, path: str, json: Any = None) -> httpx.Response:
-            return await send(method, f"{cfg.events_url}{path}",
-                              headers={**auth, **trace_headers()}, json=json)
+            return await _admetos_call(send, method, f"{cfg.events_url}{path}", headers=auth, json=json)
 
         listed = await call("GET", "/v1/subscriptions")
         if listed.status_code != 200:
@@ -394,7 +446,8 @@ async def ensure_subscriptions(
     except BusError as e:
         return EnsureResult(ok=False, reason=str(e))
     except Exception as e:  # noqa: BLE001 - background work never raises
-        log.warning("admetos.bus: ensure_subscriptions for %s failed: %s", org_id, type(e).__name__)
+        log.warning("admetos.bus: ensure_subscriptions for %s failed trace=%s: %s",
+                    org_id, current_trace_id(), type(e).__name__)
         return EnsureResult(ok=False, reason=type(e).__name__)
 
 

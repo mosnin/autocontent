@@ -32,6 +32,8 @@ async def accounts_events(
     auth = admetos.config()
     if cfg is None or auth is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+    # The bus's trace (its traceparent): calls back to Admetos below are spans of it.
+    trace_id = admetos_bus.continue_trace(request.headers.get("traceparent"))
     body = await request.body()
     if len(body) > MAX_EVENT_BYTES:
         raise HTTPException(413, "event too large")
@@ -45,7 +47,7 @@ async def accounts_events(
     except admetos_members.EventRefused as e:
         raise HTTPException(e.status, e.reason) from e
     except admetos_members.Ignored as e:
-        log.info("admetos.accounts: event ignored: %s", e)
+        log.info("admetos.accounts: event ignored trace=%s: %s", trace_id, e)
         return {"accepted": False, "ignored": str(e)}
 
     common = {"org_id": event.org_id, "subject": event.subject,

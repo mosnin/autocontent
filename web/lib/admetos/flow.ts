@@ -26,11 +26,34 @@ export class AdmetosError extends Error {
 type FetchLike = typeof fetch;
 const HTTP_TIMEOUT_MS = 10_000;
 
-/** W3C trace context for every outbound call, so Admetos can join our hop to its trace. */
-export function traceparent(): string {
+const TRACEPARENT = /^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/;
+
+/** The trace id a valid traceparent names (version 00, non-zero ids), or null. */
+export function traceIdOf(value: string | null | undefined): string | null {
+  const m = TRACEPARENT.exec((value ?? "").trim().toLowerCase());
+  return m && /[^0]/.test(m[1]!) && /[^0]/.test(m[2]!) ? m[1]! : null;
+}
+
+/**
+ * W3C trace context for one outbound call, so Admetos can join our hop to its
+ * trace: a new span of `parent`'s trace when it is valid, otherwise a new trace.
+ */
+export function traceparent(parent?: string | null): string {
   const hex = (n: number) =>
     Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
-  return `00-${hex(16)}-${hex(8)}-01`;
+  return `00-${traceIdOf(parent) ?? hex(16)}-${hex(8)}-01`;
+}
+
+/**
+ * `fetch` for work done on behalf of a request that arrived with `parent`
+ * (the issuer's redirect or back-channel call): each call goes out as a new
+ * span of that trace in place of a fresh one. Unchanged when `parent` is not
+ * a valid traceparent.
+ */
+export function fetchInTrace(parent: string | null | undefined, f: FetchLike = fetch): FetchLike {
+  if (!traceIdOf(parent)) return f;
+  return (input, init) =>
+    f(input, { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers)), traceparent: traceparent(parent) } });
 }
 
 // ----------------------------------------------------------------- encoding

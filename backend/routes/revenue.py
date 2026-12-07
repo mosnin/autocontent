@@ -546,6 +546,8 @@ async def scalar_events(
     event for any other org is acknowledged and ignored (a 4xx would only
     make the bus retry and dead-letter it). Redeliveries are no-ops."""
     source = scalar_source()
+    # The bus's trace (its traceparent): calls back to Admetos below are spans of it.
+    trace_id = admetos_bus.continue_trace(request.headers.get("traceparent"))
     cfg = admetos_bus.bus_config()
     if cfg is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the Scalar revenue source is not configured")
@@ -564,7 +566,7 @@ async def scalar_events(
     users = await pool.fetch(
         "select id from users where admetos_org_id = $1 limit 2", report.org_id)
     if len(users) != 1:
-        log.warning("revenue.scalar: org %s maps to %d accounts; ignored", report.org_id, len(users))
+        log.warning("revenue.scalar: org %s maps to %d accounts; ignored trace=%s", report.org_id, len(users), trace_id)
         return {"accepted": False, "ignored": "org is not mapped to exactly one account"}
     user_id = users[0]["id"]
     row, created = await repo.add_outcome(

@@ -17,6 +17,8 @@ import {
   sameOriginPath,
   sealFlow,
   startSignIn,
+  fetchInTrace,
+  traceIdOf,
   type Discovery,
 } from "@/lib/admetos/flow";
 
@@ -195,6 +197,29 @@ test("every outbound Admetos call carries a fresh W3C traceparent", async () => 
     seen.add(tp);
   }
   assert.equal(seen.size, calls.length);
+});
+
+test("a callback that arrives with a traceparent continues it on every call, each a new span", async () => {
+  resetDiscoveryCache();
+  const { flowCookie, flow } = await begin();
+  const { fetch, calls } = fakeFetch(issuerHandlers());
+  const inbound = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+  await completeSignIn({
+    config,
+    query: new URLSearchParams({ code: "c0de", state: flow.state }),
+    flowCookie,
+    fetchImpl: fetchInTrace(inbound, fetch),
+  });
+  assert.ok(calls.length >= 3);
+  const spans = new Set<string>();
+  for (const c of calls) {
+    const tp = (c.init?.headers as Record<string, string>).traceparent;
+    assert.equal(traceIdOf(tp), "4bf92f3577b34da6a3ce929d0e0e4736", c.url);
+    spans.add(tp.split("-")[2]!);
+  }
+  assert.equal(spans.has("00f067aa0ba902b7"), false);
+  assert.equal(spans.size, calls.length);
+  assert.equal(fetchInTrace("garbage", fetch), fetch);
 });
 
 test("callback refusals happen before any network call", async () => {

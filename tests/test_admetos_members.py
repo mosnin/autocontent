@@ -4,6 +4,7 @@ contract (ACCOUNTS_EVENT_DATA), and the route is absent while the bus is
 off. Behaviour against real rows: tests/integration/test_pg_admetos_members.py."""
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -107,3 +108,49 @@ def test_route_is_absent_while_the_bus_is_off(monkeypatch):
 
     client = TestClient(create_app(), raise_server_exceptions=False)
     assert client.post("/api/v1/admetos/events", content=b"{}").status_code == 404
+
+
+# --------------------------------------------------------- trace context
+
+INBOUND = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+
+
+async def test_calls_back_to_admetos_continue_the_inbound_trace(monkeypatch):
+    import contextvars
+
+    import httpx
+
+    seen: list[str] = []
+
+    async def send(method, url, **kw):
+        seen.append(kw["headers"]["traceparent"])
+        return httpx.Response(200, json={"access_token": "tok", "expires_in": 300},
+                              headers={"content-type": "application/json"})
+
+    cfg = admetos_bus.BusConfig(issuer="https://issuer.test", client_id="c", client_secret="s",
+                                events_url="https://events.test", secret_key=b"k" * 32)
+    monkeypatch.setattr(admetos_bus, "_otel_trace_id", lambda: None)
+    admetos_bus.reset_token_cache()
+
+    async def handle() -> str:
+        trace_id = admetos_bus.continue_trace(INBOUND)
+        await admetos_bus.machine_token(cfg, "org_1", "events:subscribe", send)
+        return trace_id
+
+    # Run as a request would: in a context of its own.
+    trace_id = await contextvars.copy_context().run(lambda: asyncio.ensure_future(handle()))
+    assert trace_id == "4bf92f3577b34da6a3ce929d0e0e4736"
+    assert len(seen) == 1
+    assert admetos_bus.trace_id_of(seen[0]) == trace_id
+    assert seen[0].split("-")[2] != "00f067aa0ba902b7"
+    # Nothing leaks past that request.
+    assert admetos_bus.current_trace_id() is None
+
+
+def test_a_missing_or_malformed_traceparent_starts_a_trace(monkeypatch):
+    import contextvars
+
+    monkeypatch.setattr(admetos_bus, "_otel_trace_id", lambda: None)
+    for bad in (None, "garbage", "00-00000000000000000000000000000000-00f067aa0ba902b7-01"):
+        trace_id = contextvars.copy_context().run(admetos_bus.continue_trace, bad)
+        assert len(trace_id) == 32 and trace_id != "4bf92f3577b34da6a3ce929d0e0e4736"

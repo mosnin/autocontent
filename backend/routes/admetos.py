@@ -76,6 +76,7 @@ async def start_session(
     request: Request, body: SessionStart, background: BackgroundTasks
 ) -> SessionStarted:
     cfg = _config_or_404()
+    trace_id = admetos_bus.continue_trace(request.headers.get("traceparent"))
     _require_client(request, cfg)
     try:
         ident = await admetos.verify_sign_in(
@@ -84,7 +85,7 @@ async def start_session(
         outcome = await admetos_repo.sign_in(cfg.issuer, ident)
     except admetos.AdmetosError as e:
         # Reason codes only; never token contents.
-        logger.info("admetos.sign_in_refused", extra={"reason": e.reason})
+        logger.info("admetos.sign_in_refused", extra={"reason": e.reason, "trace_id": trace_id})
         detail = e.reason if e.reason in _USER_FACING else "sign_in_refused"
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail) from e
     if outcome.linked:
@@ -112,14 +113,15 @@ class BackchannelLogout(BaseModel):
 @router.post("/backchannel-logout")
 async def backchannel_logout(request: Request, body: BackchannelLogout) -> dict[str, int]:
     cfg = _config_or_404()
+    trace_id = admetos_bus.continue_trace(request.headers.get("traceparent"))
     _require_client(request, cfg)
     try:
         target = await admetos.verify_logout_token(body.logout_token, cfg=cfg)
     except admetos.AdmetosError as e:
-        logger.info("admetos.logout_refused", extra={"reason": e.reason})
+        logger.info("admetos.logout_refused", extra={"reason": e.reason, "trace_id": trace_id})
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_request") from e
     if not await admetos_repo.consume_logout_jti(cfg.issuer, target.jti, target.acceptable_until):
-        logger.info("admetos.logout_refused", extra={"reason": "replay"})
+        logger.info("admetos.logout_refused", extra={"reason": "replay", "trace_id": trace_id})
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid_request")
     revoked = await admetos_repo.revoke(cfg.issuer, sid=target.sid, sub=target.sub)
     return {"revoked": revoked}
