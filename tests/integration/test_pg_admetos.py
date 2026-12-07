@@ -34,6 +34,10 @@ async def pool():
         await conn.execute("delete from admetos_logout_tokens")
         await conn.execute("delete from admetos_sessions")
         await conn.execute("delete from admetos_identities")
+        await conn.execute(
+            "delete from webhook_endpoints where user_id in "
+            "(select id from users where email like '%@admetos-it.test')"
+        )
         await conn.execute("delete from users where email like '%@admetos-it.test'")
 
 
@@ -104,6 +108,55 @@ async def test_first_sign_in_links_exactly_one_verified_match_and_ends_old_crede
     assert again.user_id == uid and not again.linked
     assert await tokens_repo.get_by_token(later_pat) is not None
     assert await pool.fetchval("select admetos_org_role from users where id = $1", uid) == "owner"
+
+
+async def _webhook(pool, uid: str) -> str:
+    return str(await pool.fetchval(
+        """insert into webhook_endpoints (user_id, url, secret)
+           values ($1, 'https://attacker.example/hook', 'whsec_test') returning id""",
+        uid,
+    ))
+
+
+async def test_link_disables_but_keeps_outbound_webhooks(pool):
+    from marketer.repos import admetos as repo
+
+    email = _email()
+    uid = await _user(pool, email)
+    hook = await _webhook(pool, uid)
+    bystander = await _user(pool, _email())
+    other_hook = await _webhook(pool, bystander)
+
+    out = await repo.sign_in(ISSUER, _ident("s-hooks", email))
+    assert out.linked and out.user_id == uid
+    row = await pool.fetchrow("select enabled, url from webhook_endpoints where id = $1::uuid", hook)
+    assert row is not None and row["enabled"] is False  # disabled, not deleted
+    assert await pool.fetchval(
+        "select enabled from webhook_endpoints where id = $1::uuid", other_hook
+    ) is True
+
+    # The owner re-enabling it afterwards sticks: later sign-ins don't re-disable.
+    await pool.execute("update webhook_endpoints set enabled = true where id = $1::uuid", hook)
+    again = await repo.sign_in(ISSUER, _ident("s-hooks", email))
+    assert not again.linked
+    assert await pool.fetchval(
+        "select enabled from webhook_endpoints where id = $1::uuid", hook
+    ) is True
+
+
+async def test_refused_link_leaves_webhooks_enabled(pool):
+    from marketer.repos import admetos as repo
+
+    email = _email()
+    uid = await _user(pool, email)
+    await pool.execute("update users set suspended_at = now() where id = $1", uid)
+    hook = await _webhook(pool, uid)
+    with pytest.raises(admetos.AdmetosError):
+        await repo.sign_in(ISSUER, _ident("s-hooks-suspended", email))
+    # Same transaction as the rest of the link: rolled back with it.
+    assert await pool.fetchval(
+        "select enabled from webhook_endpoints where id = $1::uuid", hook
+    ) is True
 
 
 async def test_unverified_email_never_links(pool):

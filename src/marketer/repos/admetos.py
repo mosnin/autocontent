@@ -42,8 +42,8 @@ async def sign_in(issuer: str, ident: Identity, *, now: datetime | None = None) 
     Linking by email happens only on a subject's FIRST sign-in, only for a
     verified address, and only when exactly one account has that address.
     Linking ends every earlier session and personal access token of that
-    account: whoever registered the address before its owner arrived through
-    Admetos keeps nothing.
+    account and disables its outbound webhooks: whoever registered the
+    address before its owner arrived through Admetos keeps nothing.
     """
     now = now or datetime.now(UTC)
     token = SESSION_PREFIX + secrets.token_urlsafe(32)
@@ -86,6 +86,13 @@ async def sign_in(issuer: str, ident: Identity, *, now: datetime | None = None) 
                 await conn.execute(
                     """update admetos_sessions set revoked_at = now()
                         where user_id = $1 and revoked_at is null""",
+                    user_id,
+                )
+                # Outbound webhooks are a standing data feed: one registered
+                # before the owner arrived would keep receiving their events.
+                # Disabled, not deleted, so the owner can review and re-enable.
+                await conn.execute(
+                    "update webhook_endpoints set enabled = false where user_id = $1 and enabled",
                     user_id,
                 )
             else:

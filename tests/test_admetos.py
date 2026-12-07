@@ -422,3 +422,109 @@ def test_backchannel_route_refuses_replay(monkeypatch, issuer):
                       json={"logout_token": issuer.logout_token(nonce="n")}, headers=headers)
     assert bad.status_code == 400
     assert revoked == [("sid_1", SUBJECT)]
+
+
+# ------------------------------------------------------------------ linking (repo, fake pool)
+
+
+class _FakeConn:
+    """Records every statement; answers the few lookups sign_in makes."""
+
+    def __init__(self, *, linked_subject=None, email_matches=("user_victim",)) -> None:
+        self.statements: list[str] = []
+        self.in_tx = False
+        self.tx_statements: list[str] = []
+        self._email_matches = list(email_matches)
+        self._linked_subject = linked_subject
+
+    def transaction(self):
+        conn = self
+
+        class _Tx:
+            async def __aenter__(self):
+                conn.in_tx = True
+
+            async def __aexit__(self, *exc):
+                conn.in_tx = False
+                return False
+
+        return _Tx()
+
+    def _record(self, sql: str) -> None:
+        sql = " ".join(sql.split())
+        self.statements.append(sql)
+        if self.in_tx:
+            self.tx_statements.append(sql)
+
+    async def execute(self, sql, *args):
+        self._record(sql)
+        return "UPDATE 1"
+
+    async def fetch(self, sql, *args):
+        self._record(sql)
+        return [{"id": i} for i in self._email_matches]
+
+    async def fetchval(self, sql, *args):
+        self._record(sql)
+        if "from admetos_identities where issuer" in sql:
+            return None  # first sign-in of this subject
+        if "from admetos_identities where user_id" in sql:
+            return self._linked_subject
+        return None  # suspended_at
+
+
+class _FakePool:
+    def __init__(self, conn: _FakeConn) -> None:
+        self.conn = conn
+
+    def acquire(self):
+        conn = self.conn
+
+        class _Acq:
+            async def __aenter__(self):
+                return conn
+
+            async def __aexit__(self, *exc):
+                return False
+
+        return _Acq()
+
+
+def _link_ident() -> admetos.Identity:
+    return admetos.Identity(
+        subject=SUBJECT, email="ada@example.com", email_verified=True, sid="sid_1",
+        org=admetos.Org(**ORG),
+    )
+
+
+async def test_link_disables_webhooks_with_pats_and_sessions_in_one_transaction(monkeypatch):
+    from marketer.repos import admetos as repo
+
+    conn = _FakeConn()
+
+    async def _pool():
+        return _FakePool(conn)
+
+    monkeypatch.setattr(repo, "get_pool", _pool)
+    out = await repo.sign_in("https://accounts.admetos.test", _link_ident())
+    assert out.linked and out.user_id == "user_victim"
+    tx = conn.tx_statements
+    webhooks = [s for s in tx if s.startswith("update webhook_endpoints set enabled = false")]
+    assert len(webhooks) == 1
+    assert not any(s.startswith("delete") for s in conn.statements)  # disabled, never deleted
+    assert any(s.startswith("update personal_access_tokens set revoked_at") for s in tx)
+    assert any(s.startswith("update admetos_sessions set revoked_at") for s in tx)
+
+
+async def test_no_link_leaves_webhooks_alone(monkeypatch):
+    from marketer.repos import admetos as repo
+
+    conn = _FakeConn(email_matches=())  # no match: a new account is created
+
+    async def _pool():
+        return _FakePool(conn)
+
+    monkeypatch.setattr(repo, "get_pool", _pool)
+    out = await repo.sign_in("https://accounts.admetos.test", _link_ident())
+    assert out.created and not out.linked
+    assert not any("webhook_endpoints" in s for s in conn.statements)

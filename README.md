@@ -138,7 +138,8 @@ before. Apply migration 0026 first.
   Clerk JWTs are refused; personal access tokens keep working.
 - A subject's first sign-in links to an existing account only by verified
   email with exactly one match, and ends that account's earlier sessions and
-  personal access tokens. There are no workspaces, so the token's `org` is
+  personal access tokens and disables (does not delete) its outbound
+  webhooks, all in one transaction. There are no workspaces, so the token's `org` is
   recorded on the user (`users.admetos_org_*`), refreshed each sign-in, and
   never grants the platform `admin` role.
 - Back-channel logout: `POST /api/auth/admetos/backchannel-logout`
