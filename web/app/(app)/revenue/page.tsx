@@ -7,14 +7,13 @@ import { BadgeCheck, CircleDollarSign, Footprints, Hourglass } from "lucide-reac
 
 import { DashHeading, DashPanel } from "@/components/hub/dashboard-kit";
 import { RunAttributionButton } from "@/components/revenue/actions";
-import { Cell, DataTable, EmptyCard, ProofBadge, Row, TextLink, ToneBadge, when } from "@/components/revenue/kit";
+import { Cell, DataTable, EmptyCard, ProofBadge, RecordLink, Row, TextLink, ToneBadge, when } from "@/components/revenue/kit";
 import { SquareStatsCards } from "@/components/square/stats-cards";
 import { api } from "@/lib/api";
 import {
   CHANNEL_LABEL,
   formatByCurrency,
   formatMinor,
-  shortRef,
   type RevenueOverview,
 } from "@/lib/revenue-client";
 
@@ -126,11 +125,10 @@ export default async function RevenuePage() {
           >
             {ov.campaigns.map((c) => (
               <Row key={`${c.campaign_urn}:${c.currency}`}>
-                <Cell className="max-w-[9rem] sm:max-w-[16rem]">
-                  <div className="truncate font-medium">{c.name || shortRef(c.campaign_urn)}</div>
-                  <div className="truncate font-mono text-[11px] text-muted-foreground">
-                    {shortRef(c.campaign_urn)}
-                  </div>
+                <Cell className="min-w-[9rem] max-w-[16rem] whitespace-normal">
+                  <RecordLink urn={c.campaign_urn} className="block break-words font-medium">
+                    {c.name || "Untitled campaign"}
+                  </RecordLink>
                 </Cell>
                 <Cell wide>
                   <ToneBadge tone="quiet">{CHANNEL_LABEL[c.channel] ?? c.channel}</ToneBadge>
@@ -149,15 +147,10 @@ export default async function RevenuePage() {
             ))}
           </DataTable>
         )}
-        {run ? (
-          <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
-            {run.limitations.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-            <li>
-              <TextLink href={`/revenue/runs/${run.id}`}>Evidence for every deal</TextLink>
-            </li>
-          </ul>
+        {run && ov.campaigns.length > 0 ? (
+          <p className="mt-4 text-xs text-muted-foreground">
+            <TextLink href={`/revenue/runs/${run.id}`}>See the evidence and limits for each deal</TextLink>
+          </p>
         ) : null}
       </DashPanel>
     </div>

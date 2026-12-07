@@ -74,12 +74,16 @@ export interface OutcomeEvidence {
   outcome_id: string;
   source_ref: string;
   state: "open" | "won" | "lost";
-  value_minor: number;
-  currency: string;
+  /** Null when the source gave no amount; see not_creditable. */
+  value_minor: number | null;
+  currency: string | null;
   attributed: boolean;
   campaign_urn: string | null;
   reason: string;
   evidence_level: "signed_source" | "api_reported";
+  source?: string;
+  /** Why a deal on the ledger can never be credited (no amount, a currency not counted). */
+  not_creditable?: string | null;
   chain: EvidenceStep[];
 }
 
@@ -101,6 +105,8 @@ export interface RunDetail extends RunSummary {
     limitations: string[];
   };
   campaign_names: Record<string, string>;
+  /** Title and source of each deal, by outcome id. Titles come from the source's card. */
+  outcome_meta?: Record<string, { source: string; title: string | null }>;
   reconciliation: { ok: boolean; issues: { code: string; entity_id: string; message: string }[] };
 }
 
@@ -116,6 +122,7 @@ export interface ConversionRow {
   approved_at: string | null;
   created_at: string;
   updated_at: string;
+  outcome_title?: string | null;
 }
 
 export interface AuditRow {
@@ -129,13 +136,22 @@ export interface AuditRow {
   created_at: string;
 }
 
+/** Minor-unit exponents that are not 2 (mirrors contracts.CURRENCY_EXPONENTS). */
+const CURRENCY_EXPONENT: Record<string, number> = {
+  JPY: 0, KRW: 0, BHD: 3, KWD: 3, OMR: 3, JOD: 3, TND: 3,
+};
+
 /** Integer minor units to a display amount. Never sums across currencies. */
-export function formatMinor(minor: number, currency = "USD"): string {
+export function formatMinor(minor: number | null, currency: string | null = "USD"): string {
+  if (minor == null || !currency) return "No amount";
+  const exp = CURRENCY_EXPONENT[currency] ?? 2;
+  const unit = 10 ** exp;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,
-    maximumFractionDigits: minor % 100 === 0 ? 0 : 2,
-  }).format(minor / 100);
+    minimumFractionDigits: minor % unit === 0 ? 0 : exp,
+    maximumFractionDigits: minor % unit === 0 ? 0 : exp,
+  }).format(minor / unit);
 }
 
 /** Every currency a run touched, formatted and joined; "$0" when none. */
@@ -174,16 +190,44 @@ export const REASON_LABEL: Record<string, string> = {
   conversion_consent_missing: "No conversion consent",
   evidence_missing: "Not attributed in the latest run",
   source_not_signed: "Source is not signed",
+  not_creditable: "Not creditable",
 };
 
-export function reasonLabel(code: string): string {
-  return REASON_LABEL[code] ?? code.replaceAll("_", " ");
+/** Why a deal is on the ledger but never credited. */
+export const NOT_CREDITABLE_LABEL: Record<string, string> = {
+  no_amount: "The deal has no amount",
+  currency_unsupported: "Its currency is not counted",
+  amount_not_exact: "Its amount is not exact",
+};
+
+export const SOURCE_NAME: Record<string, string> = { scalar: "Scalar", api: "the API" };
+
+/** Where a record lives. Marketer's own campaigns open here; records in
+ * other Admetos apps open through the platform resolver. */
+export function recordHref(urn: string): string | null {
+  const p = urn.split(":");
+  if (p.length < 5 || p[0] !== "urn" || p[1] !== "admetos") return null;
+  const id = p.slice(4).join(":");
+  if (p[2] === "marketer") {
+    if (p[3] === "ad_campaign") return `/ads/campaigns/${id}`;
+    if (p[3] === "article") return `/articles/${id}`;
+    if (p[3] === "campaign") return `/campaigns/${id}`;
+    if (p[3] === "video") return "/library";
+  }
+  return `https://accounts.admetos.org/l/${urn}`;
 }
 
-/** The last path segment of a URN, short enough for a table cell. */
-export function shortRef(ref: string): string {
-  const parts = ref.split(":");
-  return parts.length >= 5 ? `${parts[3]} ${parts.slice(4).join(":").slice(0, 12)}` : ref.slice(0, 18);
+/** The kind of record a URN names, in words ("deal", "contact"). */
+export function recordKind(urn: string): string {
+  const kind = urn.split(":")[3] ?? "";
+  return kind.replaceAll("_", " ");
+}
+
+export function reasonLabel(code: string): string {
+  const known = REASON_LABEL[code];
+  if (known) return known;
+  const words = code.replaceAll("_", " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : "Not credited";
 }
 
 export const PROOF_TONE: Record<ProofStatus, string> = {

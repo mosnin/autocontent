@@ -21,6 +21,10 @@ const ACTION: Record<string, [string, "good" | "wait" | "bad" | "quiet"]> = {
   "conversion.approval_refused": ["Approval refused", "bad"],
 };
 
+const ACTOR: Record<string, string> = { scalar: "Scalar", system: "Marketer" };
+
+const TARGET: Record<string, string> = { outcome: "Deal", consent: "Consent", touch: "Touch" };
+
 export default async function RevenueAuditPage() {
   const rows = await api<AuditRow[]>("/api/v1/revenue/audit");
   return (
@@ -43,16 +47,18 @@ export default async function RevenueAuditPage() {
                     <ToneBadge tone={tone}>{label}</ToneBadge>
                   </Cell>
                   <Cell wide className="whitespace-nowrap text-muted-foreground">
-                    {a.actor_email || a.actor}
+                    {a.actor_email || ACTOR[a.actor] || a.actor}
                   </Cell>
                   <Cell className="text-xs">
                     {a.target_type === "run" ? (
                       <TextLink href={`/revenue/runs/${a.target_id}`}>Run</TextLink>
                     ) : a.target_type === "policy" ? (
                       <TextLink href="/revenue/policy">Policy</TextLink>
+                    ) : a.target_type === "conversion" ? (
+                      <TextLink href="/revenue/conversions">Conversion</TextLink>
                     ) : (
-                      <span className="text-muted-foreground">
-                        {a.target_type} <span className="font-mono">{a.target_id.slice(0, 8)}</span>
+                      <span className="text-muted-foreground" title={a.target_id}>
+                        {TARGET[a.target_type] ?? "Record"}
                       </span>
                     )}
                   </Cell>

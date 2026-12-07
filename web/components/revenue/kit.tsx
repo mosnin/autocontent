@@ -16,7 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { PROOF_LABEL, PROOF_TONE, type ProofStatus } from "@/lib/revenue-client";
+import { PROOF_LABEL, PROOF_TONE, recordHref, type ProofStatus } from "@/lib/revenue-client";
 
 export const TONE = {
   good: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900",
@@ -130,9 +130,37 @@ export function Cell({
 
 export function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link className="text-brand underline-offset-2 hover:underline" href={href}>
+    <Link className="text-brand underline underline-offset-2" href={href}>
       {children}
     </Link>
+  );
+}
+
+/**
+ * A record shown by its name. Marketer's own campaigns open in the app;
+ * records that live in another Admetos app open through the platform
+ * resolver. The URN stays on hover for anyone who needs the id.
+ */
+export function RecordLink({
+  urn,
+  children,
+  className,
+}: {
+  urn: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  const href = recordHref(urn);
+  const cls = cn("text-foreground underline decoration-muted-foreground/40 underline-offset-2 hover:decoration-current", className);
+  if (!href) return <span className={className} title={urn}>{children}</span>;
+  return href.startsWith("/") ? (
+    <Link className={cls} href={href} title={urn}>
+      {children}
+    </Link>
+  ) : (
+    <a className={cls} href={href} title={urn}>
+      {children}
+    </a>
   );
 }
 

@@ -39,7 +39,7 @@ export function RunAttributionButton({
   };
   return (
     <Button disabled={busy} onClick={() => void run()} variant={variant}>
-      {busy ? "Running..." : label}
+      {busy ? "Running…" : label}
     </Button>
   );
 }

@@ -5,9 +5,9 @@
 
 import { DashHeading, DashPanel } from "@/components/hub/dashboard-kit";
 import { ApproveConversionButton } from "@/components/revenue/actions";
-import { Cell, DataTable, EmptyCard, Row, TextLink, ToneBadge, when } from "@/components/revenue/kit";
+import { Cell, DataTable, EmptyCard, RecordLink, Row, TextLink, ToneBadge, when } from "@/components/revenue/kit";
 import { api } from "@/lib/api";
-import { formatMinor, reasonLabel, shortRef, type ConversionRow, type RevenuePolicy } from "@/lib/revenue-client";
+import { formatMinor, reasonLabel, type ConversionRow, type RevenuePolicy } from "@/lib/revenue-client";
 
 export const dynamic = "force-dynamic";
 
@@ -55,10 +55,16 @@ export default async function RevenueConversionsPage() {
           >
             {rows.map((c) => (
               <Row key={c.id}>
-                <Cell className="max-w-[8rem] sm:max-w-[14rem]">
-                  <div className="truncate font-mono text-xs">
-                    {c.payload_preview.outcome_ref ? shortRef(c.payload_preview.outcome_ref) : c.outcome_id.slice(0, 8)}
-                  </div>
+                <Cell className="min-w-[8rem] max-w-[14rem] whitespace-normal">
+                  {c.payload_preview.outcome_ref ? (
+                    <RecordLink urn={c.payload_preview.outcome_ref} className="block break-words font-medium">
+                      {c.outcome_title || "Untitled deal"}
+                    </RecordLink>
+                  ) : (
+                    <div className="break-words font-medium" title={c.outcome_id}>
+                      {c.outcome_title || "Untitled deal"}
+                    </div>
+                  )}
                   <div className="text-xs text-muted-foreground sm:hidden">{DESTINATION[c.destination]}</div>
                 </Cell>
                 <Cell wide>{DESTINATION[c.destination] ?? c.destination}</Cell>

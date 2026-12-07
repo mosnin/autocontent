@@ -11,7 +11,7 @@ import type { RevenuePolicy, RevenueSource } from "@/lib/revenue-client";
 export const dynamic = "force-dynamic";
 
 const SOURCE_NOTE: Record<string, string> = {
-  scalar: "Deal events from Scalar over the Admetos event bus, signed and matched to this account.",
+  scalar: "Won and lost deals from Scalar, signed by Scalar and matched to your organization.",
   api: "Deals reported through the API, the CLI or an agent over MCP.",
 };
 
@@ -37,8 +37,7 @@ export default async function RevenuePolicyPage() {
                 <p className="mt-0.5 text-xs text-muted-foreground">{SOURCE_NOTE[s.name] ?? ""}</p>
                 {s.name === "scalar" && !s.configured ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Set <code className="font-mono">MARKETER_REVENUE_SCALAR_WEBHOOK_SECRETS</code> to
-                    the bus subscription secret to accept events.
+                    Connects once this deployment is set up for the Admetos event bus.
                   </p>
                 ) : null}
               </div>

@@ -24,8 +24,9 @@ export function SquareHeader() {
   const label = isHome ? "Home" : (page?.label ?? active.label);
 
   // The primary action follows the product you're standing in — a "New
-  // campaign" button on the privacy page helps nobody.
-  const primary: { label: string; href: string } =
+  // campaign" button on the privacy page helps nobody. Revenue has none:
+  // its one action (run attribution) lives on the page it changes.
+  const primary: { label: string; href: string } | null =
     active.id === "studio"
       ? { label: "New video", href: "/dashboard" }
       : active.id === "press"
@@ -33,7 +34,7 @@ export function SquareHeader() {
         : active.id === "ads"
           ? { label: "New ad campaign", href: "/ads/campaigns/new" }
           : active.id === "revenue"
-            ? { label: "Runs", href: "/revenue/runs" }
+            ? null
             : { label: "New campaign", href: "/campaigns" };
 
   return (
@@ -58,12 +59,14 @@ export function SquareHeader() {
           </kbd>
         </button>
         <ThemeToggle />
-        <Link
-          className="bg-foreground text-background focus-ring inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
-          href={primary.href}
-        >
-          {primary.label}
-        </Link>
+        {primary ? (
+          <Link
+            className="bg-foreground text-background focus-ring inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
+            href={primary.href}
+          >
+            {primary.label}
+          </Link>
+        ) : null}
       </div>
     </header>
   );
