@@ -14,7 +14,7 @@ from marketer.config import settings
 from marketer.logging import configure as _configure_logging
 
 from .rate_limit import limiter
-from .routes import admin, ads, articles, billing, brand_kit, calendar, campaigns, connect, failures, healthz, image_posts, jobs, kits, library, metrics, niches, ops, performance, providers, spend, style_presets, templates, tokens, users, voices, webhook_endpoints, webhooks, x402
+from .routes import admetos, admin, ads, articles, billing, brand_kit, calendar, campaigns, connect, failures, healthz, image_posts, jobs, kits, library, metrics, niches, ops, performance, providers, spend, style_presets, templates, tokens, users, voices, webhook_endpoints, webhooks, x402
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +104,7 @@ def create_app() -> FastAPI:
 
     app.include_router(healthz.router, prefix="", tags=["health"])
     app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
+    app.include_router(admetos.router, prefix="/api/v1/auth/admetos", tags=["auth"])
     app.include_router(niches.router, prefix="/api/v1/niches", tags=["niches"])
     app.include_router(performance.router, prefix="/api/v1/niches", tags=["performance"])
     app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["jobs"])

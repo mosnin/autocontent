@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +20,13 @@ class Settings(BaseSettings):
     # production so tokens minted for another frontend on the same Clerk
     # instance are rejected.
     clerk_audience: str = ""
+
+    # Sign in with Admetos (OIDC). On only when all three are set, and then
+    # it is the ONLY human sign-in: Clerk JWTs are refused (PATs still work).
+    # Unprefixed on purpose: the web app reads the same three variables.
+    admetos_issuer: str = Field("", validation_alias="ADMETOS_ISSUER")
+    admetos_client_id: str = Field("", validation_alias="ADMETOS_CLIENT_ID")
+    admetos_client_secret: str = Field("", validation_alias="ADMETOS_CLIENT_SECRET")
 
     aspect: str = "9:16"
 

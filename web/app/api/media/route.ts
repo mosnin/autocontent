@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { signedInUserId } from "@/lib/identity-server";
 import { promises as fs } from "fs";
 import path from "path";
 
@@ -50,12 +50,7 @@ export async function GET() {
 }
 
 async function requireUser() {
-  try {
-    const { userId } = await auth();
-    return userId;
-  } catch {
-    return null;
-  }
+  return signedInUserId();
 }
 
 /** Admin: upload/replace one slot. Body: { id, dataUrl }. */

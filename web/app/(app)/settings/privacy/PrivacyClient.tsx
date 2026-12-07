@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useClerk } from "@clerk/nextjs";
+import { useSignOut } from "@/components/auth/sign-out";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -45,7 +45,7 @@ const DATA_ITEMS = [
 const CONFIRM_WORD = "DELETE";
 
 export function PrivacyClient({ email }: Props) {
-  const { signOut } = useClerk();
+  const signOut = useSignOut();
 
   const [exporting, setExporting] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -111,7 +111,7 @@ export function PrivacyClient({ email }: Props) {
       // Point of no return — tear down the session and land on home.
       toast.success("Your account has been deleted");
       try {
-        await signOut({ redirectUrl: "/" });
+        await signOut();
       } catch {
         window.location.href = "/";
       }

@@ -114,11 +114,39 @@ user's payment method on the ad platform — so it is engineered around a strict
 
 ## Multi-tenant
 
-Every user is a Clerk identity. Per-user records (`niches`, `jobs`,
+Every user is a Clerk identity (or an Admetos one, see below). Per-user records (`niches`, `jobs`,
 `spend_ledger`) live in Supabase Postgres. Posting goes through one
 Ayrshare account using per-user profile keys. Artifacts on the Modal
 volume are partitioned by `user_id`. Each niche has its own daily spend
 cap that the pipeline checks before every credit-spending stage.
+
+### Sign in with Admetos (optional)
+
+Set `ADMETOS_ISSUER`, `ADMETOS_CLIENT_ID` and `ADMETOS_CLIENT_SECRET` on
+**both** the web app (Vercel) and the backend (add them to the
+`marketer-clerk` Modal secret, which `modal_app.py` already mounts) to make
+Admetos the only human sign-in; leave any of them unset and Clerk works as
+before. Apply migration 0026 first.
+
+- The web app runs the OIDC code flow (PKCE S256, state, nonce,
+  `resource=urn:admetos:app:marketer`) in `web/lib/admetos/` and
+  `web/app/api/auth/admetos/*`. Clerk is not loaded at all.
+- The backend verifies the tokens (`src/marketer/admetos.py`: ES256 only,
+  JWKS from discovery with an issuer match; ID token iss/aud/exp/azp/nonce;
+  access token `at+jwt`, app audience, one `org`, same `sub`) and issues an
+  opaque, revocable `mks_` session (`admetos_sessions`, migration 0026).
+  Clerk JWTs are refused; personal access tokens keep working.
+- A subject's first sign-in links to an existing account only by verified
+  email with exactly one match, and ends that account's earlier sessions and
+  personal access tokens. There are no workspaces, so the token's `org` is
+  recorded on the user (`users.admetos_org_*`), refreshed each sign-in, and
+  never grants the platform `admin` role.
+- Back-channel logout: `POST /api/auth/admetos/backchannel-logout`
+  (logout+jwt, events claim, no nonce, at most 5 minutes old, `jti` replay
+  refused; revokes by `sid`, or every session of `sub`).
+- Manifest: `web/public/.well-known/admetos-app.json` (id `marketer`), checked
+  against the `@admetos/contracts` schema in `tests/test_admetos_manifest.py`.
+  Register its redirect and back-channel URIs with the issuer.
 
 ## Layout
 

@@ -1,12 +1,14 @@
 """Bearer auth.
 
-Two acceptable bearer formats:
+Acceptable bearer formats:
   - ``mkt_...`` — a personal access token (see ``marketer.repos.tokens``).
     Looked up by sha256(plaintext). Used by the CLI, MCP server, and any
     external agent driving the API without a browser session.
+  - ``mks_...`` — an Admetos web session (see ``marketer.repos.admetos``),
+    accepted only while Sign in with Admetos is configured.
   - Anything else is treated as a Clerk session JWT, verified against
     Clerk's JWKS. On first sight we upsert the user row so FK references
-    hold.
+    hold. Refused while Sign in with Admetos is configured.
 
 Rate limiting on auth failures
 -------------------------------
@@ -26,7 +28,9 @@ from fastapi import Depends, HTTPException, Request, status
 from jwt import PyJWKClient
 from limits import parse as parse_limit
 
+from marketer import admetos
 from marketer.config import settings
+from marketer.repos import admetos as admetos_repo
 from marketer.repos import tokens as tokens_repo
 from marketer.repos import users as users_repo
 
@@ -176,6 +180,17 @@ def _reject_if_suspended(user) -> None:
         )
 
 
+async def _resolve_admetos_session(token: str, request: Request) -> AuthCtx:
+    cfg = admetos.config()
+    user_id = await admetos_repo.resolve_session(token, cfg.issuer) if cfg else None
+    user = await users_repo.get(user_id) if user_id else None
+    if user is None:
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid or expired session")
+    _reject_if_suspended(user)
+    return AuthCtx(user_id=user.id, email=user.email, role=user.role)
+
+
 async def require_user(request: Request) -> AuthCtx:
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
@@ -184,6 +199,18 @@ async def require_user(request: Request) -> AuthCtx:
 
     if token.startswith(tokens_repo.TOKEN_PREFIX):
         return await _resolve_pat(token, request)
+    # Sign in with Admetos: when configured it is the ONLY human sign-in, so
+    # a Clerk JWT is refused outright (PATs above stay valid: they are API
+    # keys a signed-in user minted, not a sign-in). When it is not
+    # configured, Admetos sessions do not exist and Clerk works as before.
+    if admetos.enabled():
+        if token.startswith(admetos_repo.SESSION_PREFIX):
+            return await _resolve_admetos_session(token, request)
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in with Admetos")
+    if token.startswith(admetos_repo.SESSION_PREFIX):
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     return await _resolve_clerk_jwt(token, request)
 
 

@@ -1,14 +1,16 @@
 // Thin client around the Modal FastAPI backend. Each call attaches the
-// Clerk session JWT as a Bearer token; the backend's clerk middleware
-// verifies it and upserts the user row.
+// caller's backend bearer (a Clerk session JWT, or the Admetos session when
+// Sign in with Admetos is on); the backend verifies it.
 
-import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+
+import { isAdmetosEnabled } from "@/lib/admetos/config";
+import { backendToken } from "@/lib/identity-server";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { getToken } = await auth();
-  const token = await getToken();
+  const token = await backendToken();
   const res = await fetch(`${BASE}${path}`, {
     ...init,
     headers: {
@@ -18,6 +20,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     },
     cache: "no-store",
   });
+  // An Admetos session ended elsewhere (sign-out, back-channel logout) still
+  // has its cookie; send the person to sign in rather than to an error page.
+  if (res.status === 401 && isAdmetosEnabled()) redirect("/sign-in");
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json() as Promise<T>;
 }

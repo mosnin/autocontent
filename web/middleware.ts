@@ -1,4 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+
+import { isAdmetosEnabled, SESSION_COOKIE } from "@/lib/admetos/config";
 
 const isProtected = createRouteMatcher([
   "/home(.*)",
@@ -14,9 +17,25 @@ const isProtected = createRouteMatcher([
   "/admin(.*)",
 ]);
 
-export default clerkMiddleware(async (auth, req) => {
+const clerk = clerkMiddleware(async (auth, req) => {
   if (isProtected(req)) await auth.protect();
 });
+
+// Sign in with Admetos (when ADMETOS_* are set) replaces Clerk entirely: Clerk
+// never runs, so it needs no keys. The cookie only gates navigation; the
+// backend checks the session on every call and refuses Clerk tokens.
+function admetos(req: NextRequest) {
+  if (isProtected(req) && !req.cookies.get(SESSION_COOKIE)?.value) {
+    const url = new URL("/sign-in", req.url);
+    url.searchParams.set("redirect_url", `${req.nextUrl.pathname}${req.nextUrl.search}`);
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
+}
+
+export default function middleware(req: NextRequest, event: NextFetchEvent) {
+  return isAdmetosEnabled() ? admetos(req) : clerk(req, event);
+}
 
 export const config = {
   // Auth middleware runs ONLY where auth exists: the app, the auth pages,

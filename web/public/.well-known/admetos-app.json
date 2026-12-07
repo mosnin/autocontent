@@ -1,0 +1,20 @@
+{
+  "$schema": "https://admetos.com/schemas/admetos.app.schema.json",
+  "manifestVersion": 1,
+  "id": "marketer",
+  "name": "Marketer",
+  "description": "Autonomous marketing for AI agents: short-form video, SEO articles and paid ads, ideated, produced, published and learned from.",
+  "homepage": "https://marketer.sh",
+  "publisher": {
+    "name": "Admetos",
+    "url": "https://admetos.com",
+    "firstParty": true
+  },
+  "auth": {
+    "redirectUris": ["https://marketer.sh/api/auth/admetos/callback"],
+    "postLogoutRedirectUris": ["https://marketer.sh/"],
+    "backchannelLogoutUri": "https://marketer.sh/api/auth/admetos/backchannel-logout",
+    "scopes": ["openid", "profile", "email", "org:read"]
+  },
+  "categories": ["marketing"]
+}

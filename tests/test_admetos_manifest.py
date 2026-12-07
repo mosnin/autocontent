@@ -1,0 +1,58 @@
+"""The Admetos app manifest served at /.well-known/admetos-app.json.
+
+Validated against the JSON Schema generated from `@admetos/contracts`
+`AppManifest` (vendored in tests/fixtures; regenerate with the contracts
+package's `schemas` script when the contract changes), plus the rules the
+schema cannot express (https only, openid required, `manifestProblems`), and
+cross-checked against the routes and app id this repo actually serves."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from urllib.parse import urlparse
+
+import jsonschema
+
+from marketer import admetos
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "web" / "public" / ".well-known" / "admetos-app.json"
+SCHEMA = Path(__file__).parent / "fixtures" / "admetos.app.schema.json"
+ROUTES = ROOT / "web" / "app" / "api" / "auth" / "admetos"
+
+
+def _manifest() -> dict:
+    return json.loads(MANIFEST.read_text())
+
+
+def test_manifest_matches_the_contract_schema():
+    jsonschema.validate(_manifest(), json.loads(SCHEMA.read_text()))
+
+
+def test_manifest_contract_refinements():
+    m = _manifest()
+    auth = m["auth"]
+    urls = [m["homepage"], m["publisher"]["url"], *auth["redirectUris"],
+            *auth.get("postLogoutRedirectUris", [])]
+    if "backchannelLogoutUri" in auth:
+        urls.append(auth["backchannelLogoutUri"])
+    assert all(urlparse(u).scheme == "https" for u in urls)
+    assert "openid" in auth["scopes"]
+    # manifestProblems: the back-channel host matches a redirect host.
+    hosts = {urlparse(u).netloc for u in auth["redirectUris"]}
+    assert urlparse(auth["backchannelLogoutUri"]).netloc in hosts
+    # No events declared, so no events scopes needed (and none requested).
+    assert not m.get("events")
+
+
+def test_manifest_matches_this_app():
+    m = _manifest()
+    assert m["id"] == admetos.APP_ID
+    assert admetos.APP_AUDIENCE == f"urn:admetos:app:{m['id']}"
+    paths = {urlparse(u).path for u in m["auth"]["redirectUris"]}
+    assert paths == {"/api/auth/admetos/callback"}
+    assert urlparse(m["auth"]["backchannelLogoutUri"]).path == "/api/auth/admetos/backchannel-logout"
+    for route in ("callback", "backchannel-logout", "login", "logout"):
+        assert (ROUTES / route / "route.ts").is_file(), route
+    # email is what lets an existing account be linked by verified address.
+    assert {"openid", "email"} <= set(m["auth"]["scopes"])

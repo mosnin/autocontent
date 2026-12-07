@@ -77,6 +77,9 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
+      - name: Unit tests
+        run: npm test
+
       - name: Next build (compile-only gate)
         # Clerk's static prerender hard-requires a valid publishable key,
         # which we deliberately don't ship in CI. We DO want to catch real
