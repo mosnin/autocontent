@@ -17,7 +17,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
-from .mcp_tools import media
+from .mcp_tools import media, revenue
 from .models import (
     Job,
     JobStatus,
@@ -498,6 +498,7 @@ def build_server(*, base_url: str | None = None, token: str | None = None) -> Fa
     # base URL + personal access token and can only spend through the
     # metered HTTP API (SpendContext, niche/global caps, prepaid credit).
     media.register(mcp, _client)
+    revenue.register(mcp, _client)
 
     # ------------------------------------------------------------- resources
 

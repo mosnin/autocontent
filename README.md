@@ -13,6 +13,9 @@ jumps between them; the sidebar shows only the active product):
 - **Ads** — create, manage, and scale **paid** campaigns (Google Ads, Meta Ads)
   with agents, governed by fail-closed budget guardrails, human approvals, and
   an audit trail. See "Ads product" below.
+- **Revenue**: proves which consented campaigns connect to closed revenue,
+  shows the evidence behind every conclusion, and governs which closed deals
+  may go back to the ad platforms as conversions. See "Revenue product" below.
 - **Suite** — account-wide settings, connections, brand kit, billing, admin.
 
 All products share the same niches, spend caps, billing, brand kit, and agent
@@ -99,6 +102,46 @@ user's payment method on the ad platform — so it is engineered around a strict
   `/ads/activity` audit log. Schema in migration `0015_ads.sql`
   (`ad_accounts`, `ad_campaigns`, `ad_sets`, `ad_creatives`, `ad_metrics_daily`,
   `ad_actions_log`, `ad_approvals`).
+
+## Revenue product (proof of closed revenue)
+
+Revenue answers one question: which of your campaigns (an Ads campaign, a
+Press article, a Studio video, a Campaigns push) are followed by closed deals,
+and on what evidence. It came from Callix and keeps Callix's rules. Full
+reference: [`docs/REVENUE.md`](docs/REVENUE.md).
+
+- **Marketer never owns a CRM.** A deal lives in the system that owns it and
+  is named by its Admetos URN (`urn:admetos:scalar:deal:<id>`). Revenue keeps
+  an append-only ledger of what sources reported about those deals, nothing
+  more.
+- **Sources are provider-neutral** (`src/marketer/revenue/sources.py`). Two
+  ship: `scalar`, deal events from Scalar over the Admetos event bus, signed
+  and verified (`signed_source`); and `api`, deals reported through the REST
+  API, SDK, CLI or MCP (`api_reported`). Only signed sources count as proof by
+  default. There is no Stripe source: Callix had none.
+- **Fail-closed and evidence-first.** A touch is refused without attribution
+  consent at the time of the touch; consent withdrawn later removes the
+  credit. Subjects are opaque handles (a person URN or `sha256:`), never a raw
+  email or phone. Identity is deterministic. Credit is the last (or first)
+  consented touch in the window, and every run says it is descriptive and
+  that incrementality is not measured. Money is integer minor units, never
+  summed across currencies. Nothing is sample data.
+- **Proof feeds spend.** `GET /api/v1/revenue/proof` reports `not_proven`,
+  `insufficient_evidence` or `proven` for a campaign with its spend and return
+  on spend. Every Ads approval that asks for more money (a budget increase, an
+  activation) carries that proof in its payload, so the approver sees the
+  revenue behind the request. It is evidence, never a gate: the spend guard
+  still decides.
+- **Conversions are governed, not sent.** Asking whether a won deal may go
+  back to Google Ads or Meta Ads returns blocked (with reasons), preview
+  (waiting for a person) or approved. Conversions are off by default, need
+  conversion-feedback consent and an attributed run, and an approval
+  re-checks the policy. Nothing is uploaded to an ad platform yet.
+- **Surfaces**: `/api/v1/revenue/*`; Python SDK and MCP tools
+  (`revenue_overview`, `run_revenue_attribution`, `campaign_revenue_proof`,
+  ...); `marketer revenue ...` in the CLI; the TS SDK; and `/revenue`,
+  `/revenue/runs`, `/revenue/conversions`, `/revenue/policy`,
+  `/revenue/audit` in the app. Schema in migration `0043_revenue.sql`.
 
 ## Stack
 
@@ -296,7 +339,7 @@ Beyond the two content pipelines, the product ships:
 - **Legal** — a full `/legal` surface (Terms, Privacy, Acceptable Use,
   Cookies, Subprocessors, DPA, Refund), text-first with no decorative icons.
 - **Workspace suite** — the app is a Google-Workspace-style set of distinct
-  products (Studio / Press / Ads / Suite) with an app switcher; each has its
+  products (Studio / Press / Ads / Revenue / Suite) with an app switcher; each has its
   own dashboard and focused nav.
 
 ## Testing

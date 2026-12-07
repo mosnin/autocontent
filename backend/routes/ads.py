@@ -29,6 +29,7 @@ from marketer.services.ad_actions_exec import (
 )
 from marketer.services.ad_spend_guard import AccountGovernance, evaluate_non_budget_action
 from marketer.services import composio_client
+from marketer.services.revenue_signal import proof_for_ad_campaign
 from marketer.services.composio_client import AdsDisabled
 
 from ..auth import AuthCtx, CurrentUser
@@ -222,7 +223,9 @@ async def change_status(
                 summary=f"Activate campaign with daily budget "
                         f"${camp.daily_budget_usd or Decimal('0')}",
                 dollar_delta_usd=delta, ad_account_id=camp.ad_account_id,
-                campaign_id=camp.id, payload={}, requested_by="user",
+                campaign_id=camp.id,
+                payload={"revenue_proof": await proof_for_ad_campaign(ctx.user_id, camp.id)},
+                requested_by="user",
             )
             await ad_actions.record(
                 user_id=ctx.user_id, actor="user", actor_email=ctx.email,

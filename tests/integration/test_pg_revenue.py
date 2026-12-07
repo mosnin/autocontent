@@ -1,0 +1,286 @@
+"""Real-Postgres tests for Revenue, through the route handlers.
+
+The rules that matter are about refusal and money, so they run against an
+actual database: a touch is refused without consent or for someone else's
+campaign; outcomes are append-only and redeliveries are no-ops; a run is
+reproducible and reconciles; a conversion stays blocked by default and is
+approved at most once; the Scalar webhook maps an Admetos org to exactly one
+account; and an Ads budget approval carries the campaign's revenue proof.
+
+Route coroutines are called directly (not through TestClient) so everything
+stays on the pool fixture's event loop. Skip without MARKETER_DATABASE_URL.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import time
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+from starlette.requests import Request
+
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("MARKETER_DATABASE_URL"),
+    reason="no MARKETER_DATABASE_URL; integration tests need a real Postgres",
+)
+
+NOW = datetime.now(timezone.utc)
+PERSON = "urn:admetos:scalar:contact:c1"
+
+
+@pytest.fixture
+async def pool():
+    from marketer import db
+
+    db._pool = None
+    p = await db.get_pool()
+    yield p
+    async with p.acquire() as conn:
+        await conn.execute("delete from users")
+
+
+def _ctx(uid: str):
+    from backend.auth import AuthCtx
+    return AuthCtx(user_id=uid, email=f"{uid}@t.com")
+
+
+async def _setup(pool, *, org: str | None = None):
+    from marketer.repos import ads
+
+    uid = f"user_{uuid4().hex[:12]}"
+    await pool.execute(
+        "insert into users (id, email, admetos_org_id) values ($1, $2, $3)",
+        uid, f"{uid}@t.com", org,
+    )
+    acc = await ads.create_account(
+        user_id=uid, platform="google_ads", external_account_id="x", status="active")
+    camp = await ads.create_campaign(
+        user_id=uid, ad_account_id=acc.id, name="Spring search", status="active",
+        daily_budget_usd=Decimal("10"))
+    return uid, camp, f"urn:admetos:marketer:ad_campaign:{camp.id}"
+
+
+async def _consent(uid, purpose="attribution", state="granted", at=None, subject=PERSON):
+    from backend.routes import revenue as r
+    return await r.record_consent(r.ConsentBody(
+        subject=subject, purpose=purpose, state=state, policy_version="privacy-2026-10",
+        captured_at=at or NOW - timedelta(days=20)), ctx=_ctx(uid))
+
+
+async def _touch(uid, urn, key="t1", at=None, **fields):
+    from backend.routes import revenue as r
+    return await r.record_touch(r.TouchBody(
+        subject=PERSON, campaign_urn=urn, idempotency_key=key,
+        occurred_at=at or NOW - timedelta(days=10), fields=fields), ctx=_ctx(uid))
+
+
+async def _outcome(uid, ref, *, state="won", value=250_000, key=None):
+    from backend.routes import revenue as r
+    return await r.report_outcome(r.OutcomeBody(
+        source_ref=ref, subject=PERSON, state=state, value_minor=value,
+        closed_at=NOW - timedelta(days=2), idempotency_key=key or f"{ref}:{state}"), ctx=_ctx(uid))
+
+
+async def test_touch_is_refused_without_consent_or_ownership(pool):
+    from backend.routes import revenue as r
+
+    uid, _camp, urn = await _setup(pool)
+    other, _c2, other_urn = await _setup(pool)
+
+    with pytest.raises(HTTPException) as e:
+        await _touch(uid, urn)
+    assert e.value.status_code == 409  # no consent on record
+
+    await _consent(uid)
+    with pytest.raises(HTTPException) as e:
+        await _touch(uid, other_urn)
+    assert e.value.status_code == 404  # someone else's campaign
+
+    with pytest.raises(HTTPException) as e:
+        await r.record_touch(r.TouchBody(
+            subject="ada@example.com", campaign_urn=urn, idempotency_key="x"), ctx=_ctx(uid))
+    assert e.value.status_code == 422  # raw personal data is never a subject
+
+    first = await _touch(uid, urn, utm_source="google", email="a@b.co")
+    assert first["created"] and first["touch"]["fields"] == {"utm_source": "google"}
+    again = await _touch(uid, urn, utm_source="google")
+    assert again["created"] is False and again["touch"]["id"] == first["touch"]["id"]
+
+
+async def test_attribution_proof_and_reconciliation_end_to_end(pool):
+    from backend.routes import revenue as r
+    from marketer.repos import revenue as repo
+
+    uid, _camp, urn = await _setup(pool)
+
+    # Nothing recorded: empty, never a demo.
+    empty = await r.overview(ctx=_ctx(uid))
+    assert empty["latest_run"] is None and empty["campaigns"] == []
+    assert empty["counts"] == {"touches": 0, "deals": 0, "subjects": 0, "awaiting": 0}
+
+    await _consent(uid)
+    await _touch(uid, urn)
+    for i in range(3):
+        await _outcome(uid, f"urn:admetos:scalar:deal:d{i}", state="open", value=0)
+        await _outcome(uid, f"urn:admetos:scalar:deal:d{i}")
+    dup = await _outcome(uid, "urn:admetos:scalar:deal:d0")
+    assert dup["created"] is False
+
+    run = await r.create_run(None, ctx=_ctx(uid))
+    assert run["totals"]["won"] == 3 and run["totals"]["attributed"] == 3
+
+    # API-reported deals do not prove anything under the default policy.
+    proof = await r.campaign_proof(campaign_urn=urn, ctx=_ctx(uid))
+    assert proof["status"] == "not_proven" and proof["excluded_unsigned"] == 3
+    assert proof["causal_claim_allowed"] is False
+
+    await r.set_policy(r.PolicyBody(require_signed_source=False), ctx=_ctx(uid))
+    proof = await r.campaign_proof(campaign_urn=urn, ctx=_ctx(uid))
+    assert proof["status"] == "proven" and proof["proven_revenue_minor"] == 750_000
+
+    detail = await r.get_run(run["id"], ctx=_ctx(uid))
+    assert detail["reconciliation"]["ok"] is True
+    assert detail["campaign_names"][urn] == "Spring search"
+
+    # A stored run that no longer matches its ledgers is caught.
+    await pool.execute(
+        """update revenue_runs set result = jsonb_set(result, '{rows,0,revenue_minor}', '1')
+           where id = $1""", run["id"])
+    detail = await r.get_run(run["id"], ctx=_ctx(uid))
+    assert {i["code"] for i in detail["reconciliation"]["issues"]} == {"revenue_mismatch"}
+
+    ov = await r.overview(ctx=_ctx(uid))
+    assert ov["counts"]["deals"] == 3 and ov["campaigns"][0]["name"] == "Spring search"
+    actions = [a.action for a in await repo.list_audit(uid)]
+    assert "policy.changed" in actions and "run.created" in actions
+
+    # Another account sees none of it.
+    other, _c, _u = await _setup(pool)
+    assert (await r.overview(ctx=_ctx(other)))["latest_run"] is None
+    with pytest.raises(HTTPException):
+        await r.get_run(run["id"], ctx=_ctx(other))
+
+
+async def test_conversion_is_blocked_by_default_and_approved_once(pool):
+    from backend.routes import revenue as r
+
+    uid, _camp, urn = await _setup(pool)
+    await _consent(uid)
+    await _touch(uid, urn)
+    won = await _outcome(uid, "urn:admetos:scalar:deal:d1")
+    await r.create_run(None, ctx=_ctx(uid))
+    oid = won["outcome"]["id"]
+
+    blocked = await r.evaluate_conversion(
+        r.ConversionBody(outcome_id=oid, destination="google_ads"), ctx=_ctx(uid))
+    assert blocked.state == "blocked"
+    assert "kill_switch_engaged" in blocked.blocked_reasons
+    assert "conversion_consent_missing" in blocked.blocked_reasons
+
+    await r.set_policy(r.PolicyBody(deliveries_enabled=True, require_signed_source=False), ctx=_ctx(uid))
+    await _consent(uid, purpose="conversion_feedback")
+    preview = await r.evaluate_conversion(
+        r.ConversionBody(outcome_id=oid, destination="google_ads"), ctx=_ctx(uid))
+    assert preview.state == "preview" and preview.id == blocked.id
+
+    approved = await r.approve_conversion(preview.id, ctx=_ctx(uid))
+    assert approved.state == "approved" and approved.approved_by == f"{uid}@t.com"
+    with pytest.raises(HTTPException) as e:
+        await r.approve_conversion(preview.id, ctx=_ctx(uid))
+    assert e.value.status_code == 409
+
+    # Revoking consent between preview and approval refuses the approval.
+    meta = await r.evaluate_conversion(
+        r.ConversionBody(outcome_id=oid, destination="meta_ads"), ctx=_ctx(uid))
+    assert meta.state == "preview"
+    await _consent(uid, purpose="conversion_feedback", state="revoked", at=NOW - timedelta(seconds=5))
+    with pytest.raises(HTTPException) as e:
+        await r.approve_conversion(meta.id, ctx=_ctx(uid))
+    assert e.value.status_code == 409 and "conversion_consent_missing" in e.value.detail
+    states = {c.destination: c.state for c in await r.list_conversions(limit=200, ctx=_ctx(uid))}
+    assert states == {"google_ads": "approved", "meta_ads": "blocked"}
+
+
+def _scalar_request(env: dict, secret: str) -> Request:
+    body = json.dumps(env).encode()
+    t = int(time.time())
+    sig = hmac.new(secret.encode(), f"{t}.".encode() + body, hashlib.sha256).hexdigest()
+
+    async def receive():
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    req = Request({"type": "http", "method": "POST", "path": "/", "headers": []}, receive)
+    return req, f"t={t},v1={sig}"
+
+
+def _deal_event(org: str, event_id: str = "evt_1") -> dict:
+    return {
+        "specversion": "1.0", "id": event_id, "source": "adm://scalar",
+        "type": "com.admetos.scalar.deal.won", "time": NOW.isoformat(),
+        "subject": "urn:admetos:scalar:deal:d9", "orgid": org,
+        "actortype": "system", "actorid": "scalar",
+        "data": {
+            "links": [{"urn": PERSON, "rel": "about", "is": "person"}],
+            "deal": {"stage": "won", "value_minor": 900_000, "currency": "USD",
+                     "closed_at": (NOW - timedelta(hours=1)).isoformat()},
+        },
+    }
+
+
+async def test_scalar_webhook_maps_org_and_dedupes(pool, monkeypatch):
+    from backend.routes import revenue as r
+    from marketer.config import settings
+    from marketer.repos import revenue as repo
+
+    org = f"org_{uuid4().hex[:8]}"
+    uid, _camp, _urn = await _setup(pool, org=org)
+
+    monkeypatch.setattr(settings, "revenue_scalar_webhook_secrets", "")
+    req, sig = _scalar_request(_deal_event(org), "whsec_test")
+    with pytest.raises(HTTPException) as e:
+        await r.scalar_events(req, admetos_signature=sig)
+    assert e.value.status_code == 503  # not configured: refused, never trusted
+
+    monkeypatch.setattr(settings, "revenue_scalar_webhook_secrets", "whsec_test")
+    req, sig = _scalar_request(_deal_event(org), "whsec_test")
+    assert await r.scalar_events(req, admetos_signature=sig) == {"accepted": True, "duplicate": False}
+    req, sig = _scalar_request(_deal_event(org), "whsec_test")
+    assert await r.scalar_events(req, admetos_signature=sig) == {"accepted": True, "duplicate": True}
+    [row] = await repo.list_outcomes(uid)
+    assert (row.source, row.evidence_level, row.value_minor) == ("scalar", "signed_source", 900_000)
+
+    req, sig = _scalar_request(_deal_event("org_unknown", "evt_2"), "whsec_test")
+    with pytest.raises(HTTPException) as e:
+        await r.scalar_events(req, admetos_signature=sig)
+    assert e.value.status_code == 404
+
+
+async def test_budget_approval_carries_revenue_proof(pool):
+    from backend.routes import revenue as r
+    from marketer.repos import ad_approvals
+    from marketer.services import ad_actions_exec as ex
+
+    uid, camp, urn = await _setup(pool)
+    await _consent(uid)
+    await _touch(uid, urn)
+    await _outcome(uid, "urn:admetos:scalar:deal:d1")
+    await r.create_run(None, ctx=_ctx(uid))
+
+    async def apply_fn(campaign, budget):
+        return {"applied": "stub"}
+
+    out = await ex.propose_budget_change(
+        user_id=uid, campaign_id=camp.id, new_daily_budget_usd=Decimal("100"), apply_fn=apply_fn)
+    assert out["status"] == "pending_approval"
+    approval = await ad_approvals.get(out["approval_id"], user_id=uid)
+    proof = approval.payload["revenue_proof"]
+    assert proof["campaign_urn"] == urn
+    assert proof["status"] == "not_proven"  # one API-reported deal proves nothing
+    assert proof["excluded_unsigned"] == 1 and proof["proven_revenue_minor"] == 0
+    assert approval.payload["new_daily_budget_usd"] == "100"

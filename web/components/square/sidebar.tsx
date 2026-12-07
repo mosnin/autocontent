@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountAvatar } from "@/components/user-avatar";
 import {
+  CircleDollarSign,
   Clapperboard,
   HelpCircle,
   LayoutGrid,
@@ -41,6 +42,7 @@ export const PRODUCT_ICONS: Record<ProductId, LucideIcon> = {
   studio: Clapperboard,
   press: Newspaper,
   ads: Target,
+  revenue: CircleDollarSign,
   suite: LayoutGrid,
 };
 
@@ -72,6 +74,9 @@ export function SquareSidebar({
   const activePages = active.groups
     .filter((g) => g.label !== "Admin" || isAdmin)
     .flatMap((g) => g.items);
+  const currentHref = activePages
+    .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
     <Sidebar
@@ -130,9 +135,9 @@ export function SquareSidebar({
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {activePages.map((item) => {
-                const current =
-                  pathname === item.href ||
-                  pathname.startsWith(`${item.href}/`);
+                // Longest matching href wins (as in the header), so a
+                // product's Overview at /x stays unlit on /x/runs/123.
+                const current = item.href === currentHref;
                 if (item.soon) {
                   // Coming-soon pages announce themselves instead of being
                   // silently absent — visible, labeled, not clickable.

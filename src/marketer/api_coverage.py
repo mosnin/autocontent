@@ -131,6 +131,10 @@ ALLOWLIST: dict[RouteKey, str] = {
     ("POST", "/api/v1/auth/admetos/backchannel-logout"): (
         "inbound back-channel logout FROM the Admetos issuer"
     ),
+    ("POST", "/api/v1/revenue/sources/scalar/events"): (
+        "inbound webhook FROM the Admetos event bus (signed Scalar deal "
+        "events), not something an SDK/MCP caller ever invokes"
+    ),
 }
 
 _EXCLUDED_METHODS = {"HEAD", "OPTIONS", "TRACE"}
@@ -335,6 +339,25 @@ COVERAGE_MANIFEST: dict[RouteKey, Coverage] = {
     ("POST", "/api/v1/failures/replay/{kind}/{item_id}"): Coverage(
         "replay_failure", "replay_failure"
     ),
+    # ---- revenue: the revenue-proof product (all routes covered) ----------
+    ("GET", "/api/v1/revenue/overview"): Coverage("revenue_overview", "revenue_overview"),
+    ("GET", "/api/v1/revenue/sources"): Coverage("list_revenue_sources", "list_revenue_sources"),
+    ("GET", "/api/v1/revenue/policy"): Coverage("get_revenue_policy", "get_revenue_policy"),
+    ("PATCH", "/api/v1/revenue/policy"): Coverage("set_revenue_policy", "set_revenue_policy"),
+    ("POST", "/api/v1/revenue/consents"): Coverage("record_revenue_consent", "record_revenue_consent"),
+    ("GET", "/api/v1/revenue/consents"): Coverage("list_revenue_consents", "list_revenue_consents"),
+    ("POST", "/api/v1/revenue/touches"): Coverage("record_revenue_touch", "record_revenue_touch"),
+    ("GET", "/api/v1/revenue/touches"): Coverage("list_revenue_touches", "list_revenue_touches"),
+    ("POST", "/api/v1/revenue/outcomes"): Coverage("report_revenue_outcome", "report_revenue_outcome"),
+    ("GET", "/api/v1/revenue/outcomes"): Coverage("list_revenue_outcomes", "list_revenue_outcomes"),
+    ("POST", "/api/v1/revenue/runs"): Coverage("run_revenue_attribution", "run_revenue_attribution"),
+    ("GET", "/api/v1/revenue/runs"): Coverage("list_revenue_runs", "list_revenue_runs"),
+    ("GET", "/api/v1/revenue/runs/{run_id}"): Coverage("get_revenue_run", "get_revenue_run"),
+    ("GET", "/api/v1/revenue/proof"): Coverage("campaign_revenue_proof", "campaign_revenue_proof"),
+    ("POST", "/api/v1/revenue/conversions"): Coverage("evaluate_revenue_conversion", "evaluate_revenue_conversion"),
+    ("GET", "/api/v1/revenue/conversions"): Coverage("list_revenue_conversions", "list_revenue_conversions"),
+    ("POST", "/api/v1/revenue/conversions/{conversion_id}/approve"): Coverage("approve_revenue_conversion", "approve_revenue_conversion"),
+    ("GET", "/api/v1/revenue/audit"): Coverage("revenue_audit", "revenue_audit"),
 }
 
 # Routes with *partial* coverage: an SDK method exists (or, in principle, an

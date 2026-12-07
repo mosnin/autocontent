@@ -372,6 +372,133 @@ class MarketerClient:
         )
         return resp.json()
 
+    # ------------------------------------------------------------------ revenue
+    # The revenue-proof product. Money is integer minor units (cents) plus a
+    # currency; subjects are opaque handles (a person URN or sha256:<hex>),
+    # never a raw email or phone number.
+
+    async def revenue_overview(self) -> dict:
+        """Proven revenue by campaign from the latest attribution run, ledger
+        sizes, sources and policy. Cheap, read-only."""
+        resp = await self._request("GET", "/api/v1/revenue/overview")
+        return resp.json()
+
+    async def list_revenue_sources(self) -> list[dict]:
+        resp = await self._request("GET", "/api/v1/revenue/sources")
+        return resp.json()
+
+    async def get_revenue_policy(self) -> dict:
+        resp = await self._request("GET", "/api/v1/revenue/policy")
+        return resp.json()
+
+    async def set_revenue_policy(self, **fields: object) -> dict:
+        """Any of: deliveries_enabled (the kill switch), require_approval,
+        require_signed_source, min_outcomes_for_proof, attribution_model
+        ('last_eligible_touch'|'first_eligible_touch'), window_days. Audited."""
+        resp = await self._request("PATCH", "/api/v1/revenue/policy", json=fields)
+        return resp.json()
+
+    async def record_revenue_consent(
+        self, *, subject: str, purpose: str, state: str, policy_version: str,
+        captured_at: str | None = None,
+    ) -> dict:
+        """Append a consent record. purpose: 'attribution'|'conversion_feedback';
+        state: 'granted'|'denied'|'revoked'."""
+        body = {"subject": subject, "purpose": purpose, "state": state,
+                "policy_version": policy_version}
+        if captured_at:
+            body["captured_at"] = captured_at
+        resp = await self._request("POST", "/api/v1/revenue/consents", json=body)
+        return resp.json()
+
+    async def list_revenue_consents(self, *, subject: str | None = None) -> list[dict]:
+        params = {"subject": subject} if subject else None
+        resp = await self._request("GET", "/api/v1/revenue/consents", params=params)
+        return resp.json()
+
+    async def record_revenue_touch(
+        self, *, subject: str, campaign_urn: str, idempotency_key: str,
+        occurred_at: str | None = None, fields: dict | None = None,
+    ) -> dict:
+        """Record a consented touch on urn:admetos:marketer:<ad_campaign|article|
+        video|campaign>:<id>. Raises MarketerError(409) without attribution
+        consent in force."""
+        body: dict = {"subject": subject, "campaign_urn": campaign_urn,
+                      "idempotency_key": idempotency_key, "fields": fields or {}}
+        if occurred_at:
+            body["occurred_at"] = occurred_at
+        resp = await self._request("POST", "/api/v1/revenue/touches", json=body)
+        return resp.json()
+
+    async def list_revenue_touches(self, *, campaign_urn: str | None = None) -> list[dict]:
+        params = {"campaign_urn": campaign_urn} if campaign_urn else None
+        resp = await self._request("GET", "/api/v1/revenue/touches", params=params)
+        return resp.json()
+
+    async def report_revenue_outcome(
+        self, *, source_ref: str, state: str, value_minor: int, idempotency_key: str,
+        subject: str | None = None, currency: str = "USD", closed_at: str | None = None,
+    ) -> dict:
+        """Report a deal's state (open|won|lost) by its URN in the system that
+        owns it. Recorded as api_reported."""
+        body: dict = {"source_ref": source_ref, "state": state, "value_minor": value_minor,
+                      "currency": currency, "idempotency_key": idempotency_key,
+                      "subject": subject}
+        if closed_at:
+            body["closed_at"] = closed_at
+        resp = await self._request("POST", "/api/v1/revenue/outcomes", json=body)
+        return resp.json()
+
+    async def list_revenue_outcomes(self) -> list[dict]:
+        resp = await self._request("GET", "/api/v1/revenue/outcomes")
+        return resp.json()
+
+    async def run_revenue_attribution(self, *, as_of: str | None = None) -> dict:
+        """Run descriptive attribution over the current ledgers and keep it."""
+        body = {"as_of": as_of} if as_of else {}
+        resp = await self._request("POST", "/api/v1/revenue/runs", json=body)
+        return resp.json()
+
+    async def list_revenue_runs(self) -> list[dict]:
+        resp = await self._request("GET", "/api/v1/revenue/runs")
+        return resp.json()
+
+    async def get_revenue_run(self, run_id: str) -> dict:
+        """One run with every outcome's evidence chain and a reconciliation."""
+        resp = await self._request("GET", f"/api/v1/revenue/runs/{run_id}")
+        return resp.json()
+
+    async def campaign_revenue_proof(self, campaign_urn: str) -> dict:
+        """What closed revenue stands behind one campaign, with its spend.
+        Read before proposing a budget increase."""
+        resp = await self._request(
+            "GET", "/api/v1/revenue/proof", params={"campaign_urn": campaign_urn})
+        return resp.json()
+
+    async def evaluate_revenue_conversion(self, outcome_id: str, destination: str) -> dict:
+        """Policy decision for sending a closed deal back to 'google_ads' or
+        'meta_ads' as an offline conversion. Sends nothing."""
+        resp = await self._request(
+            "POST", "/api/v1/revenue/conversions",
+            json={"outcome_id": outcome_id, "destination": destination},
+        )
+        return resp.json()
+
+    async def list_revenue_conversions(self) -> list[dict]:
+        resp = await self._request("GET", "/api/v1/revenue/conversions")
+        return resp.json()
+
+    async def approve_revenue_conversion(self, conversion_id: str) -> dict:
+        """Approve a previewed conversion. Re-checks the policy; raises
+        MarketerError(409) with the reasons when it is now blocked."""
+        resp = await self._request(
+            "POST", f"/api/v1/revenue/conversions/{conversion_id}/approve")
+        return resp.json()
+
+    async def revenue_audit(self) -> list[dict]:
+        resp = await self._request("GET", "/api/v1/revenue/audit")
+        return resp.json()
+
     # ------------------------------------------------------------------ x402
 
     async def x402_config(self) -> dict:

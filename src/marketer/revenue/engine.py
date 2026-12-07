@@ -1,0 +1,510 @@
+"""The revenue-proof engine: pure functions, no I/O.
+
+Ported from Callix and fitted to Marketer's campaigns. Four jobs:
+
+1. ``attribute``: join consented touches to closed outcomes and say, for
+   every outcome, which campaign gets the credit and the evidence behind it,
+   or why nothing does.
+2. ``reconcile``: re-check a stored run against the canonical ledgers, so a
+   row whose revenue no longer matches its outcomes is caught, not shown.
+3. ``guard_cohort``: a Wilson interval with sample, outcome and width guards
+   before any rate is allowed to inform a decision.
+4. ``campaign_proof`` / ``evaluate_conversion``: the two places revenue
+   turns into an action (scaling spend, sending a conversion back to an ad
+   platform). Both fail closed.
+
+Every conclusion is descriptive. Nothing here claims a campaign caused a
+deal, and no field allows it to.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta, timezone
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Iterable, Literal
+
+from .contracts import (
+    ENGINE_VERSION,
+    AttributionRow,
+    AttributionRun,
+    Consent,
+    EvidenceStep,
+    Outcome,
+    OutcomeEvidence,
+    Policy,
+    Touch,
+)
+
+# ------------------------------------------------------------------ helpers
+
+
+def _iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def stable_hash(value: object) -> str:
+    """sha256 of a canonical JSON serialization. Used for idempotency keys
+    and run input fingerprints; never for secrets."""
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def latest_outcomes(outcomes: Iterable[Outcome]) -> list[Outcome]:
+    """One outcome per deal: the newest observation of each (source,
+    source_ref). Outcomes are an append-only ledger, so an open deal that
+    later closed has two rows and only the later one is current."""
+    best: dict[tuple[str, str], Outcome] = {}
+    for o in outcomes:
+        key = (o.source, o.source_ref)
+        cur = best.get(key)
+        if cur is None or (_utc(o.observed_at), o.id) > (_utc(cur.observed_at), cur.id):
+            best[key] = o
+    return sorted(best.values(), key=lambda o: (_utc(o.observed_at), o.id))
+
+
+def consent_at(
+    consents: Iterable[Consent], subject: str, purpose: str, at: datetime
+) -> Consent | None:
+    """The subject's consent record for `purpose` in force at `at`: the
+    newest one captured at or before that instant."""
+    at = _utc(at)
+    found: Consent | None = None
+    for c in consents:
+        if c.subject != subject or c.purpose != purpose:
+            continue
+        if _utc(c.captured_at) > at:
+            continue
+        if found is None or (_utc(c.captured_at), c.id) > (_utc(found.captured_at), found.id):
+            found = c
+    return found
+
+
+# -------------------------------------------------------------- attribution
+
+
+def _touch_consent(
+    consents: list[Consent], touch: Touch, as_of: datetime
+) -> tuple[Consent | None, str | None]:
+    """The consent that makes a touch eligible, or the reason it is not.
+    Two checks: attribution was granted when the touch happened, and it has
+    not been denied or revoked since (as of the run)."""
+    then = consent_at(consents, touch.subject, "attribution", touch.occurred_at)
+    if then is None or then.state != "granted":
+        return None, "consent_missing"
+    now = consent_at(consents, touch.subject, "attribution", as_of)
+    if now is None or now.state != "granted":
+        return None, "consent_withdrawn"
+    return then, None
+
+
+def attribute(
+    *,
+    touches: list[Touch],
+    outcomes: list[Outcome],
+    consents: list[Consent],
+    policy: Policy,
+    as_of: datetime,
+) -> AttributionRun:
+    as_of = _utc(as_of)
+    window = timedelta(days=policy.window_days)
+    by_subject: dict[str, list[Touch]] = defaultdict(list)
+    for t in touches:
+        if _utc(t.occurred_at) <= as_of:
+            by_subject[t.subject].append(t)
+
+    current = [o for o in latest_outcomes(outcomes) if _utc(o.observed_at) <= as_of]
+    rows: dict[tuple[str, str], AttributionRow] = {}
+    evidence: list[OutcomeEvidence] = []
+    revenue: dict[str, dict[str, int]] = defaultdict(lambda: {"won_minor": 0, "attributed_minor": 0})
+    counts = {"outcomes": 0, "won": 0, "attributed": 0, "unattributed": 0}
+    api_reported_won = 0
+
+    for o in current:
+        counts["outcomes"] += 1
+        closed = _utc(o.closed_at or o.observed_at)
+        ev = OutcomeEvidence(
+            outcome_id=o.id, source_ref=o.source_ref, state=o.state,
+            value_minor=o.value_minor, currency=o.currency,
+            attributed=False, campaign_urn=None, reason="",
+            evidence_level=o.evidence_level,
+        )
+        ev.chain.append(EvidenceStep(
+            kind="outcome", ref=o.source_ref,
+            detail=f"{o.state} via {o.source} ({o.evidence_level})", at=_iso(closed),
+        ))
+        if o.state != "won":
+            ev.reason = "not_won"
+            evidence.append(ev)
+            continue
+        counts["won"] += 1
+        revenue[o.currency]["won_minor"] += o.value_minor
+        if o.evidence_level != "signed_source":
+            api_reported_won += 1
+        if not o.subject:
+            ev.reason = "no_identity"
+            counts["unattributed"] += 1
+            evidence.append(ev)
+            continue
+        candidates = by_subject.get(o.subject, [])
+        if not candidates:
+            ev.reason = "no_touch_for_subject"
+            counts["unattributed"] += 1
+            evidence.append(ev)
+            continue
+        ev.chain.append(EvidenceStep(
+            kind="identity", ref=o.subject,
+            detail="deterministic: the deal and the touches name the same subject",
+        ))
+        in_window = [t for t in candidates if closed - window <= _utc(t.occurred_at) <= closed]
+        eligible: list[tuple[Touch, Consent]] = []
+        consent_reason: str | None = None
+        for t in in_window:
+            c, why = _touch_consent(consents, t, as_of)
+            if c is None:
+                consent_reason = consent_reason or why
+                continue
+            eligible.append((t, c))
+        if not eligible:
+            ev.reason = consent_reason if in_window else "no_touch_in_window"
+            counts["unattributed"] += 1
+            evidence.append(ev)
+            continue
+        eligible.sort(key=lambda tc: (_utc(tc[0].occurred_at), tc[0].id))
+        credited, consent = eligible[-1] if policy.model == "last_eligible_touch" else eligible[0]
+        ev.chain.append(EvidenceStep(
+            kind="consent", ref=consent.id,
+            detail=f"attribution granted under {consent.policy_version}",
+            at=_iso(consent.captured_at),
+        ))
+        for t, _c in eligible:
+            ev.chain.append(EvidenceStep(
+                kind="touch", ref=t.id, detail=f"{t.channel} touch on {t.campaign_urn}",
+                at=_iso(t.occurred_at),
+            ))
+        ev.chain.append(EvidenceStep(
+            kind="credit", ref=credited.campaign_urn,
+            detail=f"{policy.model.replace('_', ' ')} within {policy.window_days} days",
+        ))
+        ev.attributed = True
+        ev.campaign_urn = credited.campaign_urn
+        ev.reason = "attributed"
+        ev.eligible_touch_ids = [t.id for t, _ in eligible]
+        evidence.append(ev)
+        counts["attributed"] += 1
+        revenue[o.currency]["attributed_minor"] += o.value_minor
+
+        key = (credited.campaign_urn, o.currency)
+        row = rows.get(key)
+        if row is None:
+            row = rows[key] = AttributionRow(
+                campaign_urn=credited.campaign_urn, channel=credited.channel,
+                currency=o.currency, revenue_minor=0, won_outcomes=0,
+                outcome_ids=[], touch_ids=[],
+            )
+        row.revenue_minor += o.value_minor
+        row.won_outcomes += 1
+        row.outcome_ids.append(o.id)
+        row.touch_ids.append(credited.id)
+        if o.evidence_level == "signed_source":
+            row.signed_outcomes += 1
+
+    # Reach: distinct subjects each campaign touched while attribution
+    # consent was in force. The denominator any rate guard uses.
+    reach_sets: dict[str, set[str]] = defaultdict(set)
+    for subject_touches in by_subject.values():
+        for t in subject_touches:
+            if _touch_consent(consents, t, as_of)[0] is not None:
+                reach_sets[t.campaign_urn].add(t.subject)
+
+    counts["touches"] = sum(len(v) for v in by_subject.values())
+    counts["subjects"] = len(by_subject)
+    limitations = [
+        "Descriptive only: credit follows the "
+        f"{policy.model.replace('_', ' ')} rule and does not show that a campaign caused a deal.",
+        "Identity is deterministic: a touch and a deal match only when both name the same subject.",
+        "Touches without attribution consent at the time, or whose consent was later withdrawn, are excluded.",
+        "Incrementality is not measured.",
+    ]
+    if api_reported_won:
+        limitations.append(
+            f"{api_reported_won} won outcome{'s' if api_reported_won != 1 else ''} "
+            "came from the API rather than a signed revenue source."
+        )
+    ordered_rows = sorted(rows.values(), key=lambda r: (-r.revenue_minor, r.campaign_urn, r.currency))
+    return AttributionRun(
+        version=ENGINE_VERSION,
+        model=policy.model,
+        window_days=policy.window_days,
+        as_of=_iso(as_of) or "",
+        mode="descriptive_attribution",
+        incrementality="not_measured",
+        rows=ordered_rows,
+        outcomes=evidence,
+        totals=counts,
+        revenue={k: dict(v) for k, v in sorted(revenue.items())},
+        reach={k: len(v) for k, v in sorted(reach_sets.items())},
+        limitations=limitations,
+    )
+
+
+def run_to_dict(run: AttributionRun) -> dict:
+    return asdict(run)
+
+
+# ---------------------------------------------------------------- reconcile
+
+
+@dataclass
+class ReconciliationIssue:
+    code: str
+    entity_id: str
+    message: str
+
+
+def reconcile(
+    run: dict, *, outcomes: list[Outcome], touches: list[Touch]
+) -> list[ReconciliationIssue]:
+    """Re-check a stored run (as its JSON dict) against the ledgers it was
+    computed from. A row must total exactly the won outcomes it names, and
+    every outcome and touch it names must still exist."""
+    by_id = {o.id: o for o in outcomes}
+    touch_ids = {t.id for t in touches}
+    issues: list[ReconciliationIssue] = []
+    for row in run.get("rows", []):
+        total = 0
+        for oid in row.get("outcome_ids", []):
+            o = by_id.get(oid)
+            if o is None:
+                issues.append(ReconciliationIssue(
+                    "outcome_missing", row["campaign_urn"], f"row names missing outcome {oid}"))
+            elif o.state == "won" and o.currency == row.get("currency"):
+                total += o.value_minor
+        if total != row.get("revenue_minor"):
+            issues.append(ReconciliationIssue(
+                "revenue_mismatch", row["campaign_urn"],
+                f"row reports {row.get('revenue_minor')} but its outcomes total {total}"))
+        for tid in row.get("touch_ids", []):
+            if tid not in touch_ids:
+                issues.append(ReconciliationIssue(
+                    "touch_missing", row["campaign_urn"], f"row names missing touch {tid}"))
+    return issues
+
+
+# ------------------------------------------------------------------- cohorts
+
+_Z = {0.9: 1.6448536269514722, 0.95: 1.959963984540054, 0.99: 2.5758293035489004}
+
+
+@dataclass(frozen=True)
+class CohortPolicy:
+    minimum_sample: int = 30
+    minimum_successes: int = 3
+    confidence_level: float = 0.95
+    maximum_interval_width: float = 0.3
+
+
+@dataclass
+class CohortGuard:
+    sample: int
+    successes: int
+    rate: float | None
+    lower: float | None
+    upper: float | None
+    status: Literal["eligible", "insufficient_sample", "insufficient_outcomes", "too_uncertain"]
+    eligible_for_decision: bool
+    descriptive_only: bool = True
+
+
+def wilson(sample: int, successes: int, level: float) -> tuple[float, float] | None:
+    if sample == 0:
+        return None
+    z = _Z[level]
+    p = successes / sample
+    z2 = z * z
+    denom = 1 + z2 / sample
+    centre = (p + z2 / (2 * sample)) / denom
+    margin = (z / denom) * math.sqrt(p * (1 - p) / sample + z2 / (4 * sample * sample))
+    return max(0.0, centre - margin), min(1.0, centre + margin)
+
+
+def guard_cohort(sample: int, successes: int, policy: CohortPolicy = CohortPolicy()) -> CohortGuard:
+    if sample < 0 or successes < 0 or successes > sample:
+        raise ValueError("successes must be between 0 and sample")
+    if policy.confidence_level not in _Z:
+        raise ValueError("confidence_level must be 0.9, 0.95 or 0.99")
+    interval = wilson(sample, successes, policy.confidence_level)
+    failures = sample - successes
+    if sample < policy.minimum_sample:
+        status = "insufficient_sample"
+    elif successes < policy.minimum_successes or failures < policy.minimum_successes:
+        status = "insufficient_outcomes"
+    elif interval is None or interval[1] - interval[0] > policy.maximum_interval_width:
+        status = "too_uncertain"
+    else:
+        status = "eligible"
+    return CohortGuard(
+        sample=sample, successes=successes,
+        rate=(successes / sample) if sample else None,
+        lower=interval[0] if interval else None,
+        upper=interval[1] if interval else None,
+        status=status, eligible_for_decision=status == "eligible",
+    )
+
+
+# -------------------------------------------------------------------- proof
+
+ProofStatus = Literal["not_proven", "insufficient_evidence", "proven"]
+
+
+@dataclass
+class CampaignProof:
+    campaign_urn: str
+    status: ProofStatus
+    currency: str | None
+    proven_revenue_minor: int
+    counted_outcomes: int
+    excluded_unsigned: int
+    spend_minor: int | None
+    return_on_spend: str | None
+    conversion: CohortGuard | None
+    run_as_of: str | None
+    reasons: list[str] = field(default_factory=list)
+    causal_claim_allowed: bool = False
+
+
+def campaign_proof(
+    *,
+    campaign_urn: str,
+    run: dict | None,
+    policy: Policy,
+    spend_minor: int | None,
+    spend_currency: str = "USD",
+) -> CampaignProof:
+    """What the latest run proves about one campaign, in a form a spend
+    decision can use. It never says "scale": only how much closed revenue
+    stands behind the campaign and whether that clears the user's bar."""
+    if run is None:
+        return CampaignProof(
+            campaign_urn=campaign_urn, status="not_proven", currency=None,
+            proven_revenue_minor=0, counted_outcomes=0, excluded_unsigned=0,
+            spend_minor=spend_minor, return_on_spend=None, conversion=None,
+            run_as_of=None, reasons=["no attribution run yet"],
+        )
+    rows = [r for r in run.get("rows", []) if r.get("campaign_urn") == campaign_urn]
+    row = next((r for r in rows if r.get("currency") == spend_currency), rows[0] if rows else None)
+    reasons: list[str] = []
+    if row is None:
+        counted, excluded, revenue_minor, currency = 0, 0, 0, None
+    else:
+        currency = row["currency"]
+        signed = int(row.get("signed_outcomes", 0))
+        won = int(row.get("won_outcomes", 0))
+        if policy.require_signed_source:
+            # Only signed outcomes count; drop the unsigned share of revenue.
+            outcome_values = {
+                e["outcome_id"]: e for e in run.get("outcomes", [])
+                if e.get("campaign_urn") == campaign_urn and e.get("currency") == currency
+            }
+            counted = signed
+            excluded = won - signed
+            revenue_minor = row["revenue_minor"] - sum(
+                outcome_values[oid]["value_minor"]
+                for oid in row.get("outcome_ids", [])
+                if oid in outcome_values
+                and outcome_values[oid].get("evidence_level") != "signed_source"
+            )
+            if excluded:
+                reasons.append(f"{excluded} outcome{'s' if excluded != 1 else ''} not from a signed source")
+        else:
+            counted, excluded, revenue_minor = won, 0, row["revenue_minor"]
+    if counted == 0:
+        status: ProofStatus = "not_proven"
+        reasons.append("no closed revenue credited to this campaign")
+    elif counted < policy.min_outcomes_for_proof:
+        status = "insufficient_evidence"
+        reasons.append(f"{counted} of {policy.min_outcomes_for_proof} closed deals needed")
+    else:
+        status = "proven"
+    ros: str | None = None
+    if spend_minor and spend_minor > 0 and currency == spend_currency:
+        ros = str((Decimal(revenue_minor) / Decimal(spend_minor)).quantize(Decimal("0.01"), ROUND_HALF_UP))
+    reach = int(run.get("reach", {}).get(campaign_urn, 0))
+    conversion = guard_cohort(reach, min(counted, reach)) if reach else None
+    return CampaignProof(
+        campaign_urn=campaign_urn, status=status, currency=currency,
+        proven_revenue_minor=revenue_minor, counted_outcomes=counted,
+        excluded_unsigned=excluded, spend_minor=spend_minor, return_on_spend=ros,
+        conversion=conversion, run_as_of=run.get("as_of"), reasons=reasons,
+    )
+
+
+# --------------------------------------------------------------- conversions
+
+Destination = Literal["google_ads", "meta_ads"]
+DESTINATIONS: tuple[str, ...] = ("google_ads", "meta_ads")
+
+
+@dataclass
+class ConversionDecision:
+    destination: Destination
+    state: Literal["blocked", "preview", "approved"]
+    blocked_reasons: list[str]
+    idempotency_key: str
+    payload_preview: dict
+
+
+def evaluate_conversion(
+    *,
+    outcome: Outcome,
+    evidence: dict | None,
+    conversion_consent: Consent | None,
+    policy: Policy,
+    destination: Destination,
+    approved_by: str | None = None,
+) -> ConversionDecision:
+    """May this closed deal be sent back to an ad platform as an offline
+    conversion? Every missing prerequisite is a named block; the default
+    policy blocks everything (the kill switch starts engaged)."""
+    reasons: list[str] = []
+    if not policy.deliveries_enabled:
+        reasons.append("kill_switch_engaged")
+    if outcome.state != "won":
+        reasons.append("outcome_not_won")
+    if conversion_consent is None or conversion_consent.state != "granted":
+        reasons.append("conversion_consent_missing")
+    if evidence is None or not evidence.get("attributed"):
+        reasons.append("evidence_missing")
+    if policy.require_signed_source and outcome.evidence_level != "signed_source":
+        reasons.append("source_not_signed")
+    key = stable_hash(["conversion", destination, outcome.source, outcome.source_ref,
+                       outcome.value_minor, outcome.currency])
+    payload = {
+        # No subject, email, phone or name: a reference, a value, a time.
+        "outcome_ref": outcome.source_ref,
+        "value_minor": outcome.value_minor,
+        "currency": outcome.currency,
+        "occurred_at": _iso(outcome.closed_at or outcome.observed_at),
+        "consent_policy_version": conversion_consent.policy_version if conversion_consent else None,
+    }
+    if reasons:
+        state: Literal["blocked", "preview", "approved"] = "blocked"
+    elif policy.require_approval and not approved_by:
+        state = "preview"
+    else:
+        state = "approved"
+    return ConversionDecision(
+        destination=destination, state=state, blocked_reasons=reasons,
+        idempotency_key=key, payload_preview=payload,
+    )

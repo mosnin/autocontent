@@ -1195,6 +1195,55 @@
         "title": "AuditResult",
         "type": "object"
       },
+      "AuditRow": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "actor_email": {
+            "title": "Actor Email",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "actor",
+          "actor_email",
+          "action",
+          "target_type",
+          "target_id",
+          "created_at"
+        ],
+        "title": "AuditRow",
+        "type": "object"
+      },
       "AuditStats": {
         "properties": {
           "external_links": {
@@ -1246,6 +1295,21 @@
         ],
         "title": "AuditStatus",
         "type": "string"
+      },
+      "BackchannelLogout": {
+        "properties": {
+          "logout_token": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Logout Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logout_token"
+        ],
+        "title": "BackchannelLogout",
+        "type": "object"
       },
       "BalanceResponse": {
         "properties": {
@@ -2981,6 +3045,225 @@
         "title": "ConnectStatusResponse",
         "type": "object"
       },
+      "ConsentBody": {
+        "properties": {
+          "captured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured At"
+          },
+          "policy_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "attribution",
+              "conversion_feedback"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "granted",
+              "denied",
+              "revoked"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "purpose",
+          "state",
+          "policy_version"
+        ],
+        "title": "ConsentBody",
+        "type": "object"
+      },
+      "ConsentRow": {
+        "properties": {
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "purpose",
+          "state",
+          "policy_version",
+          "captured_at",
+          "created_at"
+        ],
+        "title": "ConsentRow",
+        "type": "object"
+      },
+      "ConversionBody": {
+        "properties": {
+          "destination": {
+            "enum": [
+              "google_ads",
+              "meta_ads"
+            ],
+            "title": "Destination",
+            "type": "string"
+          },
+          "outcome_id": {
+            "format": "uuid",
+            "title": "Outcome Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome_id",
+          "destination"
+        ],
+        "title": "ConversionBody",
+        "type": "object"
+      },
+      "ConversionRow": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "blocked_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked Reasons",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "outcome_id": {
+            "format": "uuid",
+            "title": "Outcome Id",
+            "type": "string"
+          },
+          "payload_preview": {
+            "additionalProperties": true,
+            "title": "Payload Preview",
+            "type": "object"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome_id",
+          "run_id",
+          "destination",
+          "state",
+          "idempotency_key",
+          "approved_by",
+          "approved_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConversionRow",
+        "type": "object"
+      },
       "CreateCampaignBody": {
         "properties": {
           "ad_account_id": {
@@ -4440,6 +4723,37 @@
         "title": "JobPerformance",
         "type": "object"
       },
+      "JobReceipt": {
+        "description": "What one video actually cost: the metered provider spend and the\namount charged to the prepaid balance (margin included).",
+        "properties": {
+          "billing_enabled": {
+            "title": "Billing Enabled",
+            "type": "boolean"
+          },
+          "charged_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Charged Usd"
+          },
+          "metered_usd": {
+            "title": "Metered Usd",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metered_usd",
+          "charged_usd",
+          "billing_enabled"
+        ],
+        "title": "JobReceipt",
+        "type": "object"
+      },
       "JobStatus": {
         "enum": [
           "queued",
@@ -4455,7 +4769,8 @@
           "awaiting_approval",
           "done",
           "failed",
-          "skipped"
+          "skipped",
+          "rejected"
         ],
         "title": "JobStatus",
         "type": "string"
@@ -5897,6 +6212,159 @@
         "title": "OpsThresholds",
         "type": "object"
       },
+      "OutcomeBody": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "currency": {
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "source_ref": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "won",
+              "lost"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "value_minor": {
+            "minimum": 0.0,
+            "title": "Value Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_ref",
+          "state",
+          "value_minor",
+          "idempotency_key"
+        ],
+        "title": "OutcomeBody",
+        "type": "object"
+      },
+      "OutcomeRow": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "evidence_level": {
+            "title": "Evidence Level",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_ref": {
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "value_minor": {
+            "title": "Value Minor",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "event_id",
+          "source_ref",
+          "subject",
+          "state",
+          "value_minor",
+          "currency",
+          "closed_at",
+          "observed_at",
+          "evidence_level",
+          "created_at"
+        ],
+        "title": "OutcomeRow",
+        "type": "object"
+      },
       "Pacing": {
         "description": "Cut cadence and speech-rate envelope for a format.\n\nShot cadence is the single biggest retention lever in a narrated\nshort: a held shot reads as a slideshow, and AI keyframes hold *very*\nbadly because nothing moves in them. Two shots per beat (a wide\nestablishing frame, then a detail/cutaway that goes *inside* the\nsubject) is what turns narration into cinema.",
         "properties": {
@@ -6629,6 +7097,86 @@
         "title": "PlatformVariant",
         "type": "object"
       },
+      "PolicyBody": {
+        "properties": {
+          "attribution_model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "last_eligible_touch",
+                  "first_eligible_touch"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Model"
+          },
+          "deliveries_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deliveries Enabled"
+          },
+          "min_outcomes_for_proof": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Outcomes For Proof"
+          },
+          "require_approval": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Approval"
+          },
+          "require_signed_source": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Signed Source"
+          },
+          "window_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Days"
+          }
+        },
+        "title": "PolicyBody",
+        "type": "object"
+      },
       "PostMetrics": {
         "properties": {
           "avg_watch_time_sec": {
@@ -7247,6 +7795,54 @@
         "title": "RenderedVideo",
         "type": "object"
       },
+      "RevenuePolicy": {
+        "properties": {
+          "attribution_model": {
+            "default": "last_eligible_touch",
+            "title": "Attribution Model",
+            "type": "string"
+          },
+          "deliveries_enabled": {
+            "default": false,
+            "title": "Deliveries Enabled",
+            "type": "boolean"
+          },
+          "min_outcomes_for_proof": {
+            "default": 3,
+            "title": "Min Outcomes For Proof",
+            "type": "integer"
+          },
+          "require_approval": {
+            "default": true,
+            "title": "Require Approval",
+            "type": "boolean"
+          },
+          "require_signed_source": {
+            "default": true,
+            "title": "Require Signed Source",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "window_days": {
+            "default": 30,
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "title": "RevenuePolicy",
+        "type": "object"
+      },
       "Revision": {
         "description": "One revision including the full snapshot of the prior content.",
         "properties": {
@@ -7442,6 +8038,92 @@
           "role"
         ],
         "title": "RoleBody",
+        "type": "object"
+      },
+      "RunBody": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          }
+        },
+        "title": "RunBody",
+        "type": "object"
+      },
+      "RunSummary": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_sha256": {
+            "title": "Input Sha256",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "revenue": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Revenue",
+            "type": "object"
+          },
+          "totals": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Totals",
+            "type": "object"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "model",
+          "window_days",
+          "as_of",
+          "input_sha256",
+          "created_by",
+          "created_at"
+        ],
+        "title": "RunSummary",
         "type": "object"
       },
       "SaveRequest": {
@@ -7983,6 +8665,59 @@
           "created_at"
         ],
         "title": "SeoAuditSummary",
+        "type": "object"
+      },
+      "SessionStart": {
+        "properties": {
+          "access_token": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Access Token",
+            "type": "string"
+          },
+          "id_token": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "title": "Id Token",
+            "type": "string"
+          },
+          "nonce": {
+            "maxLength": 256,
+            "minLength": 16,
+            "title": "Nonce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id_token",
+          "access_token",
+          "nonce"
+        ],
+        "title": "SessionStart",
+        "type": "object"
+      },
+      "SessionStarted": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "session_token": {
+            "title": "Session Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_token",
+          "expires_at",
+          "linked"
+        ],
+        "title": "SessionStarted",
         "type": "object"
       },
       "Shot": {
@@ -8678,6 +9413,111 @@
         "title": "TopSku",
         "type": "object"
       },
+      "TouchBody": {
+        "properties": {
+          "campaign_urn": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Campaign Urn",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "idempotency_key": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "subject": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "campaign_urn",
+          "idempotency_key"
+        ],
+        "title": "TouchBody",
+        "type": "object"
+      },
+      "TouchRow": {
+        "properties": {
+          "campaign_urn": {
+            "title": "Campaign Urn",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "field_decisions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Field Decisions",
+            "type": "array"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "campaign_urn",
+          "channel",
+          "occurred_at",
+          "idempotency_key",
+          "created_at"
+        ],
+        "title": "TouchRow",
+        "type": "object"
+      },
       "TrendAngle": {
         "description": "A specific video worth making, already matched to a format.",
         "properties": {
@@ -9260,6 +10100,96 @@
         "title": "VariantOverride",
         "type": "object"
       },
+      "VideoEstimateBody": {
+        "description": "Config for a one-video estimate \u2014 the same knobs the wizard shows.",
+        "properties": {
+          "fal_model": {
+            "default": "",
+            "title": "Fal Model",
+            "type": "string"
+          },
+          "image_quality": {
+            "default": "medium",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Image Quality",
+            "type": "string"
+          },
+          "music_provider": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "library",
+              "generated"
+            ],
+            "title": "Music Provider",
+            "type": "string"
+          },
+          "scene_count": {
+            "default": 6,
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Scene Count",
+            "type": "integer"
+          },
+          "scene_max_duration_sec": {
+            "default": 5,
+            "maximum": 15.0,
+            "minimum": 1.0,
+            "title": "Scene Max Duration Sec",
+            "type": "integer"
+          },
+          "target_duration_sec": {
+            "default": 60,
+            "maximum": 90.0,
+            "minimum": 15.0,
+            "title": "Target Duration Sec",
+            "type": "integer"
+          },
+          "video_provider": {
+            "default": "grok",
+            "enum": [
+              "grok",
+              "fal"
+            ],
+            "title": "Video Provider",
+            "type": "string"
+          }
+        },
+        "title": "VideoEstimateBody",
+        "type": "object"
+      },
+      "VideoEstimateResponse": {
+        "properties": {
+          "billing_enabled": {
+            "title": "Billing Enabled",
+            "type": "boolean"
+          },
+          "charge_usd": {
+            "title": "Charge Usd",
+            "type": "string"
+          },
+          "estimated_usd": {
+            "title": "Estimated Usd",
+            "type": "string"
+          },
+          "margin": {
+            "title": "Margin",
+            "type": "number"
+          }
+        },
+        "required": [
+          "estimated_usd",
+          "charge_usd",
+          "billing_enabled",
+          "margin"
+        ],
+        "title": "VideoEstimateResponse",
+        "type": "object"
+      },
       "VideoModelOption": {
         "properties": {
           "available": {
@@ -9571,6 +10501,44 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/.well-known/oauth-authorization-server": {
+      "get": {
+        "operationId": "oauth_authorization_server_metadata__well_known_oauth_authorization_server_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Authorization Server Metadata",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/.well-known/oauth-protected-resource": {
+      "get": {
+        "operationId": "oauth_protected_resource_metadata__well_known_oauth_protected_resource_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Protected Resource Metadata",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
     "/api/v1/ad-creatives": {
       "get": {
         "operationId": "ad_creatives_list_ad_runs_api_v1_ad_creatives_get",
@@ -11324,6 +12292,106 @@
         "summary": "Repurpose To Social",
         "tags": [
           "articles"
+        ]
+      }
+    },
+    "/api/v1/auth/admetos/backchannel-logout": {
+      "post": {
+        "operationId": "auth_backchannel_logout_api_v1_auth_admetos_backchannel_logout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackchannelLogout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Backchannel Logout Api V1 Auth Admetos Backchannel Logout Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Backchannel Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/admetos/session": {
+      "post": {
+        "operationId": "auth_start_session_api_v1_auth_admetos_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/admetos/session/end": {
+      "post": {
+        "operationId": "auth_end_session_api_v1_auth_admetos_session_end_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "End Session",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -14912,6 +15980,50 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/receipt": {
+      "get": {
+        "description": "The per-video receipt: estimate lives on the client; this is what\nthe run actually consumed once real calls were metered.",
+        "operationId": "jobs_get_job_receipt_api_v1_jobs__job_id__receipt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job Receipt",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/reject": {
       "post": {
         "description": "Operator veto on an `awaiting_approval` job. The rendered video\nstays on the volume (retention GC handles cleanup); the job is marked\nfailed so it never posts.",
@@ -15960,6 +17072,48 @@
         ]
       }
     },
+    "/api/v1/niches/estimate": {
+      "post": {
+        "description": "THE number. One authoritative per-video estimate \u2014 the same arithmetic\nthe enqueue gate and the ledger use (portrait image tier, LLM allowance,\nmusic when it would actually generate). Every price the UI shows must\ncome from here, never from a client-side rate card.",
+        "operationId": "niches_estimate_video_api_v1_niches_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoEstimateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoEstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate Video",
+        "tags": [
+          "niches"
+        ]
+      }
+    },
     "/api/v1/niches/{niche_id}": {
       "delete": {
         "operationId": "niches_archive_niche_api_v1_niches__niche_id__delete",
@@ -16784,6 +17938,848 @@
         "summary": "List Video Models",
         "tags": [
           "providers"
+        ]
+      }
+    },
+    "/api/v1/revenue/audit": {
+      "get": {
+        "description": "Append-only log of every policy change, consent, run and decision.",
+        "operationId": "revenue_list_audit_api_v1_revenue_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditRow"
+                  },
+                  "title": "Response List Audit Api V1 Revenue Audit Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Audit",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/consents": {
+      "get": {
+        "operationId": "revenue_list_consents_api_v1_revenue_consents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConsentRow"
+                  },
+                  "title": "Response List Consents Api V1 Revenue Consents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Consents",
+        "tags": [
+          "revenue"
+        ]
+      },
+      "post": {
+        "description": "Append a consent record. Consent is never edited: a revocation is a\nnew record, and the newest one in force decides.",
+        "operationId": "revenue_record_consent_api_v1_revenue_consents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Consent",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/conversions": {
+      "get": {
+        "operationId": "revenue_list_conversions_api_v1_revenue_conversions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversionRow"
+                  },
+                  "title": "Response List Conversions Api V1 Revenue Conversions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Conversions",
+        "tags": [
+          "revenue"
+        ]
+      },
+      "post": {
+        "description": "Decide whether a closed deal may go back to an ad platform as an\noffline conversion. The answer is blocked (with named reasons), preview\n(waiting for a person) or approved. Nothing is sent by this call.",
+        "operationId": "revenue_evaluate_conversion_api_v1_revenue_conversions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluate Conversion",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/conversions/{conversion_id}/approve": {
+      "post": {
+        "description": "A person approves one previewed conversion. The policy is evaluated\nagain at this moment; if anything changed (consent revoked, kill switch\nengaged) the approval is refused with the reasons. Single use.",
+        "operationId": "revenue_approve_conversion_api_v1_revenue_conversions__conversion_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversion_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversion Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Conversion",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/outcomes": {
+      "get": {
+        "description": "The current state of every deal a source has reported.",
+        "operationId": "revenue_list_outcomes_api_v1_revenue_outcomes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OutcomeRow"
+                  },
+                  "title": "Response List Outcomes Api V1 Revenue Outcomes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Outcomes",
+        "tags": [
+          "revenue"
+        ]
+      },
+      "post": {
+        "description": "Report a deal's state from any system (the provider-neutral source).\nRecorded as api_reported: it counts as proof only if your policy allows\nunsigned sources.",
+        "operationId": "revenue_report_outcome_api_v1_revenue_outcomes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutcomeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Report Outcome Api V1 Revenue Outcomes Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Outcome",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/overview": {
+      "get": {
+        "description": "The Revenue home: the latest run's proven revenue by campaign, the\nledgers' sizes, and what needs a person. Empty when nothing is recorded.",
+        "operationId": "revenue_overview_api_v1_revenue_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Overview Api V1 Revenue Overview Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/policy": {
+      "get": {
+        "operationId": "revenue_get_policy_api_v1_revenue_policy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenuePolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Policy",
+        "tags": [
+          "revenue"
+        ]
+      },
+      "patch": {
+        "description": "Change the revenue policy. Every change, the kill switch especially,\nis written to the audit log with the before and after values.",
+        "operationId": "revenue_set_policy_api_v1_revenue_policy_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenuePolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Policy",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/proof": {
+      "get": {
+        "description": "What the latest run proves about one campaign, with Marketer's own\nspend on it over the policy window. Read this before scaling a budget:\nit never says \"scale\", only what closed revenue stands behind it.",
+        "operationId": "revenue_campaign_proof_api_v1_revenue_proof_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_urn",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Campaign Urn",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Campaign Proof Api V1 Revenue Proof Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Campaign Proof",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/runs": {
+      "get": {
+        "operationId": "revenue_list_runs_api_v1_revenue_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunSummary"
+                  },
+                  "title": "Response List Runs Api V1 Revenue Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "revenue"
+        ]
+      },
+      "post": {
+        "description": "Run attribution over the current ledgers and keep the result. A run\nis reproducible: the same ledgers and policy give the same rows.",
+        "operationId": "revenue_create_run_api_v1_revenue_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RunBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Run Api V1 Revenue Runs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Run",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/runs/{run_id}": {
+      "get": {
+        "description": "One run with its evidence chains, campaign names, and a fresh\nreconciliation against the ledgers it was computed from.",
+        "operationId": "revenue_get_run_api_v1_revenue_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Run Api V1 Revenue Runs  Run Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/sources": {
+      "get": {
+        "description": "Which revenue sources can report deals, and how much each is trusted.",
+        "operationId": "revenue_sources_api_v1_revenue_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Sources Api V1 Revenue Sources Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sources",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/sources/scalar/events": {
+      "post": {
+        "description": "Scalar deal events from the Admetos event bus. Signed, never\nauthenticated by a user token. The event's org must map to exactly one\nMarketer account (Sign in with Admetos records it); anything else is\nrefused rather than guessed. Redeliveries are no-ops.",
+        "operationId": "revenue_scalar_events_api_v1_revenue_sources_scalar_events_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "admetos-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admetos-Signature"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Scalar Events Api V1 Revenue Sources Scalar Events Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scalar Events",
+        "tags": [
+          "revenue"
+        ]
+      }
+    },
+    "/api/v1/revenue/touches": {
+      "get": {
+        "operationId": "revenue_list_touches_api_v1_revenue_touches_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_urn",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Urn"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TouchRow"
+                  },
+                  "title": "Response List Touches Api V1 Revenue Touches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Touches",
+        "tags": [
+          "revenue"
+        ]
+      },
+      "post": {
+        "description": "Record one consented touch between a subject and a campaign. Refused\n(409) without attribution consent in force at the time of the touch;\nrefused (404) when the campaign is not one of yours.",
+        "operationId": "revenue_record_touch_api_v1_revenue_touches_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TouchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Record Touch Api V1 Revenue Touches Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Touch",
+        "tags": [
+          "revenue"
         ]
       }
     },
@@ -18724,6 +20720,102 @@
         "summary": "Healthz Deep",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/oauth/authorize": {
+      "get": {
+        "operationId": "oauth_authorize_oauth_authorize_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Authorize",
+        "tags": [
+          "oauth"
+        ]
+      },
+      "post": {
+        "description": "The consent form posts here.\n\nNothing about the authorization is read from the form: it carries only\nthe id of the pending request and the decision. The row it names is\nbound to the user who started it and can be claimed once, which is what\nmakes a cross-site POST useless.",
+        "operationId": "oauth_authorize_decision_oauth_authorize_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Authorize Decision",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/oauth/revoke": {
+      "post": {
+        "description": "Always 200 with an empty body, whether or not the token existed.\n\nRFC 7009 \u00a72.2: an unknown token is not an error, because telling a\ncaller which strings are real tokens is an oracle. The one thing that\ndoes fail is client authentication, which the same section preserves.",
+        "operationId": "oauth_revoke_oauth_revoke_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "operationId": "oauth_token_oauth_token_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Token",
+        "tags": [
+          "oauth"
+        ]
+      }
+    },
+    "/oauth/userinfo": {
+      "get": {
+        "description": "OIDC-style claims about the human behind the grant.\n\nNo id_token is minted anywhere in this server (see services/oauth.py),\nso this endpoint is the only place those claims are served, and each\ngroup of them is gated on the scope that was actually approved.",
+        "operationId": "oauth_userinfo_oauth_userinfo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Userinfo",
+        "tags": [
+          "oauth"
         ]
       }
     }

@@ -295,6 +295,96 @@ async def h_tokens_revoke(c: MarketerClient, a: argparse.Namespace) -> None:
     _confirm(f"revoked token {a.id}")
 
 
+# --- revenue
+
+
+def _money(minor: int | None, currency: str | None) -> str:
+    if minor is None or currency is None:
+        return ""
+    return f"{currency} {minor / 100:,.2f}"
+
+
+def _revenue_row(r: dict) -> dict[str, Any]:
+    return {
+        "campaign": r.get("name") or r["campaign_urn"],
+        "channel": r["channel"],
+        "revenue": _money(r["revenue_minor"], r["currency"]),
+        "deals": r["won_outcomes"],
+        "proof": r.get("proof", ""),
+    }
+
+
+async def h_revenue_overview(c: MarketerClient, a: argparse.Namespace) -> None:
+    ov = await c.revenue_overview()
+    if a.json:
+        print(_dump_json(ov))
+        return
+    run = ov.get("latest_run")
+    counts = ov["counts"]
+    print(f"touches: {counts['touches']}  deals: {counts['deals']}  "
+          f"awaiting approval: {counts['awaiting']}")
+    if run is None:
+        print("no attribution run yet (marketer revenue run)")
+        return
+    for cur, v in run["revenue"].items():
+        print(f"{cur}: won {_money(v['won_minor'], cur)}, attributed {_money(v['attributed_minor'], cur)}")
+    print(_format_table([_revenue_row(r) for r in ov["campaigns"]],
+                        ["campaign", "channel", "revenue", "deals", "proof"]))
+
+
+async def h_revenue_run(c: MarketerClient, a: argparse.Namespace) -> None:
+    run = await c.run_revenue_attribution(as_of=a.as_of)
+    if a.json:
+        print(_dump_json(run))
+        return
+    _confirm(f"run {run['id']} as of {run['as_of']}")
+    print(_format_table([{k: v for k, v in run["totals"].items()}], list(run["totals"].keys())))
+
+
+async def h_revenue_runs(c: MarketerClient, a: argparse.Namespace) -> None:
+    runs = await c.list_revenue_runs()
+    rows = [{"id": r["id"], "as_of": r["as_of"], "model": r["model"],
+             "won": r["totals"].get("won", 0), "attributed": r["totals"].get("attributed", 0)}
+            for r in runs]
+    if a.json:
+        print(_dump_json(runs))
+    else:
+        print(_format_table(rows, ["id", "as_of", "model", "won", "attributed"]))
+
+
+async def h_revenue_get_run(c: MarketerClient, a: argparse.Namespace) -> None:
+    print(_dump_json(await c.get_revenue_run(a.id)))
+
+
+async def h_revenue_proof(c: MarketerClient, a: argparse.Namespace) -> None:
+    proof = await c.campaign_revenue_proof(a.campaign)
+    if a.json:
+        print(_dump_json(proof))
+        return
+    print(f"status: {proof['status']}")
+    print(f"proven revenue: {_money(proof['proven_revenue_minor'], proof['currency']) or 'none'}")
+    print(f"closed deals counted: {proof['counted_outcomes']}")
+    if proof.get("return_on_spend"):
+        print(f"return on spend: {proof['return_on_spend']}x over {proof['spend_window_days']} days")
+    for reason in proof.get("reasons", []):
+        print(f"- {reason}")
+
+
+async def h_revenue_outcomes(c: MarketerClient, a: argparse.Namespace) -> None:
+    items = await c.list_revenue_outcomes()
+    rows = [{"deal": o["source_ref"], "state": o["state"],
+             "value": _money(o["value_minor"], o["currency"]), "source": o["source"],
+             "evidence": o["evidence_level"]} for o in items]
+    if a.json:
+        print(_dump_json(items))
+    else:
+        print(_format_table(rows, ["deal", "state", "value", "source", "evidence"]))
+
+
+async def h_revenue_policy(c: MarketerClient, a: argparse.Namespace) -> None:
+    print(_dump_json(await c.get_revenue_policy()))
+
+
 # ---------------------------------------------------------------- parser
 
 
@@ -424,6 +514,40 @@ def build_parser() -> argparse.ArgumentParser:
     p = tokens.add_parser("revoke")
     p.add_argument("id")
     p.set_defaults(handler=h_tokens_revoke)
+
+    # revenue
+    revenue = sub.add_parser("revenue", help="revenue proof").add_subparsers(
+        dest="cmd", required=True
+    )
+    p = revenue.add_parser("overview")
+    _add_json_flag(p)
+    p.set_defaults(handler=h_revenue_overview)
+
+    p = revenue.add_parser("run", help="run attribution now")
+    p.add_argument("--as-of", default=None, help="RFC 3339 time (default: now)")
+    _add_json_flag(p)
+    p.set_defaults(handler=h_revenue_run)
+
+    p = revenue.add_parser("runs")
+    _add_json_flag(p)
+    p.set_defaults(handler=h_revenue_runs)
+
+    p = revenue.add_parser("get-run")
+    p.add_argument("id")
+    p.set_defaults(handler=h_revenue_get_run)
+
+    p = revenue.add_parser("proof", help="closed revenue behind one campaign")
+    p.add_argument("--campaign", required=True,
+                   help="urn:admetos:marketer:<ad_campaign|article|video|campaign>:<id>")
+    _add_json_flag(p)
+    p.set_defaults(handler=h_revenue_proof)
+
+    p = revenue.add_parser("outcomes")
+    _add_json_flag(p)
+    p.set_defaults(handler=h_revenue_outcomes)
+
+    p = revenue.add_parser("policy")
+    p.set_defaults(handler=h_revenue_policy)
 
     return parser
 

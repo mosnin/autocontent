@@ -131,6 +131,14 @@ class Settings(BaseSettings):
     # no automatic promotion (SQL / existing admin UI only).
     bootstrap_admin_email: str = ""
 
+    # --- Revenue product (revenue proof) -------------------------------
+    # Signing secrets for Scalar deal events delivered by the Admetos event
+    # bus (the secret the bus returns once when the subscription is made).
+    # Comma-separated so a secret can be rotated without dropping events.
+    # Empty = the Scalar source is off and its webhook answers 503: deals
+    # are never accepted unsigned.
+    revenue_scalar_webhook_secrets: str = ""
+
     # --- Ads product (paid campaigns) ---------------------------------
     # Master switch. When false, the Ads product is inert: no Composio calls,
     # no Inngest workflows, no spend-affecting actions. Off by default so the

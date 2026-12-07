@@ -32,7 +32,9 @@ export function SquareHeader() {
         ? { label: "New article", href: "/articles?new=1" }
         : active.id === "ads"
           ? { label: "New ad campaign", href: "/ads/campaigns/new" }
-          : { label: "New campaign", href: "/campaigns" };
+          : active.id === "revenue"
+            ? { label: "Runs", href: "/revenue/runs" }
+            : { label: "New campaign", href: "/campaigns" };
 
   return (
     <header className="border-border bg-background sticky top-0 z-10 flex w-full shrink-0 items-center justify-between gap-4 border-b px-4 py-3 sm:px-6">
