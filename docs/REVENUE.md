@@ -101,8 +101,9 @@ machine token (client credentials, `resource=urn:admetos:events`,
 `scope=events:subscribe`), lists the org's subscriptions, keeps the ones
 whose secret Marketer holds and whose endpoint is current, deletes the rest
 (secret lost, endpoint moved, duplicates, turned off), and creates one per
-event type, plus one `com.admetos.accounts.member.*` subscription delivered
-to `/api/v1/admetos/events` (membership changes; see the README). A
+event type, plus `com.admetos.accounts.member.*` and
+`com.admetos.accounts.person.*` subscriptions delivered to
+`/api/v1/admetos/events` (membership changes and erasure; see the README). A
 delivery verifies only against the secret of the subscription that carries
 its kind of event. The signing secret the bus returns once is stored sealed in
 `admetos_subscriptions` (AES-256-GCM under `ADMETOS_WEBHOOK_SECRET_KEY`,

@@ -84,3 +84,6 @@ def test_member_filter_covers_exactly_the_member_types():
 
     prefix = admetos_bus.ACCOUNTS_MEMBER_FILTER.removesuffix("*")
     assert all(t.startswith(prefix) for t in admetos_bus.ACCOUNTS_MEMBER_TYPES)
+    prefix = admetos_bus.ACCOUNTS_PERSON_FILTER.removesuffix("*")
+    assert admetos_bus.ACCOUNTS_PERSON_TYPES == ("com.admetos.accounts.person.erased",)
+    assert all(t.startswith(prefix) for t in admetos_bus.ACCOUNTS_PERSON_TYPES)

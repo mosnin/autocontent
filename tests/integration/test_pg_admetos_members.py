@@ -3,7 +3,8 @@ through /api/v1/admetos/events: a signed member.removed ends the person's
 access through that org (sessions, tokens, the org on their account) and is
 audited; a replay is a no-op; a wrong signature is 401; another org's event
 touches nothing; member.role_changed sets the mirrored role and never maps
-an account.
+an account; person.erased ends access, erases the account's copy of the
+person, keeps the work, and refuses them afterwards.
 
 Requires MARKETER_DATABASE_URL pointed at a real Postgres with migrations
 applied (CI's python job does both)."""
@@ -77,13 +78,18 @@ def _cfg() -> admetos_bus.BusConfig:
         events_url="https://events.test", secret_key=base64.b64decode(base64.b64encode(b"k" * 32)))
 
 
-async def _subscribe(org: str, bus: FakeBus, cfg) -> str:
-    """Subscribe an org and return the member subscription's secret."""
+async def _subscribe(org: str, bus: FakeBus, cfg,
+                     kind: str = admetos_bus.ACCOUNTS_MEMBER_FILTER) -> str:
+    """Subscribe an org and return the secret of its Accounts subscription
+    for ``kind`` (member events by default)."""
     result = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=ORIGIN)
     assert result.ok, result.reason
+    return _secret_for(org, bus, result.created, kind)
+
+
+def _secret_for(org: str, bus: FakeBus, created, kind: str) -> str:
     [sid] = [s["id"] for s in bus.subs.values()
-             if s["filter"] == admetos_bus.ACCOUNTS_MEMBER_FILTER
-             and s["endpoint"] == f"{ORIGIN}{URL}" and s["id"] in result.created]
+             if s["filter"] == kind and s["endpoint"] == f"{ORIGIN}{URL}" and s["id"] in created]
     return f"whsec_{sid}"
 
 
@@ -252,3 +258,126 @@ async def test_member_events_end_to_end(pool, monkeypatch):
         assert (await _post(client, bad, other_secret)).status_code == 422
         monkeypatch.setattr(admetos_bus, "bus_config", lambda: None)
         assert (await _post(client, _event(org, ada), secret)).status_code == 404
+
+
+def _erased(org: str, subject: str, *, event_id: str | None = None) -> dict:
+    return {
+        "specversion": "1.0", "id": event_id or f"evt_{uuid4().hex[:10]}",
+        "source": "adm://accounts", "type": "com.admetos.accounts.person.erased",
+        "time": datetime.now(UTC).isoformat(), "orgid": org,
+        "subject": f"urn:admetos:accounts:person:{subject}",
+        "actortype": "system", "actorid": "accounts", "datacontenttype": "application/json",
+        "data": {"org": org, "userId": subject, "by": subject},
+    }
+
+
+async def test_person_erased_end_to_end(pool, monkeypatch):
+    from backend.main import create_app
+    from backend.rate_limit import limiter
+    from backend.routes import admetos as admetos_routes
+    from marketer.repos import tokens as tokens_repo
+
+    issuer = FakeIssuer()
+    enable(monkeypatch, issuer)
+    cfg = _cfg()
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
+    admetos_bus.reset_token_cache()
+    limiter._storage.reset()
+
+    async def _no_subscribe(org_id):
+        return None
+    monkeypatch.setattr(admetos_routes, "_subscribe_org", _no_subscribe)
+    bus = FakeBus()
+    org = f"morg_{uuid4().hex[:8]}"
+    result = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=ORIGIN)
+    assert result.ok, result.reason
+    member_secret = _secret_for(org, bus, result.created, admetos_bus.ACCOUNTS_MEMBER_FILTER)
+    person_secret = _secret_for(org, bus, result.created, admetos_bus.ACCOUNTS_PERSON_FILTER)
+    ada = f"usr_{uuid4().hex[:6]}"
+    email = f"{ada}@members-it.test"
+
+    transport = httpx.ASGITransport(app=create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        session = await _sign_in(client, issuer, ada, email, org)
+        uid = await pool.fetchval("select user_id from admetos_identities where subject = $1", ada)
+        try:
+            _pat, pat = await tokens_repo.create(uid, "laptop")
+            await pool.execute("insert into brand_kits (user_id, brand_name) values ($1, 'Acme Coffee')", uid)
+            await pool.execute(
+                "insert into ad_actions_log (user_id, actor, actor_email, action) "
+                "values ($1, 'user', $2, 'budget.increase')", uid, email.upper())
+            await pool.execute(
+                "insert into admin_audit_log (actor_id, actor_email, action) values ($1, $2, 'user.suspend')",
+                uid, email)
+            await pool.execute(
+                "insert into revenue_runs (user_id, version, model, window_days, as_of, input_sha256, result, created_by) "
+                "values ($1, 'v1', 'last_touch', 30, now(), 'x', '{}'::jsonb, $2)", uid, email)
+            await pool.execute(
+                "update users set ayrshare_profile_key = 'ayr_key' where id = $1", uid)
+
+            def h(tok):
+                return {"authorization": f"Bearer {tok}"}
+
+            for tok in (session, pat):
+                assert (await client.get("/api/v1/users/me", headers=h(tok))).status_code == 200
+
+            erased = _erased(org, ada, event_id=f"evt_erased_{uuid4().hex[:8]}")
+            # Only the person subscription's secret verifies it.
+            assert (await _post(client, erased, member_secret)).status_code == 401
+            res = await _post(client, erased, person_secret)
+            assert res.status_code == 202 and res.json() == {"accepted": True, "duplicate": False}
+
+            # Access is over, by every route in.
+            for tok in (session, pat, _person_token(issuer, ada, org, int(time.time()) + 2)):
+                assert (await client.get("/api/v1/users/me", headers=h(tok))).status_code == 401
+            # The copy of the person is gone.
+            user = await pool.fetchrow("select * from users where id = $1", uid)
+            assert user["email"] == f"former-member-{uid}@erased.invalid"
+            assert user["erased_at"] is not None
+            assert (user["admetos_org_id"], user["email_notifications"], user["ayrshare_profile_key"]) == (
+                None, False, None)
+            for table in ("admetos_sessions", "personal_access_tokens", "oauth_grants"):
+                assert await pool.fetchval(f"select count(*) from {table} where user_id = $1", uid) == 0
+            assert await pool.fetchval(
+                "select actor_email from ad_actions_log where user_id = $1", uid) == "Former member"
+            assert await pool.fetchval(
+                "select actor_email from admin_audit_log where actor_id = $1", uid) == "Former member"
+            assert await pool.fetchval(
+                "select created_by from revenue_runs where user_id = $1", uid) == "Former member"
+            # The work stays, and the link stays so other orgs' events find the account.
+            assert await pool.fetchval(
+                "select brand_name from brand_kits where user_id = $1", uid) == "Acme Coffee"
+            assert await pool.fetchval(
+                "select count(*) from admetos_identities where user_id = $1", uid) == 1
+            [audit] = await pool.fetch(
+                "select metadata from admin_audit_log where action = 'admetos.person.erased' "
+                "and metadata->>'event_id' = $1", erased["id"])
+            meta = json.loads(audit["metadata"])
+            assert (meta["erased"], meta["org_unmapped"]) == (True, True)
+            assert email not in audit["metadata"]
+
+            # A replay is a no-op.
+            res = await _post(client, erased, person_secret)
+            assert res.json() == {"accepted": True, "duplicate": True}
+
+            # A later sign-in is refused, even with a fresh token.
+            org_claim = {"id": org, "slug": "acme", "name": "Acme", "role": "admin"}
+            res = await client.post(
+                "/api/v1/auth/admetos/session",
+                json={"id_token": issuer.id_token(sub=ada, email=email, org=org_claim),
+                      "access_token": issuer.access_token(sub=ada, org=org_claim, iat=int(time.time()) + 2),
+                      "nonce": NONCE},
+                headers={"authorization": basic_auth()},
+            )
+            assert res.status_code == 403, res.text
+            assert await pool.fetchval("select email from users where id = $1", uid) == (
+                f"former-member-{uid}@erased.invalid")
+
+            # A new erasure event for the person applies once and erases nothing twice.
+            second = _erased(org, ada)
+            res = await _post(client, second, person_secret)
+            assert res.json() == {"accepted": True, "duplicate": False}
+        finally:
+            await pool.execute("delete from ad_actions_log where user_id = $1", uid)
+            await pool.execute("delete from admin_audit_log where actor_id = $1", uid)
+            await pool.execute("delete from users where id = $1", uid)

@@ -1,14 +1,16 @@
-"""Admetos Accounts membership events, the consuming side.
+"""Admetos Accounts membership and person events, the consuming side.
 
-Accounts publishes ``com.admetos.accounts.member.removed`` and
-``com.admetos.accounts.member.role_changed`` (Admetos contracts
-``ACCOUNTS_EVENT_TYPES`` / ``ACCOUNTS_EVENT_DATA``): source
-``adm://accounts``, subject ``urn:admetos:accounts:person:<userId>``, ids
-only in ``data``. Marketer subscribes per org with the wildcard
-``com.admetos.accounts.member.*`` (``admetos_bus.SUBSCRIPTIONS``) and the bus
-delivers them signed, like Scalar's deals.
+Accounts publishes ``com.admetos.accounts.member.removed``,
+``com.admetos.accounts.member.role_changed`` and
+``com.admetos.accounts.person.erased`` (Admetos contracts
+``ACCOUNTS_EVENT_TYPES`` / ``ACCOUNTS_EVENT_DATA``; erasure is ADR 0020):
+source ``adm://accounts``, subject ``urn:admetos:accounts:person:<userId>``,
+ids only in ``data``. Marketer subscribes per org with the wildcards
+``com.admetos.accounts.member.*`` and ``com.admetos.accounts.person.*``
+(``admetos_bus.SUBSCRIPTIONS``) and the bus delivers them signed, like
+Scalar's deals.
 
-``parse`` verifies the signature against the delivering org's member
+``parse`` verifies the signature against the delivering org's Accounts
 subscription secrets and validates the envelope; it trusts nothing before
 the signature matches. Applying the event is ``repos.admetos``.
 """
@@ -19,11 +21,14 @@ import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from .admetos_bus import ACCOUNTS_MEMBER_TYPES, check_signature
+from .admetos_bus import ACCOUNTS_MEMBER_TYPES, ACCOUNTS_PERSON_TYPES, check_signature
 
 SOURCE = "adm://accounts"
 REMOVED = "com.admetos.accounts.member.removed"
 ROLE_CHANGED = "com.admetos.accounts.member.role_changed"
+ERASED = "com.admetos.accounts.person.erased"
+# What an erased person's name becomes wherever Marketer kept a copy of it.
+FORMER_MEMBER = "Former member"
 ROLES = ("owner", "admin", "member")
 REASONS = ("removed", "left")
 PERSON_URN = re.compile(r"^urn:admetos:accounts:person:(.+)$")
@@ -44,8 +49,8 @@ class MemberEvent:
     event_id: str
     org_id: str
     subject: str  # the Admetos person id, which is the OIDC subject
-    member_id: str
-    role: str
+    member_id: str | None  # None for person.erased, which names no membership
+    role: str | None
     previous_role: str | None
     reason: str | None
     by: str
@@ -53,7 +58,11 @@ class MemberEvent:
 
     def detail(self) -> dict:
         """What the audit row keeps: ids and roles, nothing else."""
-        out = {"org": self.org_id, "member_id": self.member_id, "role": self.role, "by": self.by}
+        out: dict = {"org": self.org_id, "by": self.by}
+        if self.member_id is not None:
+            out["member_id"] = self.member_id
+        if self.role is not None:
+            out["role"] = self.role
         if self.previous_role is not None:
             out["previous_role"] = self.previous_role
         if self.reason is not None:
@@ -101,9 +110,9 @@ def parse(
     if env.get("source") != SOURCE:
         raise EventRefused(422, f"source must be {SOURCE}")
     etype = env.get("type")
-    if etype not in ACCOUNTS_MEMBER_TYPES:
-        # The wildcard may one day carry a member event Marketer has no
-        # rule for; acknowledging it keeps the bus from retrying it.
+    if etype not in (*ACCOUNTS_MEMBER_TYPES, *ACCOUNTS_PERSON_TYPES):
+        # A wildcard may one day carry an event Marketer has no rule for;
+        # acknowledging it keeps the bus from retrying it.
         raise Ignored(f"unsupported event type {etype!r}")
     event_id, org_id = _id(env.get("id")), _id(env.get("orgid"))
     if event_id is None:
@@ -115,20 +124,26 @@ def parse(
         raise EventRefused(422, "data missing")
     user_id, member_id, by = _id(data.get("userId")), _id(data.get("memberId")), _id(data.get("by"))
     data_org = _id(data.get("org"))
-    if not (user_id and member_id and by and data_org):
-        raise EventRefused(422, "data needs org, memberId, userId and by")
-    role = data.get("role")
-    if role not in ROLES:
-        raise EventRefused(422, "data.role must be owner, admin or member")
-    previous_role = reason = None
-    if etype == REMOVED:
-        reason = data.get("reason")
-        if reason not in REASONS:
-            raise EventRefused(422, "data.reason must be removed or left")
+    role = previous_role = reason = None
+    if etype == ERASED:
+        # `org, userId, by`: ids only, no membership and no role.
+        if not (user_id and by and data_org):
+            raise EventRefused(422, "data needs org, userId and by")
+        member_id = None
     else:
-        previous_role = data.get("previousRole")
-        if previous_role not in ROLES:
-            raise EventRefused(422, "data.previousRole must be owner, admin or member")
+        if not (user_id and member_id and by and data_org):
+            raise EventRefused(422, "data needs org, memberId, userId and by")
+        role = data.get("role")
+        if role not in ROLES:
+            raise EventRefused(422, "data.role must be owner, admin or member")
+        if etype == REMOVED:
+            reason = data.get("reason")
+            if reason not in REASONS:
+                raise EventRefused(422, "data.reason must be removed or left")
+        else:
+            previous_role = data.get("previousRole")
+            if previous_role not in ROLES:
+                raise EventRefused(422, "data.previousRole must be owner, admin or member")
     subject = env.get("subject")
     m = PERSON_URN.match(subject) if isinstance(subject, str) else None
     if m is None:

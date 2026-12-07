@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from ..admetos import AdmetosError, Identity
+from ..admetos_members import FORMER_MEMBER
 from ..db import get_pool
 
 SESSION_PREFIX = "mks_"
@@ -62,6 +63,11 @@ async def sign_in(issuer: str, ident: Identity, *, now: datetime | None = None) 
             issuer,
             ident.subject,
         )
+        if user_id is not None and await conn.fetchval(
+            "select erased_at is not null from users where id = $1", user_id
+        ):
+            # Admetos never reuses an erased person's id: refuse, never refill the row.
+            raise AdmetosError("account_erased")
         if user_id is None:
             matches: list[str] = []
             if ident.email_verified:
@@ -162,9 +168,10 @@ async def resolve_session(token: str, issuer: str) -> str | None:
         return None
     pool = await get_pool()
     return await pool.fetchval(
-        """select user_id from admetos_sessions
-            where token_hash = $1 and issuer = $2
-              and revoked_at is null and expires_at > now()""",
+        """select s.user_id from admetos_sessions s join users u on u.id = s.user_id
+            where s.token_hash = $1 and s.issuer = $2
+              and s.revoked_at is null and s.expires_at > now()
+              and u.erased_at is null""",
         _hash(token),
         issuer,
     )
@@ -227,10 +234,12 @@ async def revoke(issuer: str, *, sid: str | None, sub: str | None) -> int:
 
 
 async def user_for_subject(issuer: str, subject: str) -> str | None:
-    """The Marketer account an Admetos subject signed in to, if any."""
+    """The Marketer account an Admetos subject signed in to, if any. An
+    erased person is no one here."""
     pool = await get_pool()
     return await pool.fetchval(
-        "select user_id from admetos_identities where issuer = $1 and subject = $2",
+        """select i.user_id from admetos_identities i join users u on u.id = i.user_id
+            where i.issuer = $1 and i.subject = $2 and u.erased_at is null""",
         issuer, subject,
     )
 
@@ -239,7 +248,8 @@ async def users_for_org(org_id: str) -> list[str]:
     """Accounts whose recorded Admetos org is this one (at most two read:
     the caller only needs to know whether it is exactly one)."""
     pool = await get_pool()
-    rows = await pool.fetch("select id from users where admetos_org_id = $1 limit 2", org_id)
+    rows = await pool.fetch(
+        "select id from users where admetos_org_id = $1 and erased_at is null limit 2", org_id)
     return [r["id"] for r in rows]
 
 
@@ -263,9 +273,10 @@ async def person_in_org(user_id: str, org_id: str, subject: str) -> bool:
 
 # ------------------------------------------------------- membership changes
 #
-# Admetos Accounts publishes member.removed and member.role_changed
-# (marketer.admetos_members verifies and parses them). Each is applied once,
-# in one transaction with its (org, event id) record, and audited.
+# Admetos Accounts publishes member.removed, member.role_changed and
+# person.erased (marketer.admetos_members verifies and parses them). Each is
+# applied once, in one transaction with its (org, event id) record, and
+# audited.
 
 AUDIT_ACTOR = "admetos:accounts"
 
@@ -331,21 +342,7 @@ async def apply_member_removed(
         sessions = 0
         unmapped = False
         if user_id is not None:
-            result = await conn.execute(
-                """update admetos_sessions s set revoked_at = now()
-                    where s.user_id = $1 and s.issuer = $2 and s.subject = $3
-                      and s.revoked_at is null
-                      and (s.org_id = $4 or (s.org_id is null and exists (
-                           select 1 from users u where u.id = $1 and u.admetos_org_id = $4)))""",
-                user_id, issuer, subject, org_id,
-            )
-            sessions = int(result.rsplit(" ", 1)[-1])
-            unmapped = (await conn.execute(
-                """update users set admetos_org_id = null, admetos_org_slug = null,
-                                    admetos_org_name = null, admetos_org_role = null
-                    where id = $1 and admetos_org_id = $2""",
-                user_id, org_id,
-            )).endswith(" 1")
+            sessions, unmapped = await _end_org_access(conn, issuer, user_id, subject, org_id)
         outcome = {"user_id": user_id, "sessions_ended": sessions, "org_unmapped": unmapped}
         await _audit(conn, "admetos.member.removed", user_id, {
             **detail, "event_id": event_id, "sessions_ended": sessions, "org_unmapped": unmapped,
@@ -380,3 +377,115 @@ async def apply_member_role_changed(
             **detail, "event_id": event_id, "applied": changed,
         })
     return {"user_id": user_id, "applied": changed}
+
+
+# Columns that keep a copy of the person's email beside the account they
+# acted on: (table, email column, account column). Each copy of an erased
+# person's address becomes "Former member"; the row itself is a work or audit
+# record and stays.
+_EMAIL_COPIES: tuple[tuple[str, str, str], ...] = (
+    ("admin_audit_log", "actor_email", "actor_id"),
+    ("ad_actions_log", "actor_email", "user_id"),
+    ("ad_approvals", "decided_by", "user_id"),
+    ("revenue_audit", "actor_email", "user_id"),
+    ("revenue_runs", "created_by", "user_id"),
+    ("revenue_conversions", "approved_by", "user_id"),
+)
+
+
+def erased_email(user_id: str) -> str:
+    """An unroutable address for an erased account: users.email is required,
+    and nothing should ever be sent to it again."""
+    return f"former-member-{user_id}@erased.invalid"
+
+
+async def _end_org_access(conn, issuer: str, user_id: str, subject: str, org_id: str) -> tuple[int, bool]:
+    """End the sessions opened in this org and stop recording it on the account."""
+    result = await conn.execute(
+        """update admetos_sessions s set revoked_at = now()
+            where s.user_id = $1 and s.issuer = $2 and s.subject = $3
+              and s.revoked_at is null
+              and (s.org_id = $4 or (s.org_id is null and exists (
+                   select 1 from users u where u.id = $1 and u.admetos_org_id = $4)))""",
+        user_id, issuer, subject, org_id,
+    )
+    sessions = int(result.rsplit(" ", 1)[-1])
+    unmapped = (await conn.execute(
+        """update users set admetos_org_id = null, admetos_org_slug = null,
+                            admetos_org_name = null, admetos_org_role = null
+            where id = $1 and admetos_org_id = $2""",
+        user_id, org_id,
+    )).endswith(" 1")
+    return sessions, unmapped
+
+
+async def apply_person_erased(
+    issuer: str, *, org_id: str, subject: str, event_id: str, event_type: str, detail: dict,
+) -> dict | None:
+    """The person deleted their Admetos account (ADR 0020). None when the
+    event was already applied.
+
+    In the org the event names, access ends as member.removed ends it, in
+    case that event has not arrived. On the first such event the account's
+    copy of the person goes: every Admetos session, personal access token and
+    OAuth grant (their codes and tokens with it) is deleted, outbound
+    webhooks are disabled, notification email is off, the social posting
+    profile key is cleared, the email becomes an unroutable address, and
+    every stored copy of the address reads "Former member". ``erased_at``
+    refuses any later sign-in or token for them. The Admetos link stays, ids
+    only, so their other orgs' events still find the account, and the work
+    in it (content, campaigns, ledgers, audit rows) is never deleted."""
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        if not await _claim_event(conn, org_id, event_id, event_type):
+            return None
+        # Every token for this org issued until now is refused, whatever arrives later.
+        await conn.execute(
+            """insert into admetos_member_removals (org_id, subject, removed_at)
+               values ($1, $2, now())
+               on conflict (org_id, subject) do update
+                   set removed_at = greatest(admetos_member_removals.removed_at, excluded.removed_at)""",
+            org_id, subject,
+        )
+        user_id = await conn.fetchval(
+            "select user_id from admetos_identities where issuer = $1 and subject = $2",
+            issuer, subject,
+        )
+        outcome: dict = {"user_id": user_id, "sessions_ended": 0, "org_unmapped": False,
+                         "erased": False}
+        if user_id is not None:
+            sessions, unmapped = await _end_org_access(conn, issuer, user_id, subject, org_id)
+            outcome.update(sessions_ended=sessions, org_unmapped=unmapped)
+            row = await conn.fetchrow(
+                "select email, erased_at from users where id = $1 for update", user_id)
+            if row is not None and row["erased_at"] is None:
+                await conn.execute("delete from admetos_sessions where user_id = $1", user_id)
+                await conn.execute("delete from personal_access_tokens where user_id = $1", user_id)
+                await conn.execute("delete from oauth_grants where user_id = $1", user_id)
+                await conn.execute(
+                    "update webhook_endpoints set enabled = false where user_id = $1 and enabled",
+                    user_id,
+                )
+                email = row["email"] or ""
+                if email:
+                    for table, column, owner in _EMAIL_COPIES:
+                        await conn.execute(
+                            f"update {table} set {column} = $3 "  # noqa: S608 (fixed names)
+                            f"where {owner} = $1 and lower({column}) = lower($2)",
+                            user_id, email, FORMER_MEMBER,
+                        )
+                await conn.execute(
+                    """update users
+                          set email = $2, email_notifications = false, ayrshare_profile_key = null,
+                              admetos_org_id = null, admetos_org_slug = null,
+                              admetos_org_name = null, admetos_org_role = null,
+                              role = 'user', erased_at = now()
+                        where id = $1""",
+                    user_id, erased_email(user_id),
+                )
+                outcome["erased"] = True
+        await _audit(conn, "admetos.person.erased", user_id, {
+            **detail, "event_id": event_id,
+            **{k: v for k, v in outcome.items() if k != "user_id"},
+        })
+    return outcome

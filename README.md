@@ -197,6 +197,17 @@ before. Apply migration 0042 first.
   account; a role change updates `admetos_org_role` on an account still
   mapped to the org and maps none. Both are written to `admin_audit_log`
   as `admetos:accounts`. The account itself stays the person's.
+- Erasure: `com.admetos.accounts.person.erased` (ADR 0020, one
+  `com.admetos.accounts.person.*` subscription per org, same endpoint) ends
+  access in that org as a removal does, then, once, erases the account's
+  copy of the person: Admetos sessions, personal access tokens and OAuth
+  grants are deleted, webhooks disabled, notification email off, the
+  Ayrshare profile key cleared, the email replaced by an unroutable
+  `.invalid` address, and every stored copy of the address in audit, ads
+  and revenue rows reads "Former member". `users.erased_at` (migration
+  0046) refuses any later sign-in, session or token. The work in the
+  account is kept, and so is the Admetos link (ids only), so the person's
+  other orgs' events still find it.
 - Hosted MCP: `POST /api/mcp` (public URL `https://marketer.sh/api/mcp`,
   forwarded by a `next.config.js` rewrite) serves the same tools as
   `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP

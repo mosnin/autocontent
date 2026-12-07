@@ -67,11 +67,19 @@ ACCOUNTS_MEMBER_TYPES: tuple[str, ...] = (
     "com.admetos.accounts.member.role_changed",
 )
 
+# Accounts person events (ADR 0020): person.erased, published in every org
+# the person was in once they delete their Admetos account.
+ACCOUNTS_PERSON_FILTER = "com.admetos.accounts.person.*"
+ACCOUNTS_PERSON_TYPES: tuple[str, ...] = (
+    "com.admetos.accounts.person.erased",
+)
+
 # Every subscription Marketer keeps per org: filter, then the path the bus
 # delivers it to. The manifest's events.subscribes must declare exactly these.
 SUBSCRIPTIONS: tuple[tuple[str, str], ...] = (
     *((t, WEBHOOK_PATH) for t in CONSUMED_EVENT_TYPES),
     (ACCOUNTS_MEMBER_FILTER, ACCOUNTS_WEBHOOK_PATH),
+    (ACCOUNTS_PERSON_FILTER, ACCOUNTS_WEBHOOK_PATH),
 )
 
 

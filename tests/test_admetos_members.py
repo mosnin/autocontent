@@ -1,4 +1,4 @@
-"""Admetos Accounts member events, offline: the parser trusts nothing
+"""Admetos Accounts member and person events, offline: the parser trusts nothing
 before the signature matches, validates the envelope against the Accounts
 contract (ACCOUNTS_EVENT_DATA), and the route is absent while the bus is
 off. Behaviour against real rows: tests/integration/test_pg_admetos_members.py."""
@@ -52,6 +52,35 @@ def test_a_role_change_parses():
     e = _parse(_env("role_changed"))
     assert (e.type, e.role, e.previous_role, e.reason) == (
         admetos_members.ROLE_CHANGED, "admin", "member", None)
+
+
+def _erased(**changes) -> dict:
+    env = _env(type="com.admetos.accounts.person.erased", id="evt_erased")
+    env["data"] = {k: v for k, v in env["data"].items() if k in ("org", "userId", "by")}
+    return {**env, **changes}
+
+
+def test_an_erasure_parses():
+    e = _parse(_erased())
+    assert (e.type, e.org_id, e.subject, e.member_id, e.role, e.reason) == (
+        admetos_members.ERASED, "org_1", "usr_ada", None, None, None)
+    assert e.detail() == {"org": "org_1", "by": "usr_owner"}
+
+
+@pytest.mark.parametrize("drop", ["org", "userId", "by"])
+def test_an_erasure_needs_its_ids(drop):
+    env = _erased()
+    del env["data"][drop]
+    with pytest.raises(admetos_members.EventRefused) as e:
+        _parse(env)
+    assert e.value.status == 422
+
+
+def test_an_erasure_that_disagrees_with_its_envelope_is_ignored():
+    with pytest.raises(admetos_members.Ignored):
+        _parse(_erased(subject="urn:admetos:accounts:person:usr_bob"))
+    with pytest.raises(admetos_members.Ignored):
+        _parse(_erased(type="com.admetos.accounts.person.renamed"))
 
 
 def test_signature_is_checked_first():
