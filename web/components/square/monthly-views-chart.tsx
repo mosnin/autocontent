@@ -123,8 +123,8 @@ export function MonthlyViewsChart({
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-7">
-              <MoreVertical className="size-4" />
+            <Button aria-label="Chart options" variant="ghost" size="icon" className="size-7">
+              <MoreVertical aria-hidden className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">

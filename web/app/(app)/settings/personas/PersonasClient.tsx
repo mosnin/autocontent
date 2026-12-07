@@ -111,8 +111,8 @@ function CreatePersona({
         <form className="grid gap-3" onSubmit={submit}>
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">New persona</h3>
-            <Button onClick={onCancel} size="sm" type="button" variant="ghost">
-              <X className="size-4" />
+            <Button aria-label="Close" onClick={onCancel} size="sm" type="button" variant="ghost">
+              <X aria-hidden className="size-4" />
             </Button>
           </div>
 
