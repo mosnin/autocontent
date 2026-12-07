@@ -8,9 +8,7 @@
     "app/(app)/calendar/CalendarClient.tsx": 4,
     "app/(app)/niches/NichesTable.tsx": 4,
     "app/(app)/queue/QueueClient.tsx": 4,
-    "app/(app)/settings/personas/PersonasClient.tsx": 1,
-    "components/square/campaigns-table.tsx": 4,
-    "components/square/monthly-views-chart.tsx": 1
+    "components/square/campaigns-table.tsx": 4
   },
   "layout-only-classname": {
     "app/(app)/ad-creatives/[id]/AdRunDetailClient.tsx": 2,
