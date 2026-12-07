@@ -58,6 +58,7 @@ class MarketerClient:
         token: str | None = None,
         timeout: float = 30.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         base = _require(base_url or os.environ.get(ENV_BASE_URL), ENV_BASE_URL, "base_url")
         tok = _require(token or os.environ.get(ENV_TOKEN), ENV_TOKEN, "token")
@@ -69,6 +70,7 @@ class MarketerClient:
             "headers": {
                 "authorization": f"Bearer {self._token}",
                 "content-type": "application/json",
+                **(headers or {}),
             },
         }
         if transport is not None:

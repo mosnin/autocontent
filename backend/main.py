@@ -65,9 +65,11 @@ def _run_boot_preflight() -> None:
 
 
 @asynccontextmanager
-async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     _run_boot_preflight()
-    yield
+    # The hosted MCP endpoint's request handling runs in this task group.
+    async with app.state.mcp.session_manager.run():
+        yield
 
 
 def create_app() -> FastAPI:
@@ -157,6 +159,12 @@ def create_app() -> FastAPI:
     )
     app.include_router(cms.router, prefix="/api/v1/cms", tags=["cms"])
     app.include_router(gatekeeper.router, prefix="/api/v1/gatekeeper", tags=["gatekeeper"])
+
+    # Hosted MCP (Streamable HTTP) at /api/mcp: the stdio server's tools,
+    # behind personal access tokens and Admetos access tokens.
+    from . import mcp_endpoint
+
+    mcp_endpoint.mount(app)
 
     # Durable ad workflows (Inngest). No-op unless ads + Inngest are configured;
     # when enabled this serves the functions at /api/inngest.

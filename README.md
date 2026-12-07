@@ -197,6 +197,19 @@ before. Apply migration 0042 first.
   account; a role change updates `admetos_org_role` on an account still
   mapped to the org and maps none. Both are written to `admin_audit_log`
   as `admetos:accounts`. The account itself stays the person's.
+- Hosted MCP: `POST /api/mcp` (public URL `https://marketer.sh/api/mcp`,
+  forwarded by a `next.config.js` rewrite) serves the same tools as
+  `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP
+  gateway. It accepts a personal access token or an Admetos `at+jwt` access
+  token (same checks as the REST API): a person's token acts as the account
+  that person signed in to, only while that account is recorded in the
+  token's org; an agent's acts for the one account its org maps to.
+  `context:read` runs read tools, `context:write` everything else, and each
+  tool's API call is checked again with the same bearer. Every tool's effect
+  (`read`, `write`, `destructive`, `external` for anything that spends or
+  posts, `billing` for new money) lives in `src/marketer/mcp_policy.py`,
+  which the manifest's `mcp.tools` must match; a tool missing from it cannot
+  be registered.
 - Manifest: `web/public/.well-known/admetos-app.json` (id `marketer`), checked
   against the `@admetos/contracts` schema in `tests/test_admetos_manifest.py`.
   Register its redirect and back-channel URIs with the issuer.

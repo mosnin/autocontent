@@ -12,7 +12,10 @@ Acceptable bearer formats:
     person's Marketer account (the one their Admetos subject signed in to);
     an agent's token acts for the one account its org maps to, never as an
     admin. Either way the token's scopes bound it: ``context:read`` to read,
-    ``context:write`` to change anything.
+    ``context:write`` to change anything. A person's token is refused unless
+    that account is recorded in the token's org. The hosted MCP endpoint
+    (``backend/mcp_endpoint.py``) accepts these and PATs only, through
+    ``resolve_mcp_caller``.
   - Anything else is treated as a Clerk session JWT, verified against
     Clerk's JWKS. On first sight we upsert the user row so FK references
     hold. Refused while Sign in with Admetos is configured.
@@ -212,15 +215,15 @@ def require_person(ctx: AuthCtx, what: str) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"a person {what}; an agent cannot")
 
 
-async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx:
-    """A person's or an agent's Admetos access token. Every refusal is a
-    bare 401/403 with a reason code, never token contents."""
+async def _verify_admetos_access_token(token: str, request: Request) -> admetos.Principal:
+    """Verify an Admetos access token. Every refusal is a bare 401 with no
+    token contents; the reason code is logged."""
     cfg = admetos.config()
     if cfg is None:
         _consume_failure_token(request)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     try:
-        principal = await admetos.verify_access_token(token, cfg=cfg)
+        return await admetos.verify_access_token(token, cfg=cfg)
     except admetos.AdmetosError as e:
         _consume_failure_token(request)
         import logging
@@ -228,11 +231,14 @@ async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx
         logging.getLogger(__name__).info("admetos access token refused: %s", e.reason)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token") from e
 
-    method = getattr(request, "method", "GET").upper()
-    needed = "context:read" if method in _READ_METHODS else "context:write"
-    if needed not in principal.scopes:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, f"token lacks {needed}")
 
+async def _ctx_for_principal(principal: admetos.Principal, request: Request) -> AuthCtx:
+    """The Marketer account a verified principal acts for. Never creates an
+    account and never widens a role: a person must already have signed in to
+    Marketer with Admetos under the token's org; an agent acts for the one
+    account its org maps to, never as an admin."""
+    cfg = admetos.config()
+    assert cfg is not None  # verified above, so Admetos is on
     if principal.kind == "person":
         user_id = await admetos_repo.user_for_subject(cfg.issuer, principal.subject)
         user = await users_repo.get(user_id) if user_id else None
@@ -243,6 +249,9 @@ async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx
         if await admetos_repo.membership_ended(principal.org.id, principal.subject, principal.issued_at):
             _consume_failure_token(request)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+        # The account is not recorded as a member of the token's org.
+        if not await admetos_repo.person_in_org(user.id, principal.org.id, principal.subject):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "not a member of this workspace")
         _reject_if_suspended(user)
         return AuthCtx(user_id=user.id, email=user.email, role=user.role)
 
@@ -256,6 +265,55 @@ async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx
     # Never an admin: an agent acts with the account's ordinary permissions.
     return AuthCtx(user_id=user.id, email=user.email, role="user",
                    agent_id=principal.agent_id, agent_name=principal.agent_name)
+
+
+async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx:
+    """A person's or an agent's Admetos access token at the REST API:
+    ``context:read`` to read, ``context:write`` to change anything."""
+    principal = await _verify_admetos_access_token(token, request)
+    method = getattr(request, "method", "GET").upper()
+    needed = "context:read" if method in _READ_METHODS else "context:write"
+    if needed not in principal.scopes:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"token lacks {needed}")
+    return await _ctx_for_principal(principal, request)
+
+
+MCP_SCOPES = frozenset({"context:read", "context:write"})
+
+
+@dataclass
+class McpCaller:
+    """Who a hosted MCP request speaks for, and what it may do there."""
+
+    ctx: AuthCtx
+    token: str
+    # The scopes the connection holds: the token's for an Admetos token,
+    # every scope for the owner's personal access token. A tool runs only
+    # when these include its scope, and the API checks again on the call.
+    scopes: frozenset[str]
+    kind: str  # "pat", "person" or "agent"
+
+
+async def resolve_mcp_caller(request: Request) -> McpCaller:
+    """Authenticate a hosted MCP request: a personal access token, or (while
+    Sign in with Admetos is configured) an Admetos ``at+jwt`` access token.
+    Web sessions and Clerk JWTs are not MCP credentials."""
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
+    token = auth.split(" ", 1)[1].strip()
+    if token.startswith(tokens_repo.TOKEN_PREFIX):
+        return McpCaller(ctx=await _resolve_pat(token, request), token=token,
+                         scopes=MCP_SCOPES, kind="pat")
+    if admetos.enabled() and admetos.looks_like_access_token(token):
+        principal = await _verify_admetos_access_token(token, request)
+        scopes = principal.scopes & MCP_SCOPES
+        if not scopes:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "token lacks context:read")
+        ctx = await _ctx_for_principal(principal, request)
+        return McpCaller(ctx=ctx, token=token, scopes=frozenset(scopes), kind=principal.kind)
+    _consume_failure_token(request)
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
 
 
 async def require_user(request: Request) -> AuthCtx:

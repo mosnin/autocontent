@@ -243,6 +243,24 @@ async def users_for_org(org_id: str) -> list[str]:
     return [r["id"] for r in rows]
 
 
+async def person_in_org(user_id: str, org_id: str, subject: str) -> bool:
+    """True when the account belongs to this org: its recorded Admetos org
+    (the one it last signed in through) is this one, or it has none since
+    Admetos removed the person from this org (a token issued after that
+    removal means Admetos let them back in; membership_ended refuses the
+    earlier ones)."""
+    pool = await get_pool()
+    return bool(await pool.fetchval(
+        """select true from users u
+            where u.id = $1
+              and (u.admetos_org_id = $2
+                   or (u.admetos_org_id is null and exists (
+                       select 1 from admetos_member_removals r
+                        where r.org_id = $2 and r.subject = $3)))""",
+        user_id, org_id, subject,
+    ))
+
+
 # ------------------------------------------------------- membership changes
 #
 # Admetos Accounts publishes member.removed and member.role_changed

@@ -327,7 +327,8 @@ async def test_admetos_access_tokens_at_the_api(pool, monkeypatch):
     short = {"exp": now + 300, "iat": now}
 
     def person(**kw):
-        claims = {"sub": "s-token", "scope": "openid context:read context:write", **short}
+        claims = {"sub": "s-token", "scope": "openid context:read context:write",
+                  "org": {"id": org, "slug": "acme", "name": "Acme", "role": "member"}, **short}
         claims.update(kw)
         return issuer.access_token(**claims)
 
@@ -346,6 +347,9 @@ async def test_admetos_access_tokens_at_the_api(pool, monkeypatch):
 
         me = await client.get("/api/v1/users/me", headers=h(person()))
         assert me.status_code == 200 and me.json()["email"] == email
+        # A token for an org the account is not recorded in is refused.
+        other_org = {"id": "org_elsewhere", "slug": "x", "name": "X", "role": "member"}
+        assert (await client.get("/api/v1/users/me", headers=h(person(org=other_org)))).status_code == 403
         # A subject that never signed in to Marketer has no account here.
         assert (await client.get("/api/v1/users/me", headers=h(person(sub="s-unknown")))).status_code == 401
         # Lifetime over five minutes is refused.

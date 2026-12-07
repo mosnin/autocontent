@@ -51,6 +51,303 @@
       }
     ]
   },
+  "mcp": {
+    "url": "https://marketer.sh/api/mcp",
+    "tools": [
+      {
+        "name": "ads_overview",
+        "effect": "read"
+      },
+      {
+        "name": "approve_job",
+        "effect": "external"
+      },
+      {
+        "name": "approve_revenue_conversion",
+        "effect": "destructive"
+      },
+      {
+        "name": "archive_niche",
+        "effect": "destructive"
+      },
+      {
+        "name": "billing_balance",
+        "effect": "read"
+      },
+      {
+        "name": "billing_checkout",
+        "effect": "write"
+      },
+      {
+        "name": "calendar",
+        "effect": "read"
+      },
+      {
+        "name": "campaign_revenue_proof",
+        "effect": "read"
+      },
+      {
+        "name": "change_ad_budget",
+        "effect": "external",
+        "areas": [
+          "billing"
+        ]
+      },
+      {
+        "name": "change_ad_status",
+        "effect": "external",
+        "areas": [
+          "billing"
+        ]
+      },
+      {
+        "name": "connect_ad_account",
+        "effect": "write"
+      },
+      {
+        "name": "connect_ayrshare",
+        "effect": "write"
+      },
+      {
+        "name": "create_ad_campaign",
+        "effect": "write"
+      },
+      {
+        "name": "create_campaign",
+        "effect": "write"
+      },
+      {
+        "name": "create_niche",
+        "effect": "write"
+      },
+      {
+        "name": "decide_ad_approval",
+        "effect": "external",
+        "areas": [
+          "billing"
+        ]
+      },
+      {
+        "name": "enqueue_job",
+        "effect": "external"
+      },
+      {
+        "name": "evaluate_revenue_conversion",
+        "effect": "write"
+      },
+      {
+        "name": "generate_article",
+        "effect": "external"
+      },
+      {
+        "name": "get_ad_campaign",
+        "effect": "read"
+      },
+      {
+        "name": "get_article",
+        "effect": "read"
+      },
+      {
+        "name": "get_article_markdown",
+        "effect": "read"
+      },
+      {
+        "name": "get_brand_kit",
+        "effect": "read"
+      },
+      {
+        "name": "get_campaign",
+        "effect": "read"
+      },
+      {
+        "name": "get_generation_asset",
+        "effect": "read"
+      },
+      {
+        "name": "get_job",
+        "effect": "read"
+      },
+      {
+        "name": "get_niche",
+        "effect": "read"
+      },
+      {
+        "name": "get_revenue_policy",
+        "effect": "read"
+      },
+      {
+        "name": "get_revenue_run",
+        "effect": "read"
+      },
+      {
+        "name": "get_video_generation",
+        "effect": "read"
+      },
+      {
+        "name": "job_metrics",
+        "effect": "read"
+      },
+      {
+        "name": "list_ad_accounts",
+        "effect": "read"
+      },
+      {
+        "name": "list_ad_approvals",
+        "effect": "read"
+      },
+      {
+        "name": "list_ad_campaigns",
+        "effect": "read"
+      },
+      {
+        "name": "list_articles",
+        "effect": "read"
+      },
+      {
+        "name": "list_campaigns",
+        "effect": "read"
+      },
+      {
+        "name": "list_failures",
+        "effect": "read"
+      },
+      {
+        "name": "list_image_models",
+        "effect": "read"
+      },
+      {
+        "name": "list_jobs",
+        "effect": "read"
+      },
+      {
+        "name": "list_library",
+        "effect": "read"
+      },
+      {
+        "name": "list_niches",
+        "effect": "read"
+      },
+      {
+        "name": "list_revenue_consents",
+        "effect": "read"
+      },
+      {
+        "name": "list_revenue_conversions",
+        "effect": "read"
+      },
+      {
+        "name": "list_revenue_outcomes",
+        "effect": "read"
+      },
+      {
+        "name": "list_revenue_runs",
+        "effect": "read"
+      },
+      {
+        "name": "list_revenue_sources",
+        "effect": "read"
+      },
+      {
+        "name": "list_revenue_touches",
+        "effect": "read"
+      },
+      {
+        "name": "list_video_generations",
+        "effect": "read"
+      },
+      {
+        "name": "list_video_models",
+        "effect": "read"
+      },
+      {
+        "name": "pause_campaign",
+        "effect": "write"
+      },
+      {
+        "name": "record_revenue_consent",
+        "effect": "write"
+      },
+      {
+        "name": "record_revenue_touch",
+        "effect": "write"
+      },
+      {
+        "name": "reject_job",
+        "effect": "destructive"
+      },
+      {
+        "name": "replay_failure",
+        "effect": "external"
+      },
+      {
+        "name": "report_revenue_outcome",
+        "effect": "write"
+      },
+      {
+        "name": "repurpose_article",
+        "effect": "external"
+      },
+      {
+        "name": "retry_article",
+        "effect": "external"
+      },
+      {
+        "name": "retry_job",
+        "effect": "external"
+      },
+      {
+        "name": "retry_video_generation",
+        "effect": "external"
+      },
+      {
+        "name": "revenue_audit",
+        "effect": "read"
+      },
+      {
+        "name": "revenue_overview",
+        "effect": "read"
+      },
+      {
+        "name": "run_revenue_attribution",
+        "effect": "write"
+      },
+      {
+        "name": "set_brand_kit",
+        "effect": "write"
+      },
+      {
+        "name": "set_revenue_policy",
+        "effect": "write"
+      },
+      {
+        "name": "spend_history",
+        "effect": "read"
+      },
+      {
+        "name": "start_campaign",
+        "effect": "external"
+      },
+      {
+        "name": "submit_video_generation",
+        "effect": "external"
+      },
+      {
+        "name": "today_spend",
+        "effect": "read"
+      },
+      {
+        "name": "x402_buy_credits",
+        "effect": "external",
+        "areas": [
+          "billing"
+        ]
+      },
+      {
+        "name": "x402_config",
+        "effect": "read"
+      }
+    ]
+  },
   "categories": [
     "marketing"
   ]

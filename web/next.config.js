@@ -72,6 +72,12 @@ const nextConfig = {
         source: "/api/v1/admetos/events",
         destination: `${api}/api/v1/admetos/events`,
       },
+      // The hosted MCP endpoint the manifest declares (mcp.url), which the
+      // Admetos MCP gateway federates. Stateless JSON, bearer auth.
+      {
+        source: "/api/mcp",
+        destination: `${api}/api/mcp`,
+      },
     ];
   },
 
