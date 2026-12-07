@@ -90,12 +90,14 @@
               "org:admin",
               "events:publish",
               "events:subscribe",
+              "events:read",
               "context:read",
               "context:write",
               "agents:read",
               "agents:act",
               "wallet:read",
               "wallet:charge",
+              "wallet:govern",
               "realtime:subscribe"
             ]
           }
@@ -115,6 +117,40 @@
           },
           "required": [
             "redirectUris"
+          ]
+        },
+        "agents": {
+          "type": "object",
+          "properties": {
+            "scopes": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "openid",
+                  "profile",
+                  "email",
+                  "offline_access",
+                  "org:read",
+                  "org:admin",
+                  "events:publish",
+                  "events:subscribe",
+                  "events:read",
+                  "context:read",
+                  "context:write",
+                  "agents:read",
+                  "agents:act",
+                  "wallet:read",
+                  "wallet:charge",
+                  "wallet:govern",
+                  "realtime:subscribe"
+                ]
+              }
+            }
+          },
+          "required": [
+            "scopes"
           ]
         }
       },
@@ -190,6 +226,49 @@
       "required": [
         "url"
       ]
+    },
+    "objects": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+          },
+          "is": {
+            "type": "string",
+            "enum": [
+              "person",
+              "organization",
+              "agent",
+              "work",
+              "document",
+              "thread",
+              "message",
+              "meeting",
+              "run",
+              "file"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 300,
+            "format": "uri"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind",
+          "is",
+          "url"
+        ]
+      }
     },
     "links": {
       "default": [],

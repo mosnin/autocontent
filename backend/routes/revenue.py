@@ -28,6 +28,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
+from marketer import admetos_bus
 from marketer.db import get_pool
 from marketer.repos import revenue as repo
 from marketer.revenue import engine
@@ -41,14 +42,19 @@ from marketer.revenue.contracts import (
 from marketer.revenue.sources import (
     SourceRefused,
     all_sources,
+    peek_org,
     scalar_source,
     validate_outcome_fields,
 )
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+
+# The bus's own limit on an envelope (Admetos events spec): anything larger
+# is not a delivery.
+MAX_EVENT_BYTES = 128 * 1024
 
 
 def _now() -> datetime:
@@ -265,6 +271,8 @@ class OutcomeBody(BaseModel):
     currency: str = "USD"
     closed_at: datetime | None = None
     idempotency_key: str = Field(min_length=1, max_length=128)
+    # The deal's name, for display (never a person's name or email).
+    title: str | None = Field(default=None, max_length=200)
 
 
 @router.post("/outcomes", status_code=201)
@@ -288,6 +296,7 @@ async def report_outcome(body: OutcomeBody, ctx: AuthCtx = CurrentUser) -> dict:
         source_ref=body.source_ref, subject=body.subject, state=body.state,
         value_minor=body.value_minor, currency=currency, closed_at=closed,
         observed_at=_now(), evidence_level="api_reported",
+        title=(body.title or "").strip() or None,
     )
     if created:
         await repo.audit(
@@ -366,9 +375,18 @@ async def get_run(run_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
     touches, outcomes, _consents, _ = await repo.load_ledgers(ctx.user_id)
     issues = engine.reconcile(run.result, outcomes=outcomes, touches=touches)
-    urns = [r["campaign_urn"] for r in run.result.get("rows", [])]
+    urns = {r["campaign_urn"] for r in run.result.get("rows", [])}
+    for ev in run.result.get("outcomes", []):
+        if ev.get("campaign_urn"):
+            urns.add(ev["campaign_urn"])
+        for step in ev.get("chain", []):
+            if step.get("kind") == "touch" and " touch on " in step.get("detail", ""):
+                urns.add(step["detail"].split(" touch on ", 1)[1])
     out = run.model_dump(mode="json")
-    out["campaign_names"] = await repo.campaign_names(ctx.user_id, urns)
+    out["campaign_names"] = await repo.campaign_names(ctx.user_id, sorted(urns))
+    # What each deal is called and which source reported it, for display.
+    out["outcome_meta"] = await repo.outcome_meta(
+        ctx.user_id, [e["outcome_id"] for e in run.result.get("outcomes", [])])
     out["reconciliation"] = {"ok": not issues, "issues": [i.__dict__ for i in issues]}
     return out
 
@@ -431,6 +449,7 @@ async def _evaluate(ctx: AuthCtx, outcome_id: UUID, destination: str, approved_b
             subject=outcome.subject, state=outcome.state, value_minor=outcome.value_minor,
             currency=outcome.currency, closed_at=outcome.closed_at,
             observed_at=outcome.observed_at, evidence_level=outcome.evidence_level,
+            not_creditable=outcome.not_creditable_reason,
         ),
         evidence=evidence, conversion_consent=consent, policy=policy.engine(),
         destination=destination, approved_by=approved_by,  # type: ignore[arg-type]
@@ -470,6 +489,7 @@ async def approve_conversion(conversion_id: UUID, ctx: AuthCtx = CurrentUser) ->
     """A person approves one previewed conversion. The policy is evaluated
     again at this moment; if anything changed (consent revoked, kill switch
     engaged) the approval is refused with the reasons. Single use."""
+    require_person(ctx, "approves conversions")
     current = await repo.get_conversion(conversion_id, user_id=ctx.user_id)
     if current is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "conversion not found")
@@ -519,34 +539,46 @@ async def list_audit(
 async def scalar_events(
     request: Request, admetos_signature: str | None = Header(default=None),
 ) -> dict:
-    """Scalar deal events from the Admetos event bus. Signed, never
-    authenticated by a user token. The event's org must map to exactly one
-    Marketer account (Sign in with Admetos records it); anything else is
-    refused rather than guessed. Redeliveries are no-ops."""
+    """Scalar deal events (deal.won, deal.lost) from the Admetos event bus.
+    Signed with the secret of the delivering org's own subscription, never
+    authenticated by a user token. Off (503) unless the bus is configured.
+    The event's org must map to exactly one Marketer account; a verified
+    event for any other org is acknowledged and ignored (a 4xx would only
+    make the bus retry and dead-letter it). Redeliveries are no-ops."""
+    source = scalar_source()
+    cfg = admetos_bus.bus_config()
+    if cfg is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the Scalar revenue source is not configured")
     body = await request.body()
+    if len(body) > MAX_EVENT_BYTES:
+        raise HTTPException(413, "event too large")
+    org_id = peek_org(body)
+    secrets = await admetos_bus.held_secrets(org_id, cfg) if org_id else []
     try:
-        report = scalar_source().parse(body, admetos_signature)
+        report = source.parse(body, admetos_signature, secrets)
     except SourceRefused as e:
         raise _refuse(e) from e
     pool = await get_pool()
     users = await pool.fetch(
         "select id from users where admetos_org_id = $1 limit 2", report.org_id)
     if len(users) != 1:
-        log.warning("revenue.scalar: org %s maps to %d accounts; refused", report.org_id, len(users))
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "org is not mapped to exactly one account")
+        log.warning("revenue.scalar: org %s maps to %d accounts; ignored", report.org_id, len(users))
+        return {"accepted": False, "ignored": "org is not mapped to exactly one account"}
     user_id = users[0]["id"]
     row, created = await repo.add_outcome(
         user_id=user_id, source=report.source, event_id=report.event_id,
         source_ref=report.source_ref, subject=report.subject, state=report.state,
         value_minor=report.value_minor, currency=report.currency, closed_at=report.closed_at,
         observed_at=report.observed_at, evidence_level=report.evidence_level,
-        raw_sha256=report.raw_sha256,
+        raw_sha256=report.raw_sha256, not_creditable_reason=report.not_creditable,
+        title=report.title,
     )
     if created:
+        detail = {"source": "scalar", "source_ref": report.source_ref, "state": report.state}
+        if report.not_creditable:
+            detail["not_creditable"] = report.not_creditable
         await repo.audit(
-            user_id=user_id, actor="system", action="outcome.reported",
-            target_type="outcome", target_id=str(row.id),
-            detail={"source": "scalar", "source_ref": report.source_ref, "state": report.state},
+            user_id=user_id, actor="scalar", action="outcome.reported",
+            target_type="outcome", target_id=str(row.id), detail=detail,
         )
     return {"accepted": True, "duplicate": not created}
-

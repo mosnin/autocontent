@@ -26,6 +26,13 @@ export class AdmetosError extends Error {
 type FetchLike = typeof fetch;
 const HTTP_TIMEOUT_MS = 10_000;
 
+/** W3C trace context for every outbound call, so Admetos can join our hop to its trace. */
+export function traceparent(): string {
+  const hex = (n: number) =>
+    Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `00-${hex(16)}-${hex(8)}-01`;
+}
+
 // ----------------------------------------------------------------- encoding
 
 function b64url(bytes: Uint8Array): string {
@@ -182,7 +189,7 @@ export async function discover(issuer: string, fetchImpl: FetchLike = fetch): Pr
   let doc: Record<string, unknown>;
   try {
     const res = await fetchImpl(`${issuer}/.well-known/openid-configuration`, {
-      headers: { accept: "application/json" },
+      headers: { accept: "application/json", traceparent: traceparent() },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
@@ -262,6 +269,7 @@ async function exchangeCode(
         "content-type": "application/x-www-form-urlencoded",
         accept: "application/json",
         authorization: basicAuth(config),
+        traceparent: traceparent(),
       },
       body: new URLSearchParams({
         grant_type: "authorization_code",
@@ -302,6 +310,7 @@ async function startBackendSession(
       headers: {
         "content-type": "application/json",
         authorization: basicAuth(config),
+        traceparent: traceparent(),
       },
       body: JSON.stringify({ ...tokens, nonce }),
       cache: "no-store",
@@ -367,7 +376,7 @@ export async function endBackendSession(
   try {
     await fetchImpl(`${config.apiBase}/api/v1/auth/admetos/session/end`, {
       method: "POST",
-      headers: { authorization: `Bearer ${sessionToken}` },
+      headers: { authorization: `Bearer ${sessionToken}`, traceparent: traceparent() },
       cache: "no-store",
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });
@@ -403,7 +412,11 @@ export async function forwardBackchannelLogout(
   try {
     const res = await fetchImpl(`${config.apiBase}/api/v1/auth/admetos/backchannel-logout`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: basicAuth(config) },
+      headers: {
+        "content-type": "application/json",
+        authorization: basicAuth(config),
+        traceparent: traceparent(),
+      },
       body: JSON.stringify({ logout_token: logoutToken }),
       cache: "no-store",
       signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),

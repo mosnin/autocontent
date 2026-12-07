@@ -15,10 +15,10 @@ dependencies = [
     "asyncpg>=0.29",
     "fastapi>=0.115",
     "uvicorn>=0.30",
-    "pyjwt[crypto]>=2.9",
+    "pyjwt[crypto]>=2.15",
     # <2: mcp 2.0 removed the mcp.server.fastmcp module our server is
     # built on; lift the cap only together with a port of mcp_server.py.
-    "mcp[cli]>=1.2,<2",
+    "mcp[cli]>=1.30,<2",
     "sentry-sdk[fastapi]>=2.0",
     "slowapi>=0.1.9",
     "boto3>=1.34",

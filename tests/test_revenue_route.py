@@ -67,11 +67,21 @@ def test_bodies_are_validated_before_the_database(monkeypatch):
 
 def test_scalar_webhook_fails_closed(monkeypatch):
     _reset_limiter()
-    from marketer.config import settings
+    from marketer import admetos_bus
     client = _client(monkeypatch, authed=False)
-    monkeypatch.setattr(settings, "revenue_scalar_webhook_secrets", "")
     url = "/api/v1/revenue/sources/scalar/events"
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: None)
     assert client.post(url, content=b"{}", headers={"admetos-signature": "t=1,v1=00"}).status_code == 503
-    monkeypatch.setattr(settings, "revenue_scalar_webhook_secrets", "whsec_test")
+    cfg = admetos_bus.BusConfig(issuer="https://issuer.test", client_id="c", client_secret="s",
+                                events_url="https://events.test", secret_key=b"k" * 32)
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
+
+    async def no_secrets(org_id, cfg):
+        return []
+    monkeypatch.setattr(admetos_bus, "held_secrets", no_secrets)
     assert client.post(url, content=b"{}").status_code == 401
     assert client.post(url, content=b"{}", headers={"admetos-signature": "t=1,v1=00"}).status_code == 401
+    body = b'{"orgid": "org_1"}'
+    sig = admetos_bus.sign_webhook("whsec_other", body)
+    assert client.post(url, content=body, headers={"admetos-signature": sig}).status_code == 401
+    assert client.post(url, content=b"x" * (128 * 1024 + 1)).status_code == 413

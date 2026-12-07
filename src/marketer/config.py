@@ -41,6 +41,15 @@ class Settings(BaseSettings):
     admetos_issuer: str = Field("", validation_alias="ADMETOS_ISSUER")
     admetos_client_id: str = Field("", validation_alias="ADMETOS_CLIENT_ID")
     admetos_client_secret: str = Field("", validation_alias="ADMETOS_CLIENT_SECRET")
+    # The Admetos event bus (consuming Scalar's deal events for Revenue).
+    # On only when the three above, ADMETOS_EVENTS_URL and
+    # ADMETOS_WEBHOOK_SECRET_KEY (32 bytes, base64; seals the signing secret
+    # the bus returns once per subscription) are all set. Off = the Scalar
+    # revenue source answers 503 and nothing subscribes.
+    admetos_events_url: str = Field("", validation_alias="ADMETOS_EVENTS_URL")
+    admetos_webhook_secret_key: str = Field("", validation_alias="ADMETOS_WEBHOOK_SECRET_KEY")
+    # Where the bus delivers. Empty = <app_url>/api/v1/revenue/sources/scalar/events.
+    admetos_events_webhook_url: str = Field("", validation_alias="ADMETOS_EVENTS_WEBHOOK_URL")
 
     aspect: str = "9:16"
 
@@ -132,12 +141,8 @@ class Settings(BaseSettings):
     bootstrap_admin_email: str = ""
 
     # --- Revenue product (revenue proof) -------------------------------
-    # Signing secrets for Scalar deal events delivered by the Admetos event
-    # bus (the secret the bus returns once when the subscription is made).
-    # Comma-separated so a secret can be rotated without dropping events.
-    # Empty = the Scalar source is off and its webhook answers 503: deals
-    # are never accepted unsigned.
-    revenue_scalar_webhook_secrets: str = ""
+    # Scalar deal events arrive over the Admetos event bus; see the
+    # ADMETOS_EVENTS_* settings above. Deals are never accepted unsigned.
 
     # --- Ads product (paid campaigns) ---------------------------------
     # Master switch. When false, the Ads product is inert: no Composio calls,

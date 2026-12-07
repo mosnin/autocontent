@@ -13,7 +13,7 @@ import useSWR from "swr";
 import { clientFetch } from "@/lib/client-fetcher";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useFormContext } from "react-hook-form";
+import { useForm, useFormContext, type Resolver } from "react-hook-form";
 
 import { StylePresetPicker } from "@/components/style-preset-picker";
 import { Loader2, Play, Square, X } from "lucide-react";
@@ -190,7 +190,9 @@ export function OnboardingForm({
   const [submitting, setSubmitting] = React.useState(false);
 
   const form = useForm<Values>({
-    resolver: zodResolver(schema),
+    // zod 4 types z.coerce inputs as unknown; the fields hand it strings and
+    // the parsed values are exactly Values, so the form is typed by its output.
+    resolver: zodResolver(schema) as unknown as Resolver<Values>,
     mode: "onTouched",
     defaultValues: {
       title: prefill?.title ?? "",

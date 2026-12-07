@@ -11,10 +11,43 @@
     "firstParty": true
   },
   "auth": {
-    "redirectUris": ["https://marketer.sh/api/auth/admetos/callback"],
-    "postLogoutRedirectUris": ["https://marketer.sh/"],
+    "redirectUris": [
+      "https://marketer.sh/api/auth/admetos/callback"
+    ],
+    "postLogoutRedirectUris": [
+      "https://marketer.sh/"
+    ],
     "backchannelLogoutUri": "https://marketer.sh/api/auth/admetos/backchannel-logout",
-    "scopes": ["openid", "profile", "email", "org:read"]
+    "scopes": [
+      "openid",
+      "profile",
+      "email",
+      "org:read",
+      "events:subscribe",
+      "context:read",
+      "context:write"
+    ],
+    "agents": {
+      "scopes": [
+        "context:read",
+        "context:write"
+      ]
+    }
   },
-  "categories": ["marketing"]
+  "events": {
+    "publishes": [],
+    "subscribes": [
+      {
+        "filter": "com.admetos.scalar.deal.won",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
+        "filter": "com.admetos.scalar.deal.lost",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      }
+    ]
+  },
+  "categories": [
+    "marketing"
+  ]
 }

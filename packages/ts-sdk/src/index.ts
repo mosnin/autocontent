@@ -391,6 +391,8 @@ export class MarketerClient {
     subject?: string;
     currency?: string;
     closed_at?: string;
+    /** The deal's name, for display. Never a person's name or email. */
+    title?: string;
   }): Promise<Record<string, unknown>> {
     return this.request("POST", "/api/v1/revenue/outcomes", { body });
   }

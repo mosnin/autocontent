@@ -20,7 +20,8 @@ policy.
 
 ## Objects
 
-All tables are user-scoped, in migration `0043_revenue.sql`.
+All tables are user-scoped, in migrations `0043_revenue.sql` and
+`0044_admetos_bus.sql`.
 
 | Table | What a row is | Mutability |
 |---|---|---|
@@ -88,46 +89,79 @@ available, recorded as `api_reported`.
 
 ### `scalar`
 
-Scalar owns deals. Marketer cannot call Scalar's API (an Admetos machine
-token only reaches its own app or the event bus), so the adapter consumes
-deal events delivered by the bus to
+Scalar owns deals and publishes `com.admetos.scalar.deal.won` and
+`com.admetos.scalar.deal.lost` on the Admetos event bus when a pipeline
+entry moves into Won or Lost (Scalar `src/lib/admetos/objects.ts`,
+`dealEventData`). Marketer consumes exactly that shape at
 `POST /api/v1/revenue/sources/scalar/events`.
 
-- Verified with the bus signature: header
-  `admetos-signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>." + body)>`,
-  accepted for five minutes, against any secret in
-  `MARKETER_REVENUE_SCALAR_WEBHOOK_SECRETS`. Unset: 503. Bad or stale: 401.
-- The envelope's `orgid` must map to exactly one Marketer account through
-  Sign in with Admetos (`users.admetos_org_id`); otherwise 404.
-- Redeliveries are no-ops (deduped on the envelope `id`).
+**Subscribing.** The bus delivers only to subscriptions an app made through
+its API, per org. `marketer.admetos_bus.ensure_subscriptions(org)` gets a
+machine token (client credentials, `resource=urn:admetos:events`,
+`scope=events:subscribe`), lists the org's subscriptions, keeps the ones
+whose secret Marketer holds and whose endpoint is current, deletes the rest
+(secret lost, endpoint moved, duplicates, turned off), and creates one per
+event type. The signing secret the bus returns once is stored sealed in
+`admetos_subscriptions` (AES-256-GCM under `ADMETOS_WEBHOOK_SECRET_KEY`,
+additional data `<org>/<subscription>`). It runs after every Sign in with
+Admetos (in the background), daily (`ensure_admetos_subscriptions` on
+Modal), and on demand (`python scripts/admetos_subscriptions.py [org]`).
+The manifest declares `events:subscribe` and both filters under
+`events.subscribes`, which is what an install grants. Every call to Admetos
+carries a `traceparent`.
 
-The event contract Marketer reads (Scalar does not publish these events yet,
-and its pipeline entries carry no deal value yet; this is the shape to
-publish):
+**Verifying.** Header
+`admetos-signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>." + body)>`
+(Admetos `docs/specs/events.md`), accepted for five minutes, against the
+secrets of the delivering org's own subscriptions only. Bus not configured:
+503. Missing, malformed, stale or wrong signature: 401. Over 128 KiB: 413.
+`source` must be `adm://scalar` and the card state must agree with the type
+(`done` for won, `canceled` for lost), or 422.
 
-```json
-{
-  "specversion": "1.0",
-  "id": "evt_...",
-  "type": "com.admetos.scalar.deal.won",
-  "source": "adm://scalar",
-  "subject": "urn:admetos:scalar:deal:<id>",
-  "orgid": "<admetos org id>",
-  "time": "2026-11-20T10:00:00Z",
-  "data": {
-    "links": [{ "urn": "urn:admetos:scalar:contact:<id>", "rel": "about", "is": "person" }],
-    "deal": {
-      "stage": "won",
-      "value_minor": 480000,
-      "currency": "USD",
-      "closed_at": "2026-11-20T09:00:00Z"
-    }
-  }
-}
-```
+**Filing.** The envelope's `orgid` must map to exactly one Marketer account
+through Sign in with Admetos (`users.admetos_org_id`). A verified event for
+any other org is acknowledged (`202`, `accepted: false`) and dropped, so the
+bus does not retry it into a dead letter. Redeliveries are no-ops (deduped
+on the envelope `id`).
 
-Accepted types: `com.admetos.scalar.deal.updated`, `.won`, `.lost`. A
-`stage` other than `won` or `lost` is recorded as `open`.
+What Marketer reads from each event:
+
+| Envelope | Marketer |
+|---|---|
+| `type` `...deal.won` / `...deal.lost` | `state` `won` / `lost` |
+| `subject` `urn:admetos:scalar:deal:<id>` | `source_ref` |
+| `data.links[]` with `rel: about`, `is: person` | `subject` (the contact URN) |
+| `data.amount` (integer minor units), `data.currency` | `value_minor`, `currency` |
+| `data.object.title` | `title`, for display only |
+| `time` (when the stage changed) | `closed_at` and `observed_at` |
+
+**Money.** Scalar's `amount` is in the minor units of its currency (ISO
+4217 exponent). Marketer counts hundredths, so the amount is scaled by the
+currency's exponent (`creditable_value` in `sources.py`). A deal is kept on
+the ledger but marked not creditable, with the reason, when:
+
+- `no_amount`: Scalar published `amount: null` (the deal has no value
+  recorded; Scalar never sends zero for unknown);
+- `currency_unsupported`: the currency is not one Marketer counts (USD, EUR,
+  GBP, CAD, AUD); the amount is kept as reported, never converted at a rate
+  nobody agreed;
+- `amount_not_exact`: a three-decimal currency amount that is not a whole
+  number of hundredths.
+
+A not creditable deal is counted as won, explained in the run as "Not
+creditable", never credited to a campaign, never summed, and never sent as
+a conversion (`not_creditable` is a blocking reason).
+
+The person a deal is about is the contact URN; the contact's name rides in
+the link title and is never stored. The deal's card title (which Scalar
+writes as "<contact> in <pipeline>") is stored for display, never used for
+matching, and erased with the account.
+
+`tests/test_scalar_contract.py` pins all of this to Scalar's publisher:
+`tests/fixtures/scalar/deal_events.json` is the output of Scalar's own
+`buildEnvelope` and `dealEventData` (`scripts/scalar_deal_events.mts`), and
+when a Scalar checkout is present the test regenerates it and fails on any
+difference.
 
 ## Where it meets the rest of Marketer
 

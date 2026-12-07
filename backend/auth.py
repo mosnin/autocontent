@@ -6,6 +6,13 @@ Acceptable bearer formats:
     external agent driving the API without a browser session.
   - ``mks_...`` — an Admetos web session (see ``marketer.repos.admetos``),
     accepted only while Sign in with Admetos is configured.
+  - An Admetos access token (``typ: at+jwt``, ES256, audience
+    ``urn:admetos:app:marketer``, at most five minutes long), accepted only
+    while Sign in with Admetos is configured. A person's token acts as that
+    person's Marketer account (the one their Admetos subject signed in to);
+    an agent's token acts for the one account its org maps to, never as an
+    admin. Either way the token's scopes bound it: ``context:read`` to read,
+    ``context:write`` to change anything.
   - Anything else is treated as a Clerk session JWT, verified against
     Clerk's JWKS. On first sight we upsert the user row so FK references
     hold. Refused while Sign in with Admetos is configured.
@@ -76,6 +83,11 @@ class AuthCtx:
     user_id: str
     email: str
     role: str = "user"
+    # Set when an Admetos agent token made the request: the agent acts for
+    # the account, under its own name, and is never a person (it cannot
+    # approve what policy says a person approves).
+    agent_id: str | None = None
+    agent_name: str | None = None
 
 
 @dataclass
@@ -191,6 +203,57 @@ async def _resolve_admetos_session(token: str, request: Request) -> AuthCtx:
     return AuthCtx(user_id=user.id, email=user.email, role=user.role)
 
 
+_READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def require_person(ctx: AuthCtx, what: str) -> None:
+    """Refuse an Admetos agent token where policy says a person decides."""
+    if ctx.agent_id is not None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"a person {what}; an agent cannot")
+
+
+async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx:
+    """A person's or an agent's Admetos access token. Every refusal is a
+    bare 401/403 with a reason code, never token contents."""
+    cfg = admetos.config()
+    if cfg is None:
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+    try:
+        principal = await admetos.verify_access_token(token, cfg=cfg)
+    except admetos.AdmetosError as e:
+        _consume_failure_token(request)
+        import logging
+
+        logging.getLogger(__name__).info("admetos access token refused: %s", e.reason)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token") from e
+
+    method = getattr(request, "method", "GET").upper()
+    needed = "context:read" if method in _READ_METHODS else "context:write"
+    if needed not in principal.scopes:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"token lacks {needed}")
+
+    if principal.kind == "person":
+        user_id = await admetos_repo.user_for_subject(cfg.issuer, principal.subject)
+        user = await users_repo.get(user_id) if user_id else None
+        if user is None:
+            _consume_failure_token(request)
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in to Marketer with Admetos first")
+        _reject_if_suspended(user)
+        return AuthCtx(user_id=user.id, email=user.email, role=user.role)
+
+    users = await admetos_repo.users_for_org(principal.org.id)
+    if len(users) != 1:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace is not mapped to one Marketer account")
+    user = await users_repo.get(users[0])
+    if user is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace is not mapped to one Marketer account")
+    _reject_if_suspended(user)
+    # Never an admin: an agent acts with the account's ordinary permissions.
+    return AuthCtx(user_id=user.id, email=user.email, role="user",
+                   agent_id=principal.agent_id, agent_name=principal.agent_name)
+
+
 async def require_user(request: Request) -> AuthCtx:
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
@@ -206,6 +269,8 @@ async def require_user(request: Request) -> AuthCtx:
     if admetos.enabled():
         if token.startswith(admetos_repo.SESSION_PREFIX):
             return await _resolve_admetos_session(token, request)
+        if admetos.looks_like_access_token(token):
+            return await _resolve_admetos_access_token(token, request)
         _consume_failure_token(request)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in with Admetos")
     if token.startswith(admetos_repo.SESSION_PREFIX):

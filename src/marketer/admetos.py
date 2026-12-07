@@ -109,8 +109,10 @@ Fetch = Callable[[str], Awaitable[dict[str, Any]]]
 
 
 async def _http_get_json(url: str) -> dict[str, Any]:
+    from .admetos_bus import trace_headers  # noqa: PLC0415 - avoids an import cycle
+
     async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
-        res = await client.get(url, headers={"accept": "application/json"})
+        res = await client.get(url, headers={"accept": "application/json", **trace_headers()})
     if res.status_code != 200:
         raise AdmetosError("issuer_unreachable")
     body = res.json()
@@ -357,6 +359,105 @@ async def verify_logout_token(
         jti=jti,
         acceptable_until=float(iat) + LOGOUT_TOKEN_MAX_AGE_S + CLOCK_SKEW_S,
     )
+
+
+# ----------------------------------------------------------- access tokens
+
+ACCESS_TOKEN_MAX_LIFETIME_S = 5 * 60
+AGENT_ID_PREFIX = "agt_"
+
+
+@dataclass(frozen=True)
+class Principal:
+    """Who an Admetos access token speaks for at Marketer's API.
+
+    ``kind`` is ``person`` (a member of the org, through Marketer's own
+    clients or the org's MCP gateway) or ``agent`` (an agent Govern verified,
+    acting in its own name). Machine tokens (``org.role == "app"``) are not
+    principals here: they speak for an app, never for a person or an agent.
+    """
+
+    kind: str
+    subject: str
+    org: Org
+    scopes: frozenset[str]
+    agent_id: str | None = None
+    agent_name: str | None = None
+
+
+def looks_like_access_token(token: str) -> bool:
+    """A JWT whose header says ``typ: at+jwt``. Cheap, unverified: it only
+    decides which verifier to run."""
+    if not isinstance(token, str) or token.count(".") != 2:
+        return False
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.PyJWTError:
+        return False
+    return str(header.get("typ", "")).lower() in ("at+jwt", "application/at+jwt")
+
+
+async def verify_access_token(
+    token: str, *, cfg: AdmetosConfig, keys: KeySet | None = None, now: float | None = None
+) -> Principal:
+    """An Admetos access token for Marketer's audience (Admetos
+    docs/specs/tokens.md): ES256, ``typ: at+jwt``, our issuer, ``aud``
+    naming ``urn:admetos:app:marketer``, unexpired, at most five minutes
+    from ``iat`` to ``exp``, exactly one org. A person's token carries a
+    member role; an agent's carries ``role: agent``, ``sub: agent:<id>``, an
+    ``agent`` object, exactly our audience and no person scope."""
+    keys = keys or keyset(cfg.issuer)
+    claims = await _decode(
+        token, keys, issuer=cfg.issuer, audience=cfg.audience, typ="at+jwt",
+        require=["iss", "sub", "aud", "exp", "iat"],
+    )
+    iat, exp = claims.get("iat"), claims.get("exp")
+    if not isinstance(iat, (int, float)) or not isinstance(exp, (int, float)):
+        raise AdmetosError("token_times_invalid")
+    if exp - iat > ACCESS_TOKEN_MAX_LIFETIME_S:
+        raise AdmetosError("token_lifetime_too_long")
+    current = time.time() if now is None else now
+    if iat > current + CLOCK_SKEW_S:
+        raise AdmetosError("token_not_yet_valid")
+    if "app" in claims and claims["app"] not in (APP_ID, "govern", "mcp"):
+        raise AdmetosError("app_mismatch")
+    subject = _str(claims.get("sub"))
+    if not subject:
+        raise AdmetosError("subject_missing")
+    raw_scope = claims.get("scope")
+    scopes = frozenset(raw_scope.split()) if isinstance(raw_scope, str) else frozenset()
+    org_claim = claims.get("org")
+    role = org_claim.get("role") if isinstance(org_claim, dict) else None
+
+    if role == "agent":
+        aud = claims.get("aud")
+        if aud != cfg.audience and aud != [cfg.audience]:
+            raise AdmetosError("agent_audience")
+        agent = claims.get("agent")
+        if not isinstance(agent, dict):
+            raise AdmetosError("agent_missing")
+        agent_id = _str(agent.get("id"), 128)
+        agent_name = _str(agent.get("name"), 200)
+        if not agent_id or not agent_id.startswith(AGENT_ID_PREFIX) or not agent_name:
+            raise AdmetosError("agent_invalid")
+        if subject != f"agent:{agent_id}":
+            raise AdmetosError("agent_subject_mismatch")
+        if "act" in claims or "sid" in claims:
+            raise AdmetosError("agent_shape")
+        if scopes & {"openid", "profile", "email", "offline_access", "org:admin"}:
+            raise AdmetosError("agent_person_scope")
+        fields = {k: org_claim.get(k) for k in ("id", "slug", "name")}
+        if not all(isinstance(v, str) and v for v in fields.values()):
+            raise AdmetosError("org_invalid")
+        org = Org(id=fields["id"][:128], slug=fields["slug"][:64], name=fields["name"][:200], role="agent")
+        return Principal(kind="agent", subject=subject, org=org, scopes=scopes,
+                         agent_id=agent_id, agent_name=agent_name)
+
+    # A machine token (role "app") or anything else is refused by parse_org.
+    org = parse_org(org_claim)
+    if subject.startswith("agent:") or "agent" in claims:
+        raise AdmetosError("agent_shape")
+    return Principal(kind="person", subject=subject, org=org, scopes=scopes)
 
 
 def client_authenticated(authorization: str | None, cfg: AdmetosConfig) -> bool:

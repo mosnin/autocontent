@@ -302,3 +302,72 @@ async def _end_to_end(client: httpx.AsyncClient, issuer: FakeIssuer, pool) -> No
     assert ORG["slug"] == await pool.fetchval(
         "select admetos_org_slug from users where email = $1", email
     )
+
+
+async def test_admetos_access_tokens_at_the_api(pool, monkeypatch):
+    """A person's token acts as their account, an agent's as the one account
+    its org maps to, scopes bound both, and an agent is never a person."""
+    import time
+
+    from backend.main import create_app
+    from backend.rate_limit import limiter
+
+    from ..admetos_fake_issuer import DROP
+
+    issuer = FakeIssuer()
+    enable(monkeypatch, issuer)
+    limiter._storage.reset()
+    email = _email()
+    uid = await _user(pool, email)
+    await pool.execute("insert into admetos_identities (issuer, subject, user_id) values ($1, $2, $3)",
+                       ISSUER, "s-token", uid)
+    org = f"org_{uuid4().hex[:8]}"
+    await pool.execute("update users set admetos_org_id = $2 where id = $1", uid, org)
+    now = int(time.time())
+    short = {"exp": now + 300, "iat": now}
+
+    def person(**kw):
+        claims = {"sub": "s-token", "scope": "openid context:read context:write", **short}
+        claims.update(kw)
+        return issuer.access_token(**claims)
+
+    def agent(**kw):
+        claims = {"aud": admetos.APP_AUDIENCE, "sub": "agent:agt_scout",
+                  "org": {"id": org, "slug": "acme", "name": "Acme", "role": "agent"},
+                  "agent": {"id": "agt_scout", "name": "scout"}, "app": "govern",
+                  "scope": "context:read", "sid": DROP, **short}
+        claims.update(kw)
+        return issuer.access_token(**claims)
+
+    transport = httpx.ASGITransport(app=create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        def h(tok):
+            return {"authorization": f"Bearer {tok}"}
+
+        me = await client.get("/api/v1/users/me", headers=h(person()))
+        assert me.status_code == 200 and me.json()["email"] == email
+        # A subject that never signed in to Marketer has no account here.
+        assert (await client.get("/api/v1/users/me", headers=h(person(sub="s-unknown")))).status_code == 401
+        # Lifetime over five minutes is refused.
+        assert (await client.get("/api/v1/users/me", headers=h(person(exp=now + 900)))).status_code == 401
+
+        me = await client.get("/api/v1/revenue/overview", headers=h(agent()))
+        assert me.status_code == 200, me.text
+        # Without context:write an agent cannot change anything.
+        w = await client.patch("/api/v1/revenue/policy", json={"window_days": 10}, headers=h(agent()))
+        assert w.status_code == 403 and "context:write" in w.text
+        w = await client.patch("/api/v1/revenue/policy", json={"window_days": 10},
+                               headers=h(agent(scope="context:read context:write")))
+        assert w.status_code == 200, w.text
+        # A person decides spend; an agent cannot, whatever its scopes.
+        d = await client.post(f"/api/v1/revenue/conversions/{uuid4()}/approve",
+                              headers=h(agent(scope="context:read context:write")))
+        assert d.status_code == 403
+        # An org that maps to no account gives the agent nothing.
+        stray = agent(org={"id": "org_nobody", "slug": "x", "name": "X", "role": "agent"})
+        assert (await client.get("/api/v1/revenue/overview", headers=h(stray))).status_code == 403
+        # Admin routes stay closed to agents even on an admin's account.
+        await pool.execute("update users set role = 'admin' where id = $1", uid)
+        assert (await client.get("/api/v1/admin/users", headers=h(agent()))).status_code == 403
+    await pool.execute("delete from revenue_policies where user_id = $1", uid)
+    await pool.execute("delete from revenue_audit where user_id = $1", uid)

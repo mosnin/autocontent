@@ -71,12 +71,17 @@ class OutcomeRow(BaseModel):
     source_ref: str
     subject: str | None
     state: str
-    value_minor: int
-    currency: str
+    value_minor: int | None
+    currency: str | None
     closed_at: datetime | None
     observed_at: datetime
     evidence_level: str
     created_at: datetime
+    # Why the deal cannot carry revenue (no_amount, currency_unsupported,
+    # amount_not_exact); None when it can.
+    not_creditable_reason: str | None = None
+    # The deal's name as its source published it.
+    title: str | None = None
 
 
 class RunSummary(BaseModel):
@@ -109,6 +114,8 @@ class ConversionRow(BaseModel):
     approved_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    # The deal's title from its source card, for display. Listing only.
+    outcome_title: str | None = None
 
 
 class AuditRow(BaseModel):
@@ -278,24 +285,26 @@ async def list_touches(
 
 async def add_outcome(
     *, user_id: str, source: str, event_id: str, source_ref: str, subject: str | None,
-    state: str, value_minor: int, currency: str, closed_at: datetime | None,
+    state: str, value_minor: int | None, currency: str | None, closed_at: datetime | None,
     observed_at: datetime, evidence_level: str, raw_sha256: str = "",
+    not_creditable_reason: str | None = None, title: str | None = None,
 ) -> tuple[OutcomeRow, bool]:
     """Append one report. A redelivered event (same source + event id) is a
     no-op that returns the original row."""
     pool = await get_pool()
     cols = ("id, source, event_id, source_ref, subject, state, value_minor, currency, "
-            "closed_at, observed_at, evidence_level, created_at")
+            "closed_at, observed_at, evidence_level, created_at, not_creditable_reason, title")
     row = await pool.fetchrow(
         f"""
         insert into revenue_outcomes (user_id, source, event_id, source_ref, subject, state,
-            value_minor, currency, closed_at, observed_at, evidence_level, raw_sha256)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            value_minor, currency, closed_at, observed_at, evidence_level, raw_sha256,
+            not_creditable_reason, title)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
         on conflict (user_id, source, event_id) do nothing
         returning {cols}
         """,
         user_id, source, event_id, source_ref, subject, state, value_minor, currency,
-        closed_at, observed_at, evidence_level, raw_sha256,
+        closed_at, observed_at, evidence_level, raw_sha256, not_creditable_reason, title,
     )
     created = row is not None
     if row is None:
@@ -313,7 +322,7 @@ async def list_outcomes(user_id: str, *, limit: int = 200) -> list[OutcomeRow]:
         """
         select distinct on (source, source_ref)
             id, source, event_id, source_ref, subject, state, value_minor, currency,
-            closed_at, observed_at, evidence_level, created_at
+            closed_at, observed_at, evidence_level, created_at, not_creditable_reason, title
         from revenue_outcomes where user_id = $1
         order by source, source_ref, observed_at desc, id desc
         """,
@@ -328,7 +337,7 @@ async def get_outcome(outcome_id: UUID, *, user_id: str) -> OutcomeRow | None:
     row = await pool.fetchrow(
         """
         select id, source, event_id, source_ref, subject, state, value_minor, currency,
-            closed_at, observed_at, evidence_level, created_at
+            closed_at, observed_at, evidence_level, created_at, not_creditable_reason, title
         from revenue_outcomes where id = $1 and user_id = $2
         """,
         outcome_id, user_id,
@@ -349,7 +358,7 @@ async def load_ledgers(user_id: str) -> tuple[list[Touch], list[Outcome], list[C
         "where user_id = $1 order by occurred_at desc limit $2", user_id, limit)
     o_rows = await pool.fetch(
         "select id, source, source_ref, subject, state, value_minor, currency, closed_at, "
-        "observed_at, evidence_level from revenue_outcomes where user_id = $1 "
+        "observed_at, evidence_level, not_creditable_reason from revenue_outcomes where user_id = $1 "
         "order by observed_at desc limit $2", user_id, limit)
     c_rows = await pool.fetch(
         "select id, subject, purpose, state, policy_version, captured_at from revenue_consents "
@@ -358,9 +367,11 @@ async def load_ledgers(user_id: str) -> tuple[list[Touch], list[Outcome], list[C
     touches = [Touch(id=str(r["id"]), subject=r["subject"], campaign_urn=r["campaign_urn"],
                      channel=r["channel"], occurred_at=r["occurred_at"]) for r in t_rows]
     outcomes = [Outcome(id=str(r["id"]), source=r["source"], source_ref=r["source_ref"],
-                        subject=r["subject"], state=r["state"], value_minor=int(r["value_minor"]),
+                        subject=r["subject"], state=r["state"],
+                        value_minor=None if r["value_minor"] is None else int(r["value_minor"]),
                         currency=r["currency"], closed_at=r["closed_at"],
-                        observed_at=r["observed_at"], evidence_level=r["evidence_level"])
+                        observed_at=r["observed_at"], evidence_level=r["evidence_level"],
+                        not_creditable=r["not_creditable_reason"])
                 for r in o_rows]
     consents = [Consent(id=str(r["id"]), subject=r["subject"], purpose=r["purpose"],
                         state=r["state"], captured_at=r["captured_at"],
@@ -481,7 +492,12 @@ async def upsert_conversion(
 async def list_conversions(user_id: str, *, limit: int = 200) -> list[ConversionRow]:
     pool = await get_pool()
     rows = await pool.fetch(
-        "select * from revenue_conversions where user_id = $1 order by created_at desc limit $2",
+        """
+        select c.*, o.title as outcome_title
+        from revenue_conversions c
+        left join revenue_outcomes o on o.id = c.outcome_id and o.user_id = c.user_id
+        where c.user_id = $1 order by c.created_at desc limit $2
+        """,
         user_id, limit,
     )
     return [_conversion(r) for r in rows]
@@ -563,6 +579,24 @@ async def campaign_owned(user_id: str, urn: str) -> bool:
     table = _CAMPAIGN_TABLES[p.kind]
     row = await pool.fetchrow(f"select 1 from {table} where id = $1 and user_id = $2", local, user_id)
     return row is not None
+
+
+async def outcome_meta(user_id: str, outcome_ids: list[str]) -> dict[str, dict]:
+    """Title and source of each named outcome the caller owns."""
+    ids: list[UUID] = []
+    for oid in outcome_ids:
+        try:
+            ids.append(UUID(oid))
+        except (ValueError, TypeError):
+            continue
+    if not ids:
+        return {}
+    pool = await get_pool()
+    rows = await pool.fetch(
+        "select id, source, title from revenue_outcomes where user_id = $1 and id = any($2::uuid[])",
+        user_id, ids,
+    )
+    return {str(r["id"]): {"source": r["source"], "title": r["title"]} for r in rows}
 
 
 async def campaign_names(user_id: str, urns: list[str]) -> dict[str, str]:

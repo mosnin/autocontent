@@ -212,3 +212,20 @@ async def revoke(issuer: str, *, sid: str | None, sub: str | None) -> int:
         return int(result.rsplit(" ", 1)[-1])
     except ValueError:
         return 0
+
+
+async def user_for_subject(issuer: str, subject: str) -> str | None:
+    """The Marketer account an Admetos subject signed in to, if any."""
+    pool = await get_pool()
+    return await pool.fetchval(
+        "select user_id from admetos_identities where issuer = $1 and subject = $2",
+        issuer, subject,
+    )
+
+
+async def users_for_org(org_id: str) -> list[str]:
+    """Accounts whose recorded Admetos org is this one (at most two read:
+    the caller only needs to know whether it is exactly one)."""
+    pool = await get_pool()
+    rows = await pool.fetch("select id from users where admetos_org_id = $1 limit 2", org_id)
+    return [r["id"] for r in rows]

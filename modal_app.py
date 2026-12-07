@@ -720,6 +720,23 @@ def gc_artifacts() -> dict:
 
 
 @app.function(
+    schedule=modal.Cron("30 10 * * *"),  # daily, between the 09:00 and 11:00 jobs
+    timeout=60 * 10,
+)
+def ensure_admetos_subscriptions() -> dict:
+    """Keep the Admetos event bus delivering Scalar deal events for every
+    org mapped to one Marketer account (marketer.admetos_bus). Idempotent;
+    a no-op while the bus is not configured."""
+    import asyncio
+
+    from marketer import admetos_bus
+
+    if admetos_bus.bus_config() is None:
+        return {"configured": False}
+    return {"configured": True, "orgs": asyncio.run(admetos_bus.ensure_all())}
+
+
+@app.function(
     volumes={"/artifacts": artifacts, "/assets": assets},
     timeout=60,
     min_containers=1,

@@ -6,10 +6,13 @@ told plus who told it. One interface, two sources today:
 
 - ``api``: a person or an agent posts an outcome over the REST API (the
   provider-neutral path; any CRM can feed it). Recorded as ``api_reported``.
-- ``scalar``: Scalar publishes deal events on the Admetos event bus; the bus
-  delivers them here signed (``admetos-signature``). Recorded as
-  ``signed_source``. The deal is ``urn:admetos:scalar:deal:<id>`` and the
-  person it is about rides as an ``about`` link, the shared model's way of
+- ``scalar``: Scalar publishes ``deal.won`` and ``deal.lost`` on the Admetos
+  event bus; Marketer subscribes per org (``marketer.admetos_bus``) and the
+  bus delivers them here signed (``admetos-signature``). Recorded as
+  ``signed_source``. The deal is ``urn:admetos:scalar:deal:<id>``, its value
+  rides as ``data.amount`` (integer minor units, or null when Scalar has
+  none) and ``data.currency``, and the person it is about is an ``about``
+  link to ``urn:admetos:scalar:contact:<id>``, the shared model's way of
   saying who a record concerns.
 
 Callix also spoke to Twilio, CallRail and iClosed for calls. Those are call
@@ -19,16 +22,20 @@ integration, so there is no Stripe source.
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
-import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 
-from .contracts import CURRENCIES, OutcomeState, parse_urn, subject_problem
-
-SIGNATURE_MAX_AGE_SECONDS = 300
+from ..admetos_bus import CONSUMED_EVENT_TYPES, bus_config, check_signature
+from .contracts import (
+    CURRENCIES,
+    CURRENCY_EXPONENTS,
+    CURRENCY_RE,
+    OutcomeState,
+    parse_urn,
+    subject_problem,
+)
 
 
 class SourceRefused(Exception):
@@ -50,13 +57,18 @@ class SourceOutcome:
     source_ref: str
     subject: str | None
     state: OutcomeState
-    value_minor: int
-    currency: str
+    value_minor: int | None
+    currency: str | None
     closed_at: datetime | None
     observed_at: datetime
     evidence_level: str
     raw_sha256: str
     org_id: str | None = None
+    # Why this deal cannot carry revenue (no_amount, currency_unsupported,
+    # amount_not_exact), or None when it can.
+    not_creditable: str | None = None
+    # The deal's name as its source published it (the card title).
+    title: str | None = None
 
 
 class RevenueSource(Protocol):
@@ -120,48 +132,72 @@ class ApiSource:
 
 # ------------------------------------------------------------------- scalar
 
-SCALAR_EVENT_TYPES = (
-    "com.admetos.scalar.deal.updated",
-    "com.admetos.scalar.deal.won",
-    "com.admetos.scalar.deal.lost",
-)
-_STAGE = {"won": "won", "lost": "lost"}
+# Exactly what Scalar publishes for deals (Scalar src/lib/admetos/objects.ts
+# SCALAR_EVENT_TYPES and dealEventData; pinned by tests/test_scalar_contract.py).
+SCALAR_EVENT_TYPES = CONSUMED_EVENT_TYPES
+_STATE = {"com.admetos.scalar.deal.won": "won", "com.admetos.scalar.deal.lost": "lost"}
+# The card state a won or lost deal carries (Scalar dealState).
+_CARD_STATE = {"won": "done", "lost": "canceled"}
 
 
 def verify_admetos_signature(
     header: str | None, body: bytes, secrets: list[str], *, now: float | None = None
 ) -> None:
-    """`admetos-signature: t=<unix>,v1=<hex>` where v1 is
-    HMAC-SHA256(secret, t + "." + body). Any secret may match (rotation).
-    Refuses anything older than five minutes. Raises SourceRefused(401)."""
-    if not header:
-        raise SourceRefused(401, "missing admetos-signature")
-    parts: dict[str, list[str]] = {}
-    for piece in header.split(","):
-        k, _, v = piece.strip().partition("=")
-        parts.setdefault(k, []).append(v)
+    """The bus's signature (Admetos docs/specs/events.md). Raises
+    SourceRefused(401) on anything but a fresh match."""
+    result = check_signature(secrets, body, header, now=now)
+    if result != "ok":
+        raise SourceRefused(401, {
+            "missing": "missing admetos-signature",
+            "malformed": "malformed admetos-signature",
+            "stale": "admetos-signature is too old",
+        }.get(result, "admetos-signature does not match"))
+
+
+def peek_org(body: bytes) -> str | None:
+    """The envelope's org, read before verifying only to choose whose
+    secrets to try. Nothing else is trusted until the signature matches."""
     try:
-        t = int(parts["t"][0])
-    except (KeyError, ValueError) as e:
-        raise SourceRefused(401, "malformed admetos-signature") from e
-    if abs((now if now is not None else time.time()) - t) > SIGNATURE_MAX_AGE_SECONDS:
-        raise SourceRefused(401, "admetos-signature is too old")
-    signed = f"{t}.".encode() + body
-    for secret in secrets:
-        expected = hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest()
-        if any(hmac.compare_digest(expected, got) for got in parts.get("v1", [])):
-            return
-    raise SourceRefused(401, "admetos-signature does not match")
+        env = json.loads(body)
+    except ValueError:
+        return None
+    org = env.get("orgid") if isinstance(env, dict) else None
+    return org if isinstance(org, str) and 0 < len(org) <= 256 else None
+
+
+def creditable_value(amount: object, currency: object) -> tuple[int | None, str | None, str | None]:
+    """Scalar's `amount` (integer minor units of `currency`, ISO 4217) as
+    Marketer's value: (value_minor in hundredths, currency, not_creditable_reason).
+
+    Marketer counts money in hundredths of the currency unit. A currency
+    with another exponent is scaled by it; one Marketer does not count, an
+    amount that is not a whole number of hundredths, or no amount at all is
+    kept on the ledger as not creditable, with the reason."""
+    if amount is None or currency is None:
+        return None, currency if isinstance(currency, str) else None, "no_amount"
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
+        raise SourceRefused(422, "data.amount must be a non-negative integer or null")
+    if not isinstance(currency, str) or not CURRENCY_RE.match(currency):
+        raise SourceRefused(422, "data.currency must be an ISO 4217 code or null")
+    exponent = CURRENCY_EXPONENTS.get(currency)
+    if exponent is None or currency not in CURRENCIES:
+        return amount, currency, "currency_unsupported"
+    if exponent <= 2:
+        cents = amount * 10 ** (2 - exponent)
+    elif amount % 10 ** (exponent - 2):
+        return amount, currency, "amount_not_exact"
+    else:
+        cents = amount // 10 ** (exponent - 2)
+    if cents > 10**13:
+        raise SourceRefused(422, "data.amount is implausibly large")
+    return cents, currency, None
 
 
 class ScalarSource:
     name = "scalar"
 
-    def __init__(self, secrets: list[str]) -> None:
-        self._secrets = [s for s in secrets if s]
-
     def configured(self) -> bool:
-        return bool(self._secrets)
+        return bus_config() is not None
 
     def describe(self) -> dict:
         return {
@@ -172,21 +208,25 @@ class ScalarSource:
             "event_types": list(SCALAR_EVENT_TYPES),
         }
 
-    def parse(self, body: bytes, signature: str | None, *, now: float | None = None) -> SourceOutcome:
-        """Verify and normalize one bus delivery. Fail closed: unconfigured
-        is 503, a bad signature 401, anything malformed 422."""
-        if not self.configured():
-            raise SourceRefused(503, "the Scalar revenue source is not configured")
-        verify_admetos_signature(signature, body, self._secrets, now=now)
+    def parse(
+        self, body: bytes, signature: str | None, secrets: list[str], *, now: float | None = None
+    ) -> SourceOutcome:
+        """Verify and normalize one bus delivery against the delivering
+        org's subscription secrets. Fail closed: a bad signature is 401,
+        anything malformed 422."""
+        verify_admetos_signature(signature, body, [s for s in secrets if s], now=now)
         try:
             env = json.loads(body)
         except ValueError as e:
             raise SourceRefused(422, "body is not JSON") from e
-        if not isinstance(env, dict):
-            raise SourceRefused(422, "body is not a CloudEvents envelope")
+        if not isinstance(env, dict) or env.get("specversion") != "1.0":
+            raise SourceRefused(422, "body is not a CloudEvents 1.0 envelope")
+        if env.get("source") != "adm://scalar":
+            raise SourceRefused(422, "source must be adm://scalar")
         etype = env.get("type")
-        if etype not in SCALAR_EVENT_TYPES:
+        if etype not in _STATE:
             raise SourceRefused(422, f"unsupported event type {etype!r}")
+        state: OutcomeState = _STATE[etype]  # type: ignore[assignment]
         event_id = env.get("id")
         if not isinstance(event_id, str) or not event_id or len(event_id) > 128:
             raise SourceRefused(422, "event id missing")
@@ -198,36 +238,40 @@ class ScalarSource:
         if parsed is None or parsed.app != "scalar" or parsed.kind != "deal":
             raise SourceRefused(422, "subject must be urn:admetos:scalar:deal:<id>")
         data = env.get("data")
-        if not isinstance(data, dict) or not isinstance(data.get("deal"), dict):
-            raise SourceRefused(422, "data.deal missing")
-        deal = data["deal"]
-        stage = str(deal.get("stage", "")).lower()
-        state: OutcomeState = _STAGE.get(stage, "open")  # type: ignore[assignment]
+        if not isinstance(data, dict):
+            raise SourceRefused(422, "data missing")
+        card = data.get("object")
+        if not isinstance(card, dict) or card.get("is") != "work":
+            raise SourceRefused(422, "data.object must be a work card")
+        if card.get("state") != _CARD_STATE[state]:
+            raise SourceRefused(422, f"data.object.state must be {_CARD_STATE[state]} on {etype}")
+        title = card.get("title")
+        title = title.strip()[:200] if isinstance(title, str) and title.strip() else None
         person: str | None = None
-        for link in data.get("links") or []:
-            if isinstance(link, dict) and link.get("rel") == "about" and link.get("is") == "person":
-                person = link.get("urn")
+        links = data.get("links") or []
+        if not isinstance(links, list):
+            raise SourceRefused(422, "data.links must be a list")
+        for link in links:
+            if (isinstance(link, dict) and link.get("rel") == "about" and link.get("is") == "person"
+                    and isinstance(link.get("urn"), str)):
+                person = link["urn"]
                 break
-        value_minor = deal.get("value_minor", 0)
-        currency = deal.get("currency", "USD")
-        validate_outcome_fields(
-            source_ref=subject_urn, subject=person, state=state,
-            value_minor=value_minor, currency=currency,
-        )
-        closed_at = _parse_time(deal["closed_at"], "data.deal.closed_at") if deal.get("closed_at") else None
+        if person is not None and (why := subject_problem(person)):
+            raise SourceRefused(422, why)
+        value_minor, currency, not_creditable = creditable_value(data.get("amount"), data.get("currency"))
         observed_at = _parse_time(env.get("time"), "time")
         return SourceOutcome(
             source=self.name, event_id=event_id, source_ref=subject_urn, subject=person,
             state=state, value_minor=value_minor, currency=currency,
-            closed_at=closed_at, observed_at=observed_at, evidence_level="signed_source",
+            # Scalar publishes the moment the deal moved to won or lost.
+            closed_at=observed_at, observed_at=observed_at, evidence_level="signed_source",
             raw_sha256=hashlib.sha256(body).hexdigest(), org_id=org_id,
+            not_creditable=not_creditable, title=title,
         )
 
 
 def scalar_source() -> ScalarSource:
-    from ..config import settings
-
-    return ScalarSource([s.strip() for s in settings.revenue_scalar_webhook_secrets.split(",")])
+    return ScalarSource()
 
 
 def all_sources() -> list[RevenueSource]:

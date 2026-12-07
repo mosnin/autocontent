@@ -44,6 +44,17 @@ CONSENT_STATES: tuple[str, ...] = ("granted", "denied", "revoked")
 OUTCOME_STATES: tuple[str, ...] = ("open", "won", "lost")
 MODELS: tuple[str, ...] = ("last_eligible_touch", "first_eligible_touch")
 CURRENCIES: tuple[str, ...] = ("USD", "EUR", "GBP", "CAD", "AUD")
+CURRENCY_RE = re.compile(r"^[A-Z]{3}$")
+# ISO 4217 minor-unit exponents for the currencies a source may report.
+# Marketer stores hundredths; a source's minor units are scaled by these.
+CURRENCY_EXPONENTS: dict[str, int] = {
+    "USD": 2, "EUR": 2, "GBP": 2, "CAD": 2, "AUD": 2, "CHF": 2, "SEK": 2,
+    "NOK": 2, "DKK": 2, "NZD": 2, "SGD": 2, "HKD": 2, "INR": 2, "BRL": 2,
+    "MXN": 2, "ZAR": 2, "PLN": 2, "JPY": 0, "KRW": 0, "BHD": 3, "KWD": 3,
+    "OMR": 3, "JOD": 3, "TND": 3,
+}
+# Why a reported deal cannot carry revenue.
+NOT_CREDITABLE_REASONS: tuple[str, ...] = ("no_amount", "currency_unsupported", "amount_not_exact")
 
 # --------------------------------------------------------------------- names
 
@@ -143,11 +154,14 @@ class Outcome:
     source_ref: str
     subject: str | None
     state: OutcomeState
-    value_minor: int
-    currency: str
+    value_minor: int | None
+    currency: str | None
     closed_at: datetime | None
     observed_at: datetime
     evidence_level: EvidenceLevel
+    # Set when the deal cannot carry revenue (see NOT_CREDITABLE_REASONS).
+    # Such a deal is never credited and never sent as a conversion.
+    not_creditable: str | None = None
 
 
 @dataclass(frozen=True)
@@ -180,14 +194,16 @@ class OutcomeEvidence:
     outcome_id: str
     source_ref: str
     state: OutcomeState
-    value_minor: int
-    currency: str
+    value_minor: int | None
+    currency: str | None
     attributed: bool
     campaign_urn: str | None
     reason: str
     evidence_level: EvidenceLevel = "api_reported"
     chain: list[EvidenceStep] = field(default_factory=list)
     eligible_touch_ids: list[str] = field(default_factory=list)
+    source: str = ""
+    not_creditable: str | None = None
 
 
 @dataclass

@@ -41,8 +41,16 @@ def test_manifest_contract_refinements():
     # manifestProblems: the back-channel host matches a redirect host.
     hosts = {urlparse(u).netloc for u in auth["redirectUris"]}
     assert urlparse(auth["backchannelLogoutUri"]).netloc in hosts
-    # No events declared, so no events scopes needed (and none requested).
-    assert not m.get("events")
+    # manifestProblems: subscribing needs events:subscribe; Marketer
+    # publishes nothing, so it does not ask for events:publish.
+    events = m["events"]
+    assert not events["publishes"] and "events:publish" not in auth["scopes"]
+    assert events["subscribes"] and "events:subscribe" in auth["scopes"]
+    # manifestProblems: agent scopes come from auth.scopes and are never a
+    # person's.
+    person = {"openid", "profile", "email", "offline_access", "org:admin"}
+    for s in auth["agents"]["scopes"]:
+        assert s in auth["scopes"] and s not in person
 
 
 def test_manifest_matches_this_app():
@@ -56,3 +64,15 @@ def test_manifest_matches_this_app():
         assert (ROUTES / route / "route.ts").is_file(), route
     # email is what lets an existing account be linked by verified address.
     assert {"openid", "email"} <= set(m["auth"]["scopes"])
+
+
+def test_manifest_subscribes_to_exactly_what_revenue_consumes():
+    from marketer import admetos_bus
+
+    subs = _manifest()["events"]["subscribes"]
+    assert [s["filter"] for s in subs] == list(admetos_bus.CONSUMED_EVENT_TYPES)
+    for s in subs:
+        assert urlparse(s["endpoint"]).path == admetos_bus.WEBHOOK_PATH
+        assert urlparse(s["endpoint"]).netloc == urlparse(_manifest()["homepage"]).netloc
+    # The web app forwards that marketer.sh path to the API untouched.
+    assert admetos_bus.WEBHOOK_PATH in (ROOT / "web" / "next.config.js").read_text()

@@ -73,10 +73,11 @@ failure.
 The full annotated list is `.env.example` at the repo root — all 98,
 grouped, with defaults and what breaks without each. Copy it to `.env`.
 
-Revenue reads one setting of its own,
-`MARKETER_REVENUE_SCALAR_WEBHOOK_SECRETS`: the Admetos event-bus signing
-secret(s) for Scalar deal events, comma separated for rotation. Empty means
-the Scalar source refuses every delivery (503); see
+Revenue's Scalar source runs on the Admetos event bus and reads the
+unprefixed `ADMETOS_EVENTS_URL` and `ADMETOS_WEBHOOK_SECRET_KEY` (32 bytes,
+base64), plus optionally `ADMETOS_EVENTS_WEBHOOK_URL`, beside the three
+Sign in with Admetos settings. Any of them missing means the Scalar source
+refuses every delivery (503) and nothing subscribes; see
 [`REVENUE.md`](REVENUE.md).
 
 ---

@@ -438,6 +438,7 @@ class MarketerClient:
     async def report_revenue_outcome(
         self, *, source_ref: str, state: str, value_minor: int, idempotency_key: str,
         subject: str | None = None, currency: str = "USD", closed_at: str | None = None,
+        title: str | None = None,
     ) -> dict:
         """Report a deal's state (open|won|lost) by its URN in the system that
         owns it. Recorded as api_reported."""
@@ -446,6 +447,8 @@ class MarketerClient:
                       "subject": subject}
         if closed_at:
             body["closed_at"] = closed_at
+        if title:
+            body["title"] = title
         resp = await self._request("POST", "/api/v1/revenue/outcomes", json=body)
         return resp.json()
 

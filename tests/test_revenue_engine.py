@@ -290,42 +290,65 @@ def _signed(env: dict, secret="whsec_test", t=1_800_000_000):
     return body, f"t={t},v1={sig}", t
 
 
-def _deal_event(**deal):
+def _deal_event(**data):
+    """The shape Scalar publishes (tests/test_scalar_contract.py pins it)."""
     return {
         "specversion": "1.0", "id": "evt_1", "source": "adm://scalar",
         "type": "com.admetos.scalar.deal.won", "time": "2026-11-20T10:00:00Z",
         "subject": DEAL, "orgid": "org_1", "actortype": "system", "actorid": "scalar",
+        "datacontenttype": "application/json",
         "data": {
             "object": {"is": "work", "title": "Acme renewal", "state": "done"},
-            "links": [{"urn": PERSON, "rel": "about", "is": "person"}],
-            "deal": {"stage": "won", "value_minor": 480_000, "currency": "USD",
-                     "closed_at": "2026-11-20T09:00:00Z", **deal},
+            "links": [{"urn": PERSON, "rel": "about", "is": "person", "title": "Ada"}],
+            "amount": 480_000, "currency": "USD", **data,
         },
     }
 
 
 def test_scalar_source_accepts_a_signed_deal_event():
     body, sig, t = _signed(_deal_event())
-    out = ScalarSource(["old", "whsec_test"]).parse(body, sig, now=t + 10)
+    out = ScalarSource().parse(body, sig, ["old", "whsec_test"], now=t + 10)
     assert (out.source_ref, out.subject, out.state, out.value_minor) == (DEAL, PERSON, "won", 480_000)
     assert out.evidence_level == "signed_source" and out.org_id == "org_1"
+    assert out.title == "Acme renewal" and out.not_creditable is None
 
 
 def test_scalar_source_fails_closed():
     body, sig, t = _signed(_deal_event())
     with pytest.raises(SourceRefused) as e:
-        ScalarSource([]).parse(body, sig, now=t)
-    assert e.value.status == 503
+        ScalarSource().parse(body, sig, [], now=t)
+    assert e.value.status == 401  # no subscription secret for the org: nothing verifies
     for bad_sig, now in ((sig, t + 301), (sig.replace("v1=", "v1=0"), t), (None, t)):
         with pytest.raises(SourceRefused) as e:
-            ScalarSource(["whsec_test"]).parse(body, bad_sig, now=now)
+            ScalarSource().parse(body, bad_sig, ["whsec_test"], now=now)
         assert e.value.status == 401
     env = _deal_event()
     env["subject"] = "urn:admetos:scalar:contact:c1"
     body, sig, t = _signed(env)
     with pytest.raises(SourceRefused) as e:
-        ScalarSource(["whsec_test"]).parse(body, sig, now=t)
+        ScalarSource().parse(body, sig, ["whsec_test"], now=t)
     assert e.value.status == 422
-    body, sig, t = _signed(_deal_event(value_minor=12.5))
-    with pytest.raises(SourceRefused):
-        ScalarSource(["whsec_test"]).parse(body, sig, now=t)
+    for bad in ({"amount": 12.5}, {"amount": -1}, {"currency": "usd"}):
+        body, sig, t = _signed(_deal_event(**bad))
+        with pytest.raises(SourceRefused):
+            ScalarSource().parse(body, sig, ["whsec_test"], now=t)
+
+
+def test_a_won_deal_without_a_value_is_never_credited():
+    t0 = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    o = Outcome(id="o1", source="scalar", source_ref=DEAL, subject=PERSON, state="won",
+                value_minor=None, currency=None, closed_at=t0, observed_at=t0,
+                evidence_level="signed_source", not_creditable="no_amount")
+    touch = Touch(id="t1", subject=PERSON, campaign_urn=ADS, channel="ads",
+                  occurred_at=t0 - timedelta(days=2))
+    consent = Consent(id="c1", subject=PERSON, purpose="attribution", state="granted",
+                      captured_at=t0 - timedelta(days=9), policy_version="v1")
+    run = engine.attribute(touches=[touch], outcomes=[o], consents=[consent],
+                           policy=Policy(), as_of=t0 + timedelta(days=1))
+    [ev] = run.outcomes
+    assert ev.reason == "not_creditable" and not ev.attributed
+    assert ev.not_creditable == "no_amount" and run.rows == [] and run.revenue == {}
+    assert run.totals["won"] == 1 and run.totals["unattributed"] == 1
+    d = engine.evaluate_conversion(outcome=o, evidence=None, conversion_consent=None,
+                                   policy=Policy(deliveries_enabled=True), destination="google_ads")
+    assert "not_creditable" in d.blocked_reasons and d.state == "blocked"

@@ -32,7 +32,7 @@ from marketer.services import composio_client
 from marketer.services.revenue_signal import proof_for_ad_campaign
 from marketer.services.composio_client import AdsDisabled
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 
 router = APIRouter()
 
@@ -297,6 +297,7 @@ async def decide_approval(
     or silently drop the approved-but-unexecuted change."""
     if body.decision not in {"approved", "rejected"}:
         raise HTTPException(422, "decision must be 'approved' or 'rejected'")
+    require_person(ctx, "decides spend approvals")
     decided = await ad_approvals.decide(
         approval_id, user_id=ctx.user_id, status=body.decision,
         decided_by=ctx.email or ctx.user_id,

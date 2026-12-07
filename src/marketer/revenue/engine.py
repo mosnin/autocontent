@@ -42,6 +42,23 @@ from .contracts import (
 # ------------------------------------------------------------------ helpers
 
 
+# Plain sentences for the evidence chain: people and agents read these, so
+# they name things the way the product does, never the engine's codes.
+_SOURCE_NAME = {"scalar": "Scalar", "api": "the API"}
+_STATE_WORD = {"won": "Won", "lost": "Lost", "open": "Open"}
+_MODEL_SENTENCE = {
+    "last_eligible_touch": "Credited to the last eligible touch",
+    "first_eligible_touch": "Credited to the first eligible touch",
+}
+
+
+def _outcome_sentence(o: Outcome) -> str:
+    state = _STATE_WORD.get(o.state, o.state)
+    if o.evidence_level == "signed_source":
+        return f"{state} in {_SOURCE_NAME.get(o.source, o.source)}, signed by the source."
+    return f"{state}, reported through {_SOURCE_NAME.get(o.source, 'the API')}, not signed."
+
+
 def _iso(value: datetime | None) -> str | None:
     if value is None:
         return None
@@ -138,17 +155,25 @@ def attribute(
             outcome_id=o.id, source_ref=o.source_ref, state=o.state,
             value_minor=o.value_minor, currency=o.currency,
             attributed=False, campaign_urn=None, reason="",
-            evidence_level=o.evidence_level,
+            evidence_level=o.evidence_level, source=o.source,
+            not_creditable=o.not_creditable,
         )
         ev.chain.append(EvidenceStep(
             kind="outcome", ref=o.source_ref,
-            detail=f"{o.state} via {o.source} ({o.evidence_level})", at=_iso(closed),
+            detail=_outcome_sentence(o), at=_iso(closed),
         ))
         if o.state != "won":
             ev.reason = "not_won"
             evidence.append(ev)
             continue
         counts["won"] += 1
+        if o.not_creditable or o.value_minor is None or o.currency is None:
+            # On the ledger, never credited: its value is unknown or not in a
+            # currency Marketer counts, so any sum it joined would be wrong.
+            ev.reason = "not_creditable"
+            counts["unattributed"] += 1
+            evidence.append(ev)
+            continue
         revenue[o.currency]["won_minor"] += o.value_minor
         if o.evidence_level != "signed_source":
             api_reported_won += 1
@@ -165,7 +190,7 @@ def attribute(
             continue
         ev.chain.append(EvidenceStep(
             kind="identity", ref=o.subject,
-            detail="deterministic: the deal and the touches name the same subject",
+            detail="The deal and the touches name the same person.",
         ))
         in_window = [t for t in candidates if closed - window <= _utc(t.occurred_at) <= closed]
         eligible: list[tuple[Touch, Consent]] = []
@@ -185,7 +210,7 @@ def attribute(
         credited, consent = eligible[-1] if policy.model == "last_eligible_touch" else eligible[0]
         ev.chain.append(EvidenceStep(
             kind="consent", ref=consent.id,
-            detail=f"attribution granted under {consent.policy_version}",
+            detail=f"Agreed to attribution under policy {consent.policy_version}.",
             at=_iso(consent.captured_at),
         ))
         for t, _c in eligible:
@@ -195,7 +220,7 @@ def attribute(
             ))
         ev.chain.append(EvidenceStep(
             kind="credit", ref=credited.campaign_urn,
-            detail=f"{policy.model.replace('_', ' ')} within {policy.window_days} days",
+            detail=f"{_MODEL_SENTENCE[policy.model]} within {policy.window_days} days.",
         ))
         ev.attributed = True
         ev.campaign_urn = credited.campaign_urn
@@ -231,16 +256,15 @@ def attribute(
     counts["touches"] = sum(len(v) for v in by_subject.values())
     counts["subjects"] = len(by_subject)
     limitations = [
-        "Descriptive only: credit follows the "
-        f"{policy.model.replace('_', ' ')} rule and does not show that a campaign caused a deal.",
-        "Identity is deterministic: a touch and a deal match only when both name the same subject.",
-        "Touches without attribution consent at the time, or whose consent was later withdrawn, are excluded.",
-        "Incrementality is not measured.",
+        f"{_MODEL_SENTENCE[policy.model]}. This does not show that a campaign caused a deal.",
+        "A touch counts only when it names the same person as the deal.",
+        "Touches without consent at the time, or with consent later withdrawn, are left out.",
+        "Whether a deal would have closed anyway is not measured.",
     ]
     if api_reported_won:
         limitations.append(
-            f"{api_reported_won} won outcome{'s' if api_reported_won != 1 else ''} "
-            "came from the API rather than a signed revenue source."
+            f"{api_reported_won} won deal{'s' if api_reported_won != 1 else ''} "
+            "came from the API, not a signed source."
         )
     ordered_rows = sorted(rows.values(), key=lambda r: (-r.revenue_minor, r.campaign_urn, r.currency))
     return AttributionRun(
@@ -289,7 +313,7 @@ def reconcile(
             if o is None:
                 issues.append(ReconciliationIssue(
                     "outcome_missing", row["campaign_urn"], f"row names missing outcome {oid}"))
-            elif o.state == "won" and o.currency == row.get("currency"):
+            elif o.state == "won" and o.currency == row.get("currency") and o.value_minor is not None:
                 total += o.value_minor
         if total != row.get("revenue_minor"):
             issues.append(ReconciliationIssue(
@@ -488,6 +512,8 @@ def evaluate_conversion(
         reasons.append("evidence_missing")
     if policy.require_signed_source and outcome.evidence_level != "signed_source":
         reasons.append("source_not_signed")
+    if outcome.not_creditable or outcome.value_minor is None or outcome.currency is None:
+        reasons.append("not_creditable")
     key = stable_hash(["conversion", destination, outcome.source, outcome.source_ref,
                        outcome.value_minor, outcome.currency])
     payload = {

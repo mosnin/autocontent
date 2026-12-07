@@ -177,6 +177,26 @@ test("callback: a full sign-in exchanges the code with resource and hands the no
   assert.equal((backend.init?.headers as Record<string, string>).authorization, basic);
 });
 
+test("every outbound Admetos call carries a fresh W3C traceparent", async () => {
+  resetDiscoveryCache();
+  const { flowCookie, flow } = await begin();
+  const { fetch, calls } = fakeFetch(issuerHandlers());
+  await completeSignIn({
+    config,
+    query: new URLSearchParams({ code: "c0de", state: flow.state }),
+    flowCookie,
+    fetchImpl: fetch,
+  });
+  assert.ok(calls.length >= 3);
+  const seen = new Set<string>();
+  for (const c of calls) {
+    const tp = (c.init?.headers as Record<string, string>).traceparent;
+    assert.match(tp, /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/, c.url);
+    seen.add(tp);
+  }
+  assert.equal(seen.size, calls.length);
+});
+
 test("callback refusals happen before any network call", async () => {
   const { flowCookie, flow } = await begin();
   const cases: [URLSearchParams, string | undefined, string][] = [

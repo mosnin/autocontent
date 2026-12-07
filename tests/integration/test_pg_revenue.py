@@ -219,46 +219,131 @@ def _scalar_request(env: dict, secret: str) -> Request:
     return req, f"t={t},v1={sig}"
 
 
-def _deal_event(org: str, event_id: str = "evt_1") -> dict:
+def _deal_event(org: str, event_id: str = "evt_1", **data) -> dict:
+    """Scalar's deal.won envelope (tests/fixtures/scalar/deal_events.json)."""
     return {
         "specversion": "1.0", "id": event_id, "source": "adm://scalar",
         "type": "com.admetos.scalar.deal.won", "time": NOW.isoformat(),
         "subject": "urn:admetos:scalar:deal:d9", "orgid": org,
+        "datacontenttype": "application/json",
         "actortype": "system", "actorid": "scalar",
         "data": {
-            "links": [{"urn": PERSON, "rel": "about", "is": "person"}],
-            "deal": {"stage": "won", "value_minor": 900_000, "currency": "USD",
-                     "closed_at": (NOW - timedelta(hours=1)).isoformat()},
+            "object": {"is": "work", "title": "Ada in Enterprise", "state": "done"},
+            "links": [{"urn": PERSON, "rel": "about", "is": "person", "title": "Ada"}],
+            "amount": 900_000, "currency": "USD", **data,
         },
     }
 
 
-async def test_scalar_webhook_maps_org_and_dedupes(pool, monkeypatch):
+class FakeBus:
+    """The Admetos token endpoint and subscriptions API, in memory."""
+
+    def __init__(self):
+        self.subs: dict[str, dict] = {}
+        self.calls: list[tuple[str, str]] = []
+        self.n = 0
+
+    async def send(self, method, url, **kw):
+        import httpx
+
+        self.calls.append((method, url))
+        assert kw["headers"]["traceparent"].startswith("00-")
+        if url.endswith("/oauth2/token"):
+            assert kw["data"]["resource"] == "urn:admetos:events"
+            assert kw["data"]["scope"] == "events:subscribe"
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 300})
+        assert kw["headers"]["authorization"] == "Bearer tok"
+        if method == "GET":
+            return httpx.Response(200, json={"subscriptions": list(self.subs.values())})
+        if method == "POST":
+            self.n += 1
+            sid = f"sub_{self.n}"
+            self.subs[sid] = {"id": sid, "filter": kw["json"]["filter"],
+                              "endpoint": kw["json"]["endpoint"], "status": "active"}
+            return httpx.Response(201, json={"id": sid, "secret": f"whsec_{sid}"})
+        if method == "DELETE":
+            return httpx.Response(204 if self.subs.pop(url.rsplit("/", 1)[1], None) else 404)
+        raise AssertionError(url)
+
+
+async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch):
+    import base64
+
     from backend.routes import revenue as r
-    from marketer.config import settings
+    from marketer import admetos_bus
     from marketer.repos import revenue as repo
 
     org = f"org_{uuid4().hex[:8]}"
     uid, _camp, _urn = await _setup(pool, org=org)
 
-    monkeypatch.setattr(settings, "revenue_scalar_webhook_secrets", "")
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: None)
     req, sig = _scalar_request(_deal_event(org), "whsec_test")
     with pytest.raises(HTTPException) as e:
         await r.scalar_events(req, admetos_signature=sig)
     assert e.value.status_code == 503  # not configured: refused, never trusted
 
-    monkeypatch.setattr(settings, "revenue_scalar_webhook_secrets", "whsec_test")
-    req, sig = _scalar_request(_deal_event(org), "whsec_test")
+    cfg = admetos_bus.BusConfig(
+        issuer="https://issuer.test", client_id="marketer-web", client_secret="s",
+        events_url="https://events.test", secret_key=base64.b64decode(base64.b64encode(b"k" * 32)))
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
+    admetos_bus.reset_token_cache()
+    bus = FakeBus()
+    endpoint = "https://marketer.test/api/v1/revenue/sources/scalar/events"
+    first = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, endpoint=endpoint)
+    assert first.ok and len(first.created) == 2 and not first.kept
+    again = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, endpoint=endpoint)
+    assert again.ok and sorted(again.kept) == sorted(first.created) and not again.created
+    # A subscription the bus lists but whose secret Marketer never held is removed.
+    bus.subs["sub_x"] = {"id": "sub_x", "filter": admetos_bus.CONSUMED_EVENT_TYPES[0],
+                         "endpoint": endpoint, "status": "active"}
+    third = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, endpoint=endpoint)
+    assert third.ok and third.removed == ["sub_x"] and len(third.kept) == 2
+    # Secrets are sealed at rest and bound to their row.
+    rows = await pool.fetch("select subscription_id, sealed_secret from admetos_subscriptions where org_id = $1", org)
+    assert len(rows) == 2 and all(x["sealed_secret"].startswith("v1:") for x in rows)
+    assert all("whsec_" not in x["sealed_secret"] for x in rows)
+    assert admetos_bus.open_secret(cfg.secret_key, rows[0]["sealed_secret"],
+                                   admetos_bus.secret_aad("org_other", rows[0]["subscription_id"])) is None
+
+    secret = f"whsec_{first.created[0]}"
+    req, sig = _scalar_request(_deal_event(org), secret)
     assert await r.scalar_events(req, admetos_signature=sig) == {"accepted": True, "duplicate": False}
-    req, sig = _scalar_request(_deal_event(org), "whsec_test")
+    req, sig = _scalar_request(_deal_event(org), secret)
     assert await r.scalar_events(req, admetos_signature=sig) == {"accepted": True, "duplicate": True}
     [row] = await repo.list_outcomes(uid)
-    assert (row.source, row.evidence_level, row.value_minor) == ("scalar", "signed_source", 900_000)
+    assert (row.source, row.evidence_level, row.value_minor, row.title) == (
+        "scalar", "signed_source", 900_000, "Ada in Enterprise")
+    # The audit names the source, and a conversion decision lists the deal by title.
+    assert any(a.actor == "scalar" and a.action == "outcome.reported" for a in await repo.list_audit(uid))
+    await r.evaluate_conversion(r.ConversionBody(outcome_id=row.id, destination="google_ads"), ctx=_ctx(uid))
+    [conv] = await r.list_conversions(limit=10, ctx=_ctx(uid))
+    assert conv.outcome_title == "Ada in Enterprise"
 
-    req, sig = _scalar_request(_deal_event("org_unknown", "evt_2"), "whsec_test")
+    # A secret of another org's subscription does not verify this org's event.
+    req, sig = _scalar_request(_deal_event(org, "evt_x"), "whsec_test")
     with pytest.raises(HTTPException) as e:
         await r.scalar_events(req, admetos_signature=sig)
-    assert e.value.status_code == 404
+    assert e.value.status_code == 401
+
+    # No amount: on the ledger, marked, never credited.
+    env = _deal_event(org, "evt_3", amount=None, currency=None)
+    env["subject"] = "urn:admetos:scalar:deal:d10"
+    req, sig = _scalar_request(env, secret)
+    assert (await r.scalar_events(req, admetos_signature=sig))["accepted"] is True
+    rows = {o.source_ref: o for o in await repo.list_outcomes(uid)}
+    blank = rows["urn:admetos:scalar:deal:d10"]
+    assert blank.value_minor is None and blank.not_creditable_reason == "no_amount"
+    run = await r.create_run(None, ctx=_ctx(uid))
+    ev = {e["source_ref"]: e for e in run["result"]["outcomes"]}
+    assert ev["urn:admetos:scalar:deal:d10"]["reason"] == "not_creditable"
+
+    # A verified event for an org no single account maps to is acknowledged
+    # and ignored, so the bus does not retry it into a dead letter.
+    other = f"org_{uuid4().hex[:8]}"
+    await admetos_bus.ensure_subscriptions(other, cfg=cfg, send=bus.send, endpoint=endpoint)
+    osid = (await pool.fetchval("select subscription_id from admetos_subscriptions where org_id = $1 limit 1", other))
+    req, sig = _scalar_request(_deal_event(other, "evt_2"), f"whsec_{osid}")
+    assert (await r.scalar_events(req, admetos_signature=sig))["accepted"] is False
 
 
 async def test_budget_approval_carries_revenue_proof(pool):

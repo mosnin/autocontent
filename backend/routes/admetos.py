@@ -17,10 +17,10 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from marketer import admetos
+from marketer import admetos, admetos_bus
 from marketer.repos import admetos as admetos_repo
 
 from ..auth import _consume_failure_token
@@ -61,8 +61,20 @@ class SessionStarted(BaseModel):
     linked: bool
 
 
+async def _subscribe_org(org_id: str) -> None:
+    """Make sure the bus delivers this org's Scalar deals. Background work:
+    a sign-in never waits on the bus or fails because of it."""
+    if admetos_bus.bus_config() is None:
+        return
+    result = await admetos_bus.ensure_subscriptions(org_id)
+    if not result.ok:
+        logger.info("admetos.subscriptions_not_ensured", extra={"reason": result.reason})
+
+
 @router.post("/session", response_model=SessionStarted)
-async def start_session(request: Request, body: SessionStart) -> SessionStarted:
+async def start_session(
+    request: Request, body: SessionStart, background: BackgroundTasks
+) -> SessionStarted:
     cfg = _config_or_404()
     _require_client(request, cfg)
     try:
@@ -77,6 +89,7 @@ async def start_session(request: Request, body: SessionStart) -> SessionStarted:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail) from e
     if outcome.linked:
         logger.info("admetos.account_linked", extra={"user_id": outcome.user_id})
+    background.add_task(_subscribe_org, ident.org.id)
     return SessionStarted(
         session_token=outcome.session_token,
         expires_at=outcome.expires_at,

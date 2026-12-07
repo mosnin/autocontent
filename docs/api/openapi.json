@@ -3222,6 +3222,17 @@
             "title": "Outcome Id",
             "type": "string"
           },
+          "outcome_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome Title"
+          },
           "payload_preview": {
             "additionalProperties": true,
             "title": "Payload Preview",
@@ -6264,6 +6275,18 @@
             ],
             "title": "Subject"
           },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
           "value_minor": {
             "minimum": 0.0,
             "title": "Value Minor",
@@ -6299,8 +6322,15 @@
             "type": "string"
           },
           "currency": {
-            "title": "Currency",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
           },
           "event_id": {
             "title": "Event Id",
@@ -6314,6 +6344,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "not_creditable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Creditable Reason"
           },
           "observed_at": {
             "format": "date-time",
@@ -6343,9 +6384,27 @@
             ],
             "title": "Subject"
           },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
           "value_minor": {
-            "title": "Value Minor",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Minor"
           }
         },
         "required": [
@@ -18626,7 +18685,7 @@
     },
     "/api/v1/revenue/sources/scalar/events": {
       "post": {
-        "description": "Scalar deal events from the Admetos event bus. Signed, never\nauthenticated by a user token. The event's org must map to exactly one\nMarketer account (Sign in with Admetos records it); anything else is\nrefused rather than guessed. Redeliveries are no-ops.",
+        "description": "Scalar deal events (deal.won, deal.lost) from the Admetos event bus.\nSigned with the secret of the delivering org's own subscription, never\nauthenticated by a user token. Off (503) unless the bus is configured.\nThe event's org must map to exactly one Marketer account; a verified\nevent for any other org is acknowledged and ignored (a 4xx would only\nmake the bus retry and dead-letter it). Redeliveries are no-ops.",
         "operationId": "revenue_scalar_events_api_v1_revenue_sources_scalar_events_post",
         "parameters": [
           {

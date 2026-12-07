@@ -113,17 +113,19 @@ def register(mcp: Any, client_factory: ClientFactory) -> None:
         "Report a deal's state from a CRM: source_ref is the deal's URN in the "
         "system that owns it (e.g. urn:admetos:scalar:deal:<id>), state "
         "open|won|lost, value_minor in cents. Recorded as api_reported. Only "
-        "report deals that exist; never estimate. Idempotent on idempotency_key."
+        "report deals that exist; never estimate. Idempotent on idempotency_key. "
+        "title is the deal's name for display; never a person's name or email."
     ))
     async def report_revenue_outcome(
         source_ref: str, state: str, value_minor: int, idempotency_key: str,
         subject: str | None = None, currency: str = "USD", closed_at: str | None = None,
+        title: str | None = None,
     ) -> str:
         async with client_factory() as c:
             return _out(await c.report_revenue_outcome(
                 source_ref=source_ref, state=state, value_minor=value_minor,
                 idempotency_key=idempotency_key, subject=subject, currency=currency,
-                closed_at=closed_at))
+                closed_at=closed_at, title=title))
 
     @mcp.tool(description="List the current state of every reported deal. Read-only.")
     async def list_revenue_outcomes() -> str:
