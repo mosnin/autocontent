@@ -3,7 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 
 import { DotGridSpotlight } from "@/components/dot-grid-spotlight";
-import { Button } from "@/components/square/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -11,7 +11,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/square/ui/card";
+} from "@/components/ui/card";
 
 export function ConnectCard({
   action,
@@ -24,7 +24,7 @@ export function ConnectCard({
 }) {
   return (
     <Card className="relative isolate overflow-hidden">
-      {/* Cursor-reactive dot field behind the card — the surface feels wired
+      {/* Cursor-reactive dot field behind the card - the surface feels wired
           in, matching the marketing hero's grammar. */}
       <DotGridSpotlight
         activeDotColor="hsl(var(--brand) / 0.5)"
@@ -48,7 +48,7 @@ export function ConnectCard({
         <CardContent className="text-center">
           <div className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-background/60 px-3 py-1.5 text-sm backdrop-blur">
             <CheckCircle2 className="size-4 text-success" />
-            <span className="text-muted-foreground">profile_key</span>
+            <span className="text-muted-foreground">Posting profile</span>
             <code className="font-mono text-xs">{maskedKey}</code>
           </div>
         </CardContent>

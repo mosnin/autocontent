@@ -1,7 +1,7 @@
 "use client";
 
 // Square UI "marketing-dashboard" template campaigns-table, ported to the
-// articles list — same TanStack table anatomy (toolbar with search +
+// articles list - same TanStack table anatomy (toolbar with search +
 // status filter dropdown with live counts + primary action, sortable
 // headers, row-selection checkbox column, template badge palette, full
 // pagination footer) as components/square/campaigns-table.tsx /
@@ -13,11 +13,11 @@
 //     failed -> queued retry + revert-on-failure.
 //   - the same ?new=1 deep link opens the dialog on arrival.
 //   - the template's single status "Filter" dropdown replaces the old
-//     Tabs, with the same Filter type and matches() semantics — now with
+//     Tabs, with the same Filter type and matches() semantics - now with
 //     live counts per option, same technique as queue/QueueClient.tsx.
 //   - mock `campaigns` become the polled `articles`; columns map to real
 //     fields: status, title (falls back to topic), niche (resolved via
-//     the nicheTitles map — real title or "—"), words, created (relative
+//     the nicheTitles map - real title or "-"), words, created (relative
 //     time, same helper as before).
 //   - the template's "New campaign" button becomes "New article", which
 //     still opens the exact-same NewArticleDialog component, unchanged.
@@ -52,18 +52,18 @@ import {
   ChevronsUpDown,
 } from "lucide-react";
 
-import { Button } from "@/components/square/ui/button";
+import { Button } from "@/components/ui/button";
 import { Button as DialogButton } from "@/components/ui/button";
-import { Checkbox } from "@/components/square/ui/checkbox";
-import { Input } from "@/components/square/ui/input";
-import { Badge } from "@/components/square/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/square/ui/select";
+} from "@/components/ui/select";
 import {
   Select as DialogSelect,
   SelectContent as DialogSelectContent,
@@ -78,7 +78,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/square/ui/dropdown-menu";
+} from "@/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -86,12 +86,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/square/ui/table";
+} from "@/components/ui/table";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/components/square/ui/tooltip";
+} from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -146,7 +146,7 @@ function relative(iso: string): string {
 }
 
 // Template badge palette (border-neutral / blue / emerald / rose) mapped
-// onto the real ArticleStatus enum — same technique as
+// onto the real ArticleStatus enum - same technique as
 // queue/QueueClient.tsx / calendar/CalendarClient.tsx StatusBadge.
 function StatusBadge({ status }: { status: ArticleStatus }) {
   const label = articleStatusLabel(status);
@@ -276,7 +276,7 @@ export function ArticlesClient({
     const res = await retryArticleAction({ ok: false }, fd);
 
     if (res.ok) {
-      toast.success("Retry enqueued");
+      toast.success("Retry started");
       void mutate();
     } else {
       void mutate(prevArticles, false);
@@ -294,14 +294,14 @@ export function ArticlesClient({
               table.getIsAllPageRowsSelected() ||
               (table.getIsSomePageRowsSelected() && "indeterminate")
             }
-            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            onCheckedChange={(d) => table.toggleAllPageRowsSelected(d.checked === true)}
             aria-label="Select all"
           />
         ),
         cell: ({ row }) => (
           <Checkbox
             checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            onCheckedChange={(d) => row.toggleSelected(d.checked === true)}
             aria-label="Select row"
             onClick={(e) => e.stopPropagation()}
           />
@@ -368,13 +368,13 @@ export function ArticlesClient({
         accessorFn: (article) => nicheTitles.get(article.niche_id) ?? "",
         header: ({ column }) => (
           <SortableHeader
-            label="Niche"
+            label="Channel"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
           />
         ),
         cell: ({ row }) => (
           <span className="inline-block max-w-[200px] truncate align-middle text-sm text-muted-foreground">
-            {nicheTitles.get(row.original.niche_id) ?? "—"}
+            {nicheTitles.get(row.original.niche_id) ?? "-"}
           </span>
         ),
       },
@@ -390,7 +390,7 @@ export function ArticlesClient({
           <span className="text-sm tabular-nums text-muted-foreground">
             {row.original.word_count != null
               ? row.original.word_count.toLocaleString()
-              : "—"}
+              : "-"}
           </span>
         ),
       },
@@ -462,14 +462,14 @@ export function ArticlesClient({
     <div className="space-y-6">
       <DashHeading
         as="h1"
-        sub={`SEO-optimized written content — updates every ${POLL_MS / 1000}s.`}
+        sub={`SEO-optimized written content - updates every ${POLL_MS / 1000}s.`}
       >
         Bring any keyword to page one
       </DashHeading>
 
       {error && (
         <p className="text-sm text-muted-foreground">
-          Live updates paused — {error.message ?? "fetch failed"}
+          Live updates paused - {error.message ?? "fetch failed"}
         </p>
       )}
 
@@ -559,7 +559,7 @@ export function ArticlesClient({
                 <TableRow>
                   <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
                     {filter === "all" && !searchQuery
-                      ? "No articles yet. Kick off the written-content pipeline for one of your niches."
+                      ? "No articles yet. Write the first one for one of your channels."
                       : "No articles match this filter."}
                   </TableCell>
                 </TableRow>
@@ -640,7 +640,7 @@ function RowActions({
   }
 
   if (article.status !== "failed") {
-    return <span className="text-xs text-muted-foreground">—</span>;
+    return <span className="text-xs text-muted-foreground">-</span>;
   }
 
   return (
@@ -660,7 +660,7 @@ function RowActions({
 // --- New-article dialog (unchanged wiring) ------------------------------
 // Kept on the app's own Dialog/Select/Input/Label primitives: dialog,
 // select-in-a-form, and label have no square/ui counterpart the template
-// prescribes for this context (established precedent — see repo-wide
+// prescribes for this context (established precedent - see repo-wide
 // notes), and this component's logic/markup is otherwise untouched.
 
 function NewArticleDialog({
@@ -682,7 +682,7 @@ function NewArticleDialog({
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!nicheId) {
-      toast.error("Pick a niche first");
+      toast.error("Pick a channel first");
       return;
     }
     setSubmitting(true);
@@ -692,12 +692,12 @@ function NewArticleDialog({
     const res = await createArticleAction({ ok: false }, fd);
     setSubmitting(false);
     if (res.ok && res.article) {
-      toast.success("Article enqueued — the pipeline is on it");
+      toast.success("Article started - writing now");
       onOpenChange(false);
       setTopic("");
       onCreated(res.article);
     } else {
-      toast.error(res.error ?? "Failed to enqueue article");
+      toast.error(res.error ?? "Couldn't start the article");
     }
   }
 
@@ -711,17 +711,17 @@ function NewArticleDialog({
             </p>
             <DialogTitle>Write an SEO article</DialogTitle>
             <DialogDescription>
-              The pipeline researches, outlines, writes, and QAs the piece.
-              Leave the topic blank and it picks one for the niche.
+              We research, outline, write, and quality-check the piece.
+              Leave the topic blank and it picks one for the channel.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="article-niche">Niche</Label>
+              <Label htmlFor="article-niche">Channel</Label>
               <DialogSelect value={nicheId} onValueChange={setNicheId}>
                 <DialogSelectTrigger id="article-niche" className="w-full">
-                  <DialogSelectValue placeholder="Pick a niche" />
+                  <DialogSelectValue placeholder="Pick a channel" />
                 </DialogSelectTrigger>
                 <DialogSelectContent>
                   {active.map((n) => (
@@ -733,7 +733,10 @@ function NewArticleDialog({
               </DialogSelect>
               {active.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  You need at least one active niche to write an article.
+                  You need at least one active channel to write an article.{" "}
+                  <Link className="font-medium text-brand underline-offset-2 hover:underline" href="/onboarding">
+                    Create a channel
+                  </Link>
                 </p>
               )}
             </div>
@@ -764,7 +767,7 @@ function NewArticleDialog({
               Cancel
             </DialogButton>
             <DialogButton type="submit" disabled={!nicheId || submitting}>
-              {submitting ? "Enqueuing…" : "Write article"}
+              {submitting ? "Starting…" : "Write article"}
             </DialogButton>
           </DialogFooter>
         </form>

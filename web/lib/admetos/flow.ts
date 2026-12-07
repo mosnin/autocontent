@@ -59,6 +59,24 @@ export function constantTimeEqual(a: string, b: string): boolean {
 }
 
 /** A same-origin path, or the fallback. Refuses `//host`, `/\host`, absolute URLs. */
+/**
+ * An absolute URL on this app's own origin, as a path. The OAuth consent
+ * screen (backend/routes/oauth.py) sends signed-out visitors to
+ * `/sign-in?redirect_url=<absolute authorize URL>`; Clerk accepts that, and
+ * this keeps Admetos bringing them back too. Anything else is returned as is
+ * for safeReturnTo to judge.
+ */
+export function sameOriginPath(value: string | null | undefined, origin: string): string | null {
+  if (!value || !/^https?:\/\//i.test(value)) return value ?? null;
+  try {
+    const url = new URL(value);
+    if (url.origin !== new URL(origin).origin) return value;
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return value;
+  }
+}
+
 export function safeReturnTo(value: string | null | undefined, fallback = "/home"): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
     return fallback;

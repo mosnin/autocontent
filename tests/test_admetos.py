@@ -317,6 +317,77 @@ async def test_admetos_session_refused_and_clerk_used_when_off(monkeypatch):
     assert ctx.user_id == "user_clerk" and seen["token"] == "clerk.jwt.token"
 
 
+class _BrowserReq:
+    def __init__(self, cookies: dict[str, str], authorization: str = "") -> None:
+        self.headers = {"authorization": authorization} if authorization else {}
+        self.cookies = cookies
+
+
+async def test_oauth_consent_refuses_clerk_when_admetos_on(monkeypatch, issuer):
+    """The OAuth consent screen must not become a second human sign-in."""
+    from backend import auth
+
+    enable(monkeypatch, issuer)
+    called = {}
+
+    async def _clerk(token, request):  # pragma: no cover - must not run
+        called["clerk"] = True
+        return auth.AuthCtx(user_id="user_clerk", email="")
+
+    monkeypatch.setattr(auth, "_resolve_clerk_jwt", _clerk)
+    assert await auth.resolve_browser_session(_BrowserReq({"__session": "clerk.jwt"})) is None
+    assert (
+        await auth.resolve_browser_session(_BrowserReq({}, "Bearer eyJhbGciOiJSUzI1NiJ9.e30.sig"))
+        is None
+    )
+    assert "clerk" not in called
+
+
+async def test_oauth_consent_uses_admetos_session_cookie_when_on(monkeypatch, issuer):
+    from backend import auth
+    from marketer.repos import admetos as repo
+    from marketer.repos import users as users_repo
+
+    enable(monkeypatch, issuer)
+
+    async def _resolve(token, iss):
+        return "adm_1" if token == "mks_good" and iss == issuer.issuer else None
+
+    async def _get(uid):
+        return User(id=uid, email="ada@example.com")
+
+    monkeypatch.setattr(repo, "resolve_session", _resolve)
+    monkeypatch.setattr(users_repo, "get", _get)
+    ctx = await auth.resolve_browser_session(
+        _BrowserReq({auth.ADMETOS_SESSION_COOKIE: "mks_good"})
+    )
+    assert ctx is not None and ctx.user_id == "adm_1"
+    assert (
+        await auth.resolve_browser_session(_BrowserReq({auth.ADMETOS_SESSION_COOKIE: "mks_bad"}))
+        is None
+    )
+
+
+async def test_oauth_consent_ignores_admetos_cookie_when_off(monkeypatch):
+    from backend import auth
+    from marketer.config import settings
+
+    monkeypatch.setattr(settings, "admetos_issuer", "")
+    assert (
+        await auth.resolve_browser_session(_BrowserReq({auth.ADMETOS_SESSION_COOKIE: "mks_x"}))
+        is None
+    )
+
+
+def test_backend_cookie_name_matches_web():
+    from pathlib import Path
+
+    from backend import auth
+
+    web = Path(__file__).resolve().parent.parent / "web" / "lib" / "admetos" / "config.ts"
+    assert f'SESSION_COOKIE = "{auth.ADMETOS_SESSION_COOKIE}"' in web.read_text()
+
+
 # ------------------------------------------------------------------ routes
 
 

@@ -10,9 +10,9 @@ import {
   humanizeAction,
   relativeTime,
 } from "@/components/admin/format";
-import { Badge } from "@/components/square/ui/badge";
-import { Button } from "@/components/square/ui/button";
-import { Card, CardContent } from "@/components/square/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,7 +22,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/square/ui/table";
+} from "@/components/ui/table";
 import { adminKeys } from "@/lib/admin-api";
 import { clientFetch } from "@/lib/client-fetcher";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function AuditClient({
   );
 
   // Reload from scratch whenever the applied filters change (but not on the
-  // initial mount — the server already provided that page).
+  // initial mount - the server already provided that page).
   React.useEffect(() => {
     if (!mounted.current) {
       mounted.current = true;
@@ -215,7 +215,7 @@ export function AuditClient({
         <div className="flex justify-center">
           {done ? (
             <p className="text-xs text-muted-foreground">
-              End of log — {entries.length} entr
+              End of log - {entries.length} entr
               {entries.length === 1 ? "y" : "ies"} shown.
             </p>
           ) : (
@@ -293,7 +293,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
           {entry.target_id ? ` · ${entry.target_id}` : ""}
         </TableCell>
         <TableCell className="font-mono text-xs tabular-nums text-muted-foreground">
-          {entry.ip ?? "—"}
+          {entry.ip ?? "-"}
         </TableCell>
         <TableCell
           className="tabular-nums text-muted-foreground"

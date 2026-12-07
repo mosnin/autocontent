@@ -1,15 +1,19 @@
 import { SignUp } from "@clerk/nextjs";
 
 import { AdmetosSignIn } from "@/components/auth/admetos-sign-in";
+import { AuthShell } from "@/components/marketing/auth-shell";
 import { isAdmetosEnabled } from "@/lib/admetos/config";
+import { clerkAppearance } from "@/lib/marketing/clerk-appearance";
 
 export default function SignUpPage() {
-  // Admetos owns account creation; a new account starts in onboarding.
-  if (isAdmetosEnabled()) return <AdmetosSignIn redirectUrl="/onboarding" />;
   return (
-    <main className="flex min-h-screen items-center justify-center bg-page p-4">
-      {/* New accounts go straight into onboarding (create the first channel). */}
-      <SignUp fallbackRedirectUrl="/onboarding" />
-    </main>
+    <AuthShell>
+      {/* Admetos owns account creation; a new account starts in onboarding. */}
+      {isAdmetosEnabled() ? (
+        <AdmetosSignIn redirectUrl="/onboarding" />
+      ) : (
+        <SignUp appearance={clerkAppearance} fallbackRedirectUrl="/onboarding" />
+      )}
+    </AuthShell>
   );
 }

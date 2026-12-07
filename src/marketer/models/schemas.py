@@ -69,6 +69,7 @@ class JobStatus(str, Enum):
     done = "done"
     failed = "failed"
     skipped = "skipped"
+    rejected = "rejected"
 
 
 class User(BaseModel):
@@ -84,6 +85,9 @@ class User(BaseModel):
     suspended_reason: str | None = None
     # Opt-out of terminal-state email notifications. Defaults on.
     email_notifications: bool = True
+    # Deployment capability, not a stored column. True only when Resend
+    # is configured — the settings UI must not claim mail is sent otherwise.
+    email_configured: bool = False
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 
@@ -143,6 +147,11 @@ class Niche(BaseModel):
     fal_model: str = ""
     script_model: str = ""
 
+    # Beat contract the scriptwriter writes to (see formats/registry.py).
+    # '' = "never chosen", which resolves to the default format — so the
+    # stored value records intent, not a snapshot of today's default.
+    video_format: str = ""
+
     # Audio providers: TTS engine (and voice) + music source. Defaults
     # preserve stock behavior; 'auto' music upgrades to generated tracks
     # only when the deploy has an ElevenLabs key.
@@ -180,6 +189,7 @@ class Job(BaseModel):
     rendered: RenderedVideo | None = None
     scheduled_for: datetime | None = None
     provider_post_id: str | None = None
+    publish_idempotency_key: str | None = None
     error: str | None = None
 
 
@@ -242,6 +252,7 @@ class NicheCreatePayload(BaseModel):
     video_provider: Literal["grok", "fal"] = "grok"
     fal_model: str = ""
     script_model: str = ""
+    video_format: str = ""
     voice_provider: Literal["openai", "elevenlabs"] = "openai"
     elevenlabs_voice_id: str = ""
     music_provider: Literal["auto", "library", "generated"] = "auto"

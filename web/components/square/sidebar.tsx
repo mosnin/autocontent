@@ -1,13 +1,9 @@
 "use client";
 
-// Square UI "marketing-dashboard" template sidebar, ported faithfully.
-// Swaps per the port contract: mock nav -> real products/pages from
-// lib/products, workspace dropdown -> marketer.sh wordmark, promo card ->
-// Clerk account + credits, template mock-data imports removed.
-
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { UserButton } from "@clerk/nextjs";
+import { AccountAvatar } from "@/components/user-avatar";
 import {
   Clapperboard,
   HelpCircle,
@@ -30,10 +26,15 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/square/ui/sidebar";
-import { Button } from "@/components/square/ui/button";
+} from "@/components/ui/sidebar";
+import { Logo } from "@/components/marketing/nav/logo";
 import { openCommandPalette } from "@/components/command-palette";
-import { PRODUCTS, productForPath, type ProductId } from "@/lib/products";
+import { visibleProducts, productForPath, type ProductId } from "@/lib/products";
+import { useAdsEnabled } from "@/lib/use-ads-enabled";
+import { cn } from "@/lib/utils";
+import useSWR from "swr";
+import { clientFetch } from "@/lib/client-fetcher";
+import { formatUsd } from "@/lib/format";
 
 export const PRODUCT_ICONS: Record<ProductId, LucideIcon> = {
   campaigns: Megaphone,
@@ -44,7 +45,9 @@ export const PRODUCT_ICONS: Record<ProductId, LucideIcon> = {
 };
 
 const bottomNavItems = [
-  { title: "Help", icon: HelpCircle, href: "/resources/faq" },
+  // Opens in a new tab: the FAQ lives on the marketing site, and Help must
+  // never eject someone out of the app they were working in.
+  { title: "Help", icon: HelpCircle, href: "/resources/faq", newTab: true },
   { title: "Settings", icon: Settings, href: "/settings" },
 ];
 
@@ -52,67 +55,65 @@ export function SquareSidebar({
   account,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
-  /** Account slot — defaults to Clerk's UserButton; previews pass a stub. */
   account?: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const adsEnabled = useAdsEnabled();
+  const products = visibleProducts(adsEnabled);
   const active = productForPath(pathname);
+  // The hub is home to every product — highlighting one there is a lie.
+  const onHub = pathname === "/home";
+  // Admin destinations render only for admins; everyone else never sees a
+  // door that opens onto "Not authorized".
+  const { data: me } = useSWR<{ role?: string }>("/api/v1/users/me", clientFetch, {
+    revalidateOnFocus: false,
+  });
+  const isAdmin = me?.role === "admin";
   const activePages = active.groups
-    .flatMap((g) => g.items)
-    .filter((i) => !i.soon);
+    .filter((g) => g.label !== "Admin" || isAdmin)
+    .flatMap((g) => g.items);
 
   return (
-    <Sidebar collapsible="offcanvas" className="!border-r-0" {...props}>
+    <Sidebar
+      className="border-border !border-r bg-background"
+      collapsible="offcanvas"
+      {...props}
+    >
       <SidebarHeader className="px-3 py-3">
-        <div className="flex items-center justify-between w-full">
-          <Link
-            href="/home"
-            className="flex items-center gap-2 outline-none w-full justify-start"
-          >
-            <svg
-              aria-hidden
-              className="size-5 shrink-0 text-foreground"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeWidth="2.25"
-              viewBox="0 0 24 24"
-            >
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
-            </svg>
-            <span className="text-sm font-semibold tracking-tight">
-              marketer.sh
-            </span>
-          </Link>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-7 shrink-0"
+        <div className="flex w-full items-center justify-between">
+          <Logo href="/home" />
+          <button
             aria-label="Search"
+            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-ring inline-flex size-10 items-center justify-center rounded-full border transition-colors"
             onClick={openCommandPalette}
+            type="button"
           >
             <Search className="size-3.5" />
-          </Button>
+          </button>
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-2">
+      <SidebarContent className="px-3">
         <SidebarGroup className="p-0">
           <SidebarGroupContent>
-            <SidebarMenu>
-              {PRODUCTS.map((product) => {
+            <SidebarMenu className="gap-1">
+              {products.map((product) => {
                 const Icon = PRODUCT_ICONS[product.id];
+                const isActive = !onHub && product.id === active.id;
                 return (
                   <SidebarMenuItem key={product.id}>
                     <SidebarMenuButton
                       asChild
-                      isActive={product.id === active.id}
-                      className="h-9"
+                      className={cn(
+                        "h-10 rounded-full px-3",
+                        isActive &&
+                          "bg-foreground text-background hover:bg-foreground hover:text-background",
+                      )}
+                      isActive={isActive}
                     >
                       <Link href={product.home}>
                         <Icon className="size-4 shrink-0" />
-                        <span className="text-sm">{product.label}</span>
+                        <span className="text-sm font-medium">{product.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -122,24 +123,42 @@ export function SquareSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup className="p-0 mt-2">
-          <div className="flex items-center justify-between px-2 py-1">
-            <SidebarGroupLabel className="px-0 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              {active.label}
-            </SidebarGroupLabel>
-          </div>
+        <SidebarGroup className="mt-4 p-0">
+          <SidebarGroupLabel className="text-muted-foreground px-3 text-[11px] font-medium tracking-wider uppercase">
+            {active.label}
+          </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-0.5">
               {activePages.map((item) => {
                 const current =
                   pathname === item.href ||
                   pathname.startsWith(`${item.href}/`);
+                if (item.soon) {
+                  // Coming-soon pages announce themselves instead of being
+                  // silently absent — visible, labeled, not clickable.
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <div
+                        aria-disabled
+                        className="flex h-8 items-center justify-between rounded-md px-2 text-sm text-muted-foreground/60"
+                      >
+                        {item.label}
+                        <span className="rounded-full border px-1.5 text-[10px] uppercase tracking-wide">
+                          Soon
+                        </span>
+                      </div>
+                    </SidebarMenuItem>
+                  );
+                }
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
                       asChild
+                      className={cn(
+                        "h-9 rounded-full px-3",
+                        current && "bg-muted text-foreground",
+                      )}
                       isActive={current}
-                      className="h-8"
                     >
                       <Link href={item.href}>
                         <span className="text-sm">{item.label}</span>
@@ -153,13 +172,17 @@ export function SquareSidebar({
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="px-2 pb-3">
+      <SidebarFooter className="px-3 pb-4">
         <SidebarMenu>
           {bottomNavItems.map((item) => (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton asChild className="h-9">
-                <Link href={item.href}>
-                  <item.icon className="size-4 shrink-0 text-muted-foreground" />
+              <SidebarMenuButton asChild className="h-9 rounded-full px-3">
+                <Link
+                  href={item.href}
+                  rel={"newTab" in item && item.newTab ? "noreferrer" : undefined}
+                  target={"newTab" in item && item.newTab ? "_blank" : undefined}
+                >
+                  <item.icon className="text-muted-foreground size-4 shrink-0" />
                   <span className="text-sm">{item.title}</span>
                 </Link>
               </SidebarMenuButton>
@@ -167,16 +190,41 @@ export function SquareSidebar({
           ))}
         </SidebarMenu>
 
-        <div className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm w-full bg-background group-data-[collapsible=icon]:hidden">
-          {account ?? <UserButton afterSignOutUrl="/" />}
-          <Link
-            href="/settings/billing"
-            className="text-sm font-medium hover:underline"
-          >
-            Get more credits
-          </Link>
+        <div className="border-border mt-2 flex w-full items-center justify-between gap-2 rounded-3xl border p-3 text-sm group-data-[collapsible=icon]:hidden">
+          {account ?? <AccountAvatar />}
+          <CreditFooterLink />
         </div>
       </SidebarFooter>
     </Sidebar>
+  );
+}
+
+/**
+ * The shell's ambient money affordance: the actual balance, always visible,
+ * linking to billing. Falls back to a plain "Credits" link until the number
+ * loads; renders nothing extra when billing is disabled (self-hosted).
+ */
+function CreditFooterLink() {
+  const { data } = useSWR<{ balance_usd: string; billing_enabled: boolean }>(
+    "/api/v1/billing/balance?limit=1",
+    clientFetch,
+    { refreshInterval: 60_000 },
+  );
+  if (data && !data.billing_enabled) {
+    return (
+      <Link href="/settings/billing" className="text-sm font-medium hover:underline">
+        Billing
+      </Link>
+    );
+  }
+  const balance = data ? Number(data.balance_usd) : null;
+  return (
+    <Link
+      href="/settings/billing"
+      className="text-sm font-medium tabular-nums hover:underline"
+      title="Your prepaid credit — click to top up"
+    >
+      {balance === null ? "Credits" : `${formatUsd(balance)} credit`}
+    </Link>
   );
 }

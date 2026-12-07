@@ -1,7 +1,7 @@
 "use client";
 
 // Square UI "marketing-dashboard" template campaigns-table, ported
-// verbatim for the Niches list — same TanStack table wiring, sortable
+// verbatim for the Niches list - same TanStack table wiring, sortable
 // headers, row selection, toolbar (search + filter), and pagination
 // footer as components/square/campaigns-table.tsx. Adaptations are real
 // data mapping only:
@@ -15,7 +15,7 @@
 //   - the template's status "Filter" dropdown becomes a filter over
 //     Active/Archived (the real analogous field);
 //   - niche titles link to the real niche detail page and the primary
-//     toolbar action ("Create niche") routes to /onboarding, our real
+//     toolbar action ("Create channel") routes to /onboarding, our real
 //     creation flow, instead of calling a local callback.
 
 import { useMemo, useState } from "react";
@@ -40,18 +40,18 @@ import {
   ChevronsRight,
   ChevronsUpDown,
 } from "lucide-react";
-import { Button } from "@/components/square/ui/button";
-import { Checkbox } from "@/components/square/ui/checkbox";
-import { Input } from "@/components/square/ui/input";
-import { Badge } from "@/components/square/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/square/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/square/ui/select";
+} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,7 +59,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/square/ui/dropdown-menu";
+} from "@/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -67,7 +67,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/square/ui/table";
+} from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatUsd } from "@/lib/format";
 import type { Niche, Platform } from "@/lib/types";
@@ -118,14 +118,14 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
               table.getIsAllPageRowsSelected() ||
               (table.getIsSomePageRowsSelected() && "indeterminate")
             }
-            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            onCheckedChange={(d) => table.toggleAllPageRowsSelected(d.checked === true)}
             aria-label="Select all"
           />
         ),
         cell: ({ row }) => (
           <Checkbox
             checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            onCheckedChange={(d) => row.toggleSelected(d.checked === true)}
             aria-label="Select row"
           />
         ),
@@ -136,7 +136,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         accessorKey: "title",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Niche <ChevronsUpDown className="ml-1 size-3" />
+            Channel <ChevronsUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -178,7 +178,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
                 </Badge>
               ))
             ) : (
-              <span className="text-sm text-muted-foreground">—</span>
+              <span className="text-sm text-muted-foreground">-</span>
             )}
           </div>
         ),
@@ -208,7 +208,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
           <span className="text-sm text-muted-foreground">
             {row.original.created_at
               ? new Date(row.original.created_at).toLocaleDateString()
-              : "—"}
+              : "-"}
           </span>
         ),
       },
@@ -221,7 +221,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         ),
         cell: ({ row }) => (
           <span className="text-sm text-muted-foreground max-w-[240px] truncate inline-block align-middle">
-            {row.original.character_description || "—"}
+            {row.original.character_description || "-"}
           </span>
         ),
       },
@@ -267,7 +267,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         <div className="relative flex-1 w-full sm:max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
           <Input
-            placeholder="Search niches..."
+            placeholder="Search channels..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9 h-8 text-sm"
@@ -304,7 +304,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         <Button size="sm" className="h-8 gap-1.5 ml-auto" asChild>
           <Link href="/onboarding">
             <Plus className="size-3.5" />
-            <span className="hidden sm:inline">Create niche</span>
+            <span className="hidden sm:inline">Create channel</span>
           </Link>
         </Button>
       </div>
@@ -336,7 +336,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                  No niches found.
+                  No channels found.
                 </TableCell>
               </TableRow>
             )}
@@ -348,8 +348,8 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           <span>
             {totalRows === 0
-              ? "0 niches"
-              : `Showing ${from} to ${to} of ${totalRows} niches`}
+              ? "0 channels"
+              : `Showing ${from} to ${to} of ${totalRows} channels`}
           </span>
           <div className="flex items-center gap-2">
             <span className="hidden sm:inline">Rows per page</span>

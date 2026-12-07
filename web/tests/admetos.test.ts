@@ -14,6 +14,7 @@ import {
   pkceChallenge,
   resetDiscoveryCache,
   safeReturnTo,
+  sameOriginPath,
   sealFlow,
   startSignIn,
   type Discovery,
@@ -110,6 +111,17 @@ test("return paths are same-origin only", () => {
   for (const bad of ["https://evil.test", "//evil.test", "/\\evil.test", "", null, "niches", "/a\nb"]) {
     assert.equal(safeReturnTo(bad), "/home");
   }
+});
+
+test("an absolute URL on our own origin comes back as a path (OAuth consent)", () => {
+  const origin = "https://marketer.test";
+  const authorize = "https://marketer.test/oauth/authorize?client_id=c&state=s";
+  assert.equal(safeReturnTo(sameOriginPath(authorize, origin)), "/oauth/authorize?client_id=c&state=s");
+  for (const other of ["https://evil.test/oauth/authorize", "http://marketer.test/x", "https://marketer.test.evil.test/"]) {
+    assert.equal(safeReturnTo(sameOriginPath(other, origin)), "/home");
+  }
+  assert.equal(sameOriginPath("/ads", origin), "/ads");
+  assert.equal(sameOriginPath(null, origin), null);
 });
 
 test("flow cookie: tampered, wrong key, or expired opens to nothing", async () => {

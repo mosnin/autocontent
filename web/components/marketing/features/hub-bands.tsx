@@ -34,9 +34,9 @@ const BANDS: Band[] = [
     title: "A finished short from a single brief.",
     lede: "Ideation, a scene-by-scene script, keyframes, animation, voice, music, edit, captions, QA, publish. Ten stages, no hand-offs, no timeline to babysit.",
     bullets: [
-      "Keyframes stay on-model. Every frame is generated against a per-niche character sheet.",
+      "Keyframes stay on-model. Every frame is generated against a per-channel character sheet.",
       "Voiceover with steerable delivery, music ducked underneath, word-level karaoke captions.",
-      "Posts land on TikTok, Reels, and Shorts in the posting windows you set per niche.",
+      "Posts land on TikTok, Reels, and Shorts in the posting windows you set per channel.",
     ],
     href: "/features/video",
     linkLabel: "Explore video",
@@ -45,7 +45,7 @@ const BANDS: Band[] = [
         <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl">
           <TaggedPlaceholder
             kind="image"
-            label="Publish queue — render, schedule, publish status"
+            label="Publish queue - render, schedule, publish status"
             tone="sky"
           />
         </div>
@@ -70,7 +70,7 @@ const BANDS: Band[] = [
         <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl">
           <TaggedPlaceholder
             kind="image"
-            label="Article SEO card — metadata and schema"
+            label="Article SEO card - metadata and schema"
             tone="warm"
           />
         </div>
@@ -85,7 +85,7 @@ const BANDS: Band[] = [
     title: "Your agents run the whole thing.",
     lede: "REST API, a typed Python SDK, the marketer CLI, and an MCP server with cost-aware tool descriptions. Everything a person can do, an agent can do.",
     bullets: [
-      "Agents create niches, enqueue videos, generate articles, and check spend.",
+      "Agents create channels, enqueue videos, generate articles, and check spend.",
       "Scheduled posting windows fire on their own. Nobody has to be at the keyboard.",
       "Retry and reaping keep the queue honest when a worker dies mid-job.",
     ],
@@ -96,7 +96,7 @@ const BANDS: Band[] = [
         <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl">
           <TaggedPlaceholder
             kind="image"
-            label="Agent chat — MCP tool call to shipped video"
+            label="Agent chat - MCP tool call to shipped video"
             tone="slate"
           />
         </div>
@@ -112,7 +112,7 @@ const BANDS: Band[] = [
     bullets: [
       "Top and bottom performers are attributed, so winning angles repeat and losers retire.",
       "Every LLM, image, video, and TTS call is metered to a ledger as it happens.",
-      "Per-niche daily caps, a global cap, and prepaid credits. A tripped cap stops the job.",
+      "Per-channel daily caps, a global cap, and prepaid credits. A tripped cap stops the job.",
     ],
     href: "/features/analytics",
     linkLabel: "Explore analytics",
@@ -121,7 +121,7 @@ const BANDS: Band[] = [
         <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl">
           <TaggedPlaceholder
             kind="image"
-            label="Analytics dashboard — performance metrics and spend cap gauge"
+            label="Analytics dashboard - performance metrics and spend cap gauge"
             tone="rose"
           />
         </div>
@@ -139,7 +139,7 @@ function BandPanel({ band }: { band: Band }) {
         <Kicker>{band.kicker}</Kicker>
         <TextReveal
           as="h2"
-          className="mt-4 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-balance text-zinc-900 md:text-5xl"
+          className="mt-4 font-display text-4xl font-medium leading-[1.05] tracking-tight text-balance text-foreground md:text-5xl"
         >
           {band.title}
         </TextReveal>
@@ -157,7 +157,7 @@ function BandPanel({ band }: { band: Band }) {
 
   if (band.scene === "white") {
     return (
-      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-zinc-900/[0.06] bg-white shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
+      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
         {inner}
       </div>
     );
@@ -165,7 +165,7 @@ function BandPanel({ band }: { band: Band }) {
 
   return (
     <GradientScene
-      className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-zinc-900/[0.05]"
+      className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
       variant={band.scene}
     >
       {inner}

@@ -1,4 +1,4 @@
-import { Card, CardContent } from "@/components/square/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import type { BillingBalance } from "@/lib/types";
 import { BillingClient } from "./BillingClient";
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function BillingPage() {
   // Best-effort: a backend 5xx must not throw the whole route to the error
-  // boundary — render an in-page fallback instead.
+  // boundary - render an in-page fallback instead.
   let balance: BillingBalance | null = null;
   try {
     balance = await api<BillingBalance>("/api/v1/billing/balance");
@@ -22,14 +22,14 @@ export default async function BillingPage() {
           Billing
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Pipeline credits
+          Credits
         </h1>
         {balance ? (
           <p className="mt-1.5 text-sm text-muted-foreground">
             Videos draw down prepaid credit at provider cost plus a{" "}
             {Math.round((balance.margin - 1) * 100)}% infrastructure margin.
-            The spend guard refuses any call your balance can&apos;t cover —
-            you can never owe us money.
+            The spend guard refuses any call your balance can&apos;t cover -
+            an in-flight call can nudge the balance a few cents below zero, and that's where it stops - there is no invoice, ever.
           </p>
         ) : (
           <p className="mt-1.5 text-sm text-muted-foreground">
@@ -49,7 +49,7 @@ export default async function BillingPage() {
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               We hit a problem reaching the billing service. Your credit is
-              safe — refresh in a moment to try again.
+              safe - refresh in a moment to try again.
             </p>
           </CardContent>
         </Card>

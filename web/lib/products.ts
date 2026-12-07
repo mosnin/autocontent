@@ -1,10 +1,10 @@
 // The marketer.sh "suite" model: several distinct products (like the apps in
 // a Google Workspace) that share one shell but each own a focused dashboard
-// and sidebar. The sidebar renders ONLY the active product's nav — products
+// and sidebar. The sidebar renders ONLY the active product's nav - products
 // are never mashed together into one long list.
 //
 // Pure + client-safe: no server-only imports, no React hooks. Plain data
-// only — the switcher, product tabs, and /home hub all consume this one
+// only - the switcher, product tabs, and /home hub all consume this one
 // registry.
 
 export type ProductId = "studio" | "press" | "ads" | "campaigns" | "suite";
@@ -12,7 +12,7 @@ export type ProductId = "studio" | "press" | "ads" | "campaigns" | "suite";
 export interface NavItem {
   href: string;
   label: string;
-  /** Not yet built — rendered disabled with a "Soon" hint. */
+  /** Not yet built - rendered disabled with a "Soon" hint. */
   soon?: boolean;
 }
 
@@ -37,20 +37,35 @@ export interface Product {
 
 const STUDIO: Product = {
   id: "studio",
-  label: "Content",
-  tagline: "Short-form video content — TikTok, Reels, Shorts",
+  label: "Studio",
+  tagline: "Short-form video content - TikTok, Reels, Shorts",
   home: "/dashboard",
-  match: ["/dashboard", "/niches", "/queue", "/calendar", "/library", "/templates", "/onboarding"],
+  match: [
+    "/dashboard", "/niches", "/queue", "/calendar", "/library", "/templates",
+    "/onboarding", "/ugc", "/dramas", "/motion", "/scheduled",
+  ],
   groups: [
     {
       label: "Operate",
       items: [
         { href: "/dashboard", label: "Dashboard" },
-        { href: "/niches", label: "Niches" },
+        { href: "/niches", label: "Channels" },
         { href: "/queue", label: "Queue" },
         { href: "/calendar", label: "Calendar" },
         { href: "/library", label: "Library" },
         { href: "/templates", label: "Templates" },
+      ],
+    },
+    {
+      // Format-first creation surfaces (each is one backend feature; a
+      // `soon` item has a live API but no page yet - flip it on when the
+      // page ships, never before).
+      label: "Create",
+      items: [
+        { href: "/ugc", label: "UGC ads" },
+        { href: "/dramas", label: "Micro-dramas" },
+        { href: "/motion", label: "Motion graphics" },
+        { href: "/scheduled", label: "Scheduled posts" },
       ],
     },
   ],
@@ -58,15 +73,21 @@ const STUDIO: Product = {
 
 const PRESS: Product = {
   id: "press",
-  label: "SEO",
+  label: "Press",
   tagline: "Long-form articles, SEO, and search performance",
   home: "/articles",
-  match: ["/articles"],
+  match: ["/articles", "/seo-audit"],
   groups: [
     {
       label: "Content",
       items: [
         { href: "/articles", label: "Articles" },
+      ],
+    },
+    {
+      label: "Optimize",
+      items: [
+        { href: "/seo-audit", label: "AI SEO audit" },
       ],
     },
   ],
@@ -77,7 +98,7 @@ const ADS: Product = {
   label: "Ads",
   tagline: "Create, manage, and scale paid campaigns with agents",
   home: "/ads",
-  match: ["/ads"],
+  match: ["/ads", "/ad-creatives"],
   groups: [
     {
       label: "Campaigns",
@@ -87,7 +108,16 @@ const ADS: Product = {
         { href: "/ads/approvals", label: "Approvals" },
         { href: "/ads/activity", label: "Activity" },
         { href: "/ads/insights", label: "Insights", soon: true },
-        { href: "/ads/creatives", label: "Creatives", soon: true },
+      ],
+    },
+    {
+      // Organic creative production (no paid-platform spend) lives with
+      // Ads because the output feeds campaign creatives.
+      label: "Creative",
+      items: [
+        { href: "/ad-creatives", label: "Ad studio" },
+        { href: "/ads/design", label: "Design agent" },
+        { href: "/ads/headshots", label: "Headshots" },
       ],
     },
     {
@@ -100,7 +130,7 @@ const ADS: Product = {
 const CAMPAIGNS: Product = {
   id: "campaigns",
   label: "Campaigns",
-  tagline: "Run content, SEO, and ads together on a budget",
+  tagline: "Run video, articles, and image posts on a budget",
   home: "/campaigns",
   match: ["/campaigns"],
   groups: [
@@ -125,10 +155,13 @@ const SUITE: Product = {
       items: [
         { href: "/settings", label: "Settings" },
         { href: "/settings/brand", label: "Brand kit" },
+        { href: "/settings/personas", label: "Personas" },
         { href: "/settings/kits", label: "Kits" },
         { href: "/connect", label: "Connect socials" },
         { href: "/settings/tokens", label: "Tokens" },
+        { href: "/settings/webhooks", label: "Webhooks" },
         { href: "/settings/billing", label: "Billing" },
+        { href: "/settings/privacy", label: "Privacy" },
       ],
     },
     {
@@ -141,9 +174,17 @@ const SUITE: Product = {
   ],
 };
 
-/** Ordered for the launcher + switcher: Campaigns, Content, SEO, Ads,
+/** Ordered for the launcher + switcher: Campaigns, Studio, Press, Ads,
  *  then Suite intentionally last. */
 export const PRODUCTS: Product[] = [CAMPAIGNS, STUDIO, PRESS, ADS, SUITE];
+
+/** Paid Ads stay out of the switcher until the backend flag is on.
+ *  The governance UI still exists at /ads; we just do not sell it as a
+ *  live product while apply_fn is a no-op. */
+export function visibleProducts(adsEnabled: boolean): Product[] {
+  if (adsEnabled) return PRODUCTS;
+  return PRODUCTS.filter((p) => p.id !== "ads");
+}
 
 
 export function productById(id: ProductId): Product {

@@ -2,31 +2,18 @@ import type { Metadata } from "next";
 
 import { PageHero } from "@/components/marketing/resources/page-hero";
 import { ResourceCard } from "@/components/marketing/resources/resource-card";
-import { SectionCta, Stagger, TaggedPlaceholder } from "@/components/marketing/system";
-
-/** Fills the shared vignette frame edge-to-edge (cancels its padding). */
-function CardPlaceholder({
-  label,
-  tone,
-}: {
-  label: string;
-  tone: "warm" | "sky" | "violet" | "slate" | "rose";
-}) {
-  return (
-    <div className="absolute -inset-5 sm:-inset-6">
-      <TaggedPlaceholder kind="image" label={label} tone={tone} />
-    </div>
-  );
-}
+import { StageMedia } from "@/components/marketing/features/stage-media";
+import { SectionCta } from "@/components/marketing/system";
+import { CardGrid, Section } from "@/components/site/sections";
 
 const DESCRIPTION =
-  "Docs, guides, and references for marketer.sh: the quickstart, the API, SDK, CLI and MCP surfaces, launch guides, the changelog, and answers to common questions.";
+  "Guides, docs, the API, and answers for marketer.sh. Start with the quickstart, then pick the job you want.";
 
 export const metadata: Metadata = {
-  title: "Resources — marketer.sh",
+  title: "Resources · marketer.sh",
   description: DESCRIPTION,
   openGraph: {
-    title: "Resources — marketer.sh",
+    title: "Resources · marketer.sh",
     description: DESCRIPTION,
     type: "website",
   },
@@ -35,13 +22,31 @@ export const metadata: Metadata = {
 
 const CARDS = [
   {
+    category: "Guides",
+    title: "Prepare, create, and review",
+    description:
+      "Browse guides to briefing, budgets, editorial review, and repeatable production.",
+    href: "/resources/guides",
+    scene: "sky",
+    vignette: <StageMedia kind="image" label="Content production guide" />,
+  },
+  {
+    category: "Help",
+    title: "Find the next step",
+    description:
+      "Setup, credit questions, connected workflows, and what to check when a job stops.",
+    href: "/resources/help",
+    scene: "warm",
+    vignette: <StageMedia kind="image" label="Publishing help" />,
+  },
+  {
     category: "Start here",
     title: "Quickstart",
     description:
-      "From sign-up to a running channel in six steps. One sentence in, first video approved, autopilot on.",
+      "Set up a brief, check costs, and review your first piece of content.",
     href: "/resources/quickstart",
     scene: "sky",
-    vignette: <CardPlaceholder label="Quickstart still" tone="sky" />,
+    vignette: <StageMedia kind="image" label="Quickstart still" />,
   },
   {
     category: "Developers",
@@ -50,25 +55,25 @@ const CARDS = [
       "Four surfaces, one platform. Enqueue work over REST, script it in Python, drive it from a terminal, or hand it to an agent.",
     href: "/resources/api",
     scene: "dusk",
-    vignette: <CardPlaceholder label="CLI session still" tone="slate" />,
+    vignette: <StageMedia kind="image" label="CLI session still" />,
   },
   {
     category: "Guide",
-    title: "Launch your first channel in an afternoon",
+    title: "Set up your first content channel",
     description:
-      "Framing a niche, writing the one-sentence brief, choosing a voice, and earning trust with approval mode.",
+      "Choose an audience, prepare a brief, and keep the first run in review.",
     href: "/resources/guides/first-channel",
     scene: "pearl",
-    vignette: <CardPlaceholder label="First-channel guide still" tone="warm" />,
+    vignette: <StageMedia kind="image" label="First-channel guide still" />,
   },
   {
     category: "Guide",
-    title: "Rank with articles your agents write",
+    title: "Create an article that answers a real question",
     description:
-      "How the article pipeline researches, outlines, and writes, and how to set up internal links and cadence per niche.",
+      "How the article pipeline researches, outlines, and writes, and how to set up internal links and cadence per channel.",
     href: "/resources/guides/seo-articles",
     scene: "mist",
-    vignette: <CardPlaceholder label="SEO guide still" tone="violet" />,
+    vignette: <StageMedia kind="image" label="SEO guide still" />,
   },
   {
     category: "Guide",
@@ -77,7 +82,7 @@ const CARDS = [
       "MCP setup, token scopes, spend caps as guardrails, and how to widen autonomy once the output earns it.",
     href: "/resources/guides/agent-driven-marketing",
     scene: "dawn",
-    vignette: <CardPlaceholder label="MCP guide still" tone="rose" />,
+    vignette: <StageMedia kind="image" label="MCP guide still" />,
   },
   {
     category: "Product",
@@ -86,7 +91,7 @@ const CARDS = [
       "What shipped and when. New pipelines, guardrails, and agent surfaces, newest first.",
     href: "/resources/changelog",
     scene: "warm",
-    vignette: <CardPlaceholder label="Changelog still" tone="warm" />,
+    vignette: <StageMedia kind="image" label="Changelog still" />,
   },
   {
     category: "Support",
@@ -95,7 +100,7 @@ const CARDS = [
       "Caps, approvals, platforms, ownership, refunds, and data handling, answered plainly.",
     href: "/resources/faq",
     scene: "sky",
-    vignette: <CardPlaceholder label="FAQ still" tone="sky" />,
+    vignette: <StageMedia kind="image" label="FAQ still" />,
   },
 ] as const;
 
@@ -104,22 +109,19 @@ export default function ResourcesPage() {
     <main>
       <PageHero
         headline="Learn it. Script it. Ship it."
+        highlight="Ship it."
         kicker="Resources"
         size="xl"
         sub="Everything you need to run marketer.sh well, whether you drive it from the dashboard, the terminal, or an agent."
       />
 
-      <section aria-label="Browse resources" className="mx-auto max-w-6xl px-6 py-24 md:py-32">
-        <Stagger
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-          gap={0.08}
-          itemClassName="h-full"
-        >
+      <Section label="Browse resources">
+        <CardGrid>
           {CARDS.map((card) => (
             <ResourceCard key={card.href} {...card} />
           ))}
-        </Stagger>
-      </section>
+        </CardGrid>
+      </Section>
 
       <SectionCta
         headline="Read less. Ship more."

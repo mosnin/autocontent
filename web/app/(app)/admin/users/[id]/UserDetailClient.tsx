@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+
+import { UserAvatar } from "@/components/user-avatar";
 import Link from "next/link";
 import useSWR from "swr";
 import { toast } from "sonner";
@@ -12,13 +14,13 @@ import {
   humanizeAction,
   relativeTime,
 } from "@/components/admin/format";
-import { Badge } from "@/components/square/ui/badge";
-import { Button } from "@/components/square/ui/button";
-import { Card, CardContent } from "@/components/square/ui/card";
-// Dialogs (and everything inside them) stay on the app's own primitives —
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+// Dialogs (and everything inside them) stay on the app's own primitives -
 // dialog/label/textarea have no square/ui counterpart the template
 // prescribes for this context (established precedent, see
-// articles/ArticlesClient.tsx's NewArticleDialog) — including the app
+// articles/ArticlesClient.tsx's NewArticleDialog) - including the app
 // Button (its `isLoading` prop is used on every dialog submit button).
 import {
   Dialog,
@@ -89,19 +91,22 @@ export function UserDetailClient({
 
       {/* header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-            User
-          </p>
-          <h1 className="mt-1 break-all text-2xl font-semibold tracking-tight">
-            {user.email}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <RoleBadge role={user.role} />
-            <AccountStatusBadge user={user} />
-            <span className="font-mono text-xs text-muted-foreground">
-              {user.id}
-            </span>
+        <div className="flex min-w-0 items-start gap-3">
+          <UserAvatar className="mt-1" seed={user.id} size={40} />
+          <div className="min-w-0">
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
+              User
+            </p>
+            <h1 className="mt-1 break-all text-2xl font-semibold tracking-tight">
+              {user.email}
+            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <RoleBadge role={user.role} />
+              <AccountStatusBadge user={user} />
+              <span className="font-mono text-xs text-muted-foreground">
+                {user.id}
+              </span>
+            </div>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
@@ -138,7 +143,7 @@ export function UserDetailClient({
             <div className="text-sm">
               <span className="font-medium">Suspended</span>{" "}
               <span className="text-muted-foreground">
-                {formatDateTime(user.suspended_at as string)} —{" "}
+                {formatDateTime(user.suspended_at as string)} -{" "}
                 {user.suspended_reason}
               </span>
             </div>
@@ -148,10 +153,14 @@ export function UserDetailClient({
 
       {/* rollups */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-        <StatCard label="Niches" value={String(data.niche_count)} />
+        <StatCard label="Channels" value={String(data.niche_count)} />
         <StatCard label="Jobs" value={String(data.job_count)} />
         <StatCard label="Articles" value={String(data.article_count)} />
-        <StatCard label="Total spend" value={formatUsd(data.spend_total_usd)} mono />
+        <StatCard
+          label="Total spend"
+          value={formatUsd(data.spend_total_usd)}
+          mono
+        />
         <StatCard
           label="Credit balance"
           value={formatUsd(user.credit_balance_usd)}
@@ -193,7 +202,10 @@ export function UserDetailClient({
                   key={e.id}
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3"
                 >
-                  <Badge variant="outline" className={actionToneClass(e.action)}>
+                  <Badge
+                    variant="outline"
+                    className={actionToneClass(e.action)}
+                  >
                     {humanizeAction(e.action)}
                   </Badge>
                   <span className="text-sm text-muted-foreground">
@@ -329,8 +341,8 @@ function SuspendDialog({
             </p>
             <DialogTitle>Suspend {email}?</DialogTitle>
             <DialogDescription>
-              The user immediately loses access and no new pipeline runs will
-              start. You can reinstate them at any time. {AUDIT_NOTE}
+              The user immediately loses access and no new runs will start. You
+              can reinstate them at any time. {AUDIT_NOTE}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -339,7 +351,7 @@ function SuspendDialog({
               id="suspend-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Abuse report #1234 — pending review"
+              placeholder="e.g. Abuse report #1234 - pending review"
               maxLength={500}
               autoFocus
             />
@@ -405,7 +417,7 @@ function UnsuspendDialog({
           </p>
           <DialogTitle>Reinstate {email}?</DialogTitle>
           <DialogDescription>
-            Access is restored immediately and the account can run pipelines
+            Access is restored immediately and the account can run content
             again. {AUDIT_NOTE}
           </DialogDescription>
         </DialogHeader>
@@ -413,7 +425,11 @@ function UnsuspendDialog({
           <DialogButton variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </DialogButton>
-          <DialogButton onClick={onConfirm} disabled={submitting} isLoading={submitting}>
+          <DialogButton
+            onClick={onConfirm}
+            disabled={submitting}
+            isLoading={submitting}
+          >
             Reinstate
           </DialogButton>
         </DialogFooter>
@@ -465,7 +481,8 @@ function RoleDialog({
             Change role
           </p>
           <DialogTitle>
-            {promoting ? "Make" : "Demote"} {email} {promoting ? "an admin" : "to user"}?
+            {promoting ? "Make" : "Demote"} {email}{" "}
+            {promoting ? "an admin" : "to user"}?
           </DialogTitle>
           <DialogDescription>
             {promoting
@@ -482,9 +499,8 @@ function RoleDialog({
               : "border-border bg-muted/40 text-muted-foreground",
           )}
         >
-          Role will change from{" "}
-          <span className="font-mono">{currentRole}</span> to{" "}
-          <span className="font-mono">{nextRole}</span>.
+          Role will change from <span className="font-mono">{currentRole}</span>{" "}
+          to <span className="font-mono">{nextRole}</span>.
         </div>
         <DialogFooter>
           <DialogButton variant="ghost" onClick={() => onOpenChange(false)}>
@@ -531,7 +547,8 @@ function CreditsDialog({
   }, [open]);
 
   const parsed = Number(amount);
-  const validAmount = amount.trim() !== "" && Number.isFinite(parsed) && parsed !== 0;
+  const validAmount =
+    amount.trim() !== "" && Number.isFinite(parsed) && parsed !== 0;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -589,7 +606,7 @@ function CreditsDialog({
                 id="credit-note"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. Goodwill credit — support ticket #987"
+                placeholder="e.g. Goodwill credit - support ticket #987"
                 maxLength={200}
               />
             </div>

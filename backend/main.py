@@ -13,14 +13,12 @@ from slowapi.middleware import SlowAPIMiddleware
 from marketer.config import settings
 from marketer.logging import configure as _configure_logging
 
+from .cors import resolve_cors_origins
 from .rate_limit import limiter
-from .routes import admetos, admin, ads, articles, billing, brand_kit, calendar, campaigns, connect, failures, healthz, image_posts, jobs, kits, library, metrics, niches, ops, performance, providers, spend, style_presets, templates, tokens, users, voices, webhook_endpoints, webhooks, x402
+from .routes import ad_creatives, admetos, admin, ads, articles, billing, brand_kit, calendar, campaigns, cinema, cms, connect, design, dramas, failures, formats, gatekeeper, headshots, healthz, image_posts, jobs, kits, library, metrics, motion, niches, oauth, ops, performance, personas, providers, scheduled_posts, seo_audits, spend, style_presets, templates, tokens, ugc, users, voices, webhook_endpoints, webhooks, x402
+from .security_headers import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
-
-
-def _parse_origins(raw: str) -> list[str]:
-    return [o.strip() for o in raw.split(",") if o.strip()]
 
 
 def _run_boot_preflight() -> None:
@@ -82,18 +80,21 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.add_middleware(SlowAPIMiddleware)
 
-    origins = _parse_origins(settings.web_origin)
-    if origins:
-        allow_origins = origins
-        allow_credentials = True
-    else:
+    allow_origins, allow_credentials = resolve_cors_origins(
+        settings.web_origin, settings.app_url
+    )
+    if allow_origins == ["*"]:
         logger.warning(
-            "MARKETER_WEB_ORIGIN not set; falling back to '*' with "
-            "allow_credentials=False. Configure for production."
+            "MARKETER_WEB_ORIGIN and MARKETER_APP_URL unset; falling back "
+            "to '*' with allow_credentials=False. Configure for production."
         )
-        allow_origins = ["*"]
-        allow_credentials = False
+    elif not settings.web_origin.strip() and settings.app_url.strip():
+        logger.warning(
+            "MARKETER_WEB_ORIGIN unset; using MARKETER_APP_URL for CORS: %s",
+            allow_origins[0],
+        )
 
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allow_origins,
@@ -103,6 +104,11 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(healthz.router, prefix="", tags=["health"])
+    # OAuth 2.1 authorization server. Mounted at the root because its paths
+    # are fixed by spec (/oauth/*, /.well-known/*), and its errors carry the
+    # spec's JSON shape rather than FastAPI's {"detail": ...}.
+    app.add_exception_handler(oauth.OAuthProblem, oauth.oauth_problem_handler)
+    app.include_router(oauth.router, prefix="", tags=["oauth"])
     app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
     app.include_router(admetos.router, prefix="/api/v1/auth/admetos", tags=["auth"])
     app.include_router(niches.router, prefix="/api/v1/niches", tags=["niches"])
@@ -132,6 +138,24 @@ def create_app() -> FastAPI:
     app.include_router(ops.router, prefix="/api/v1/ops", tags=["ops"])
     app.include_router(failures.router, prefix="/api/v1/failures", tags=["failures"])
 
+    # ── Ported feature surfaces (each fails closed to 409 when its flag
+    # or key is absent — see the feature's settings in marketer.config).
+    app.include_router(ad_creatives.router, prefix="/api/v1/ad-creatives", tags=["ad-creatives"])
+    app.include_router(seo_audits.router, prefix="/api/v1/seo-audits", tags=["seo-audits"])
+    app.include_router(ugc.router, prefix="/api/v1/ugc", tags=["ugc"])
+    app.include_router(dramas.router, prefix="/api/v1/dramas", tags=["dramas"])
+    app.include_router(cinema.router, prefix="/api/v1/cinema", tags=["cinema"])
+    app.include_router(design.router, prefix="/api/v1/design", tags=["design"])
+    app.include_router(personas.router, prefix="/api/v1/personas", tags=["personas"])
+    app.include_router(headshots.router, prefix="/api/v1/headshots", tags=["headshots"])
+    app.include_router(motion.router, prefix="/api/v1/motion", tags=["motion"])
+    app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"])
+    app.include_router(
+        scheduled_posts.router, prefix="/api/v1/scheduled-posts", tags=["scheduled-posts"]
+    )
+    app.include_router(cms.router, prefix="/api/v1/cms", tags=["cms"])
+    app.include_router(gatekeeper.router, prefix="/api/v1/gatekeeper", tags=["gatekeeper"])
+
     # Durable ad workflows (Inngest). No-op unless ads + Inngest are configured;
     # when enabled this serves the functions at /api/inngest.
     try:
@@ -153,4 +177,7 @@ def create_app() -> FastAPI:
     except ImportError:
         pass  # package not installed; tracing stays disabled
 
+    from .openapi import customize_openapi
+
+    customize_openapi(app)
     return app

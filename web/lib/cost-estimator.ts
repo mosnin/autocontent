@@ -21,10 +21,13 @@ export interface CostBreakdown {
   total: number;
 }
 
+// Portrait 1024x1536 tier — what the pipeline actually renders for 9:16.
+// (The square tier is ~1.5x cheaper; quoting it here would understate every
+// estimate the user sees.)
 const IMAGE_RATE: Record<"low" | "medium" | "high", number> = {
-  low: 0.011,
-  medium: 0.042,
-  high: 0.167,
+  low: 0.016,
+  medium: 0.063,
+  high: 0.25,
 };
 
 // Per-second rate for Grok Imagine output. Both 480p and 720p price
@@ -45,7 +48,7 @@ export function estimateVideoCostUsd(input: EstimateInput): CostBreakdown {
   const whisper = (targetDur / 60) * WHISPER_PER_MIN;
   // Character sheet is a single image at the selected quality. We
   // include it in every per-run estimate because the user thinks in
-  // "what does it cost to produce one video?" — the backend amortizes
+  // "what does it cost to produce one video?" - the backend amortizes
   // it across the lifetime of the niche.
   const character_sheet = IMAGE_RATE[input.image_quality];
 

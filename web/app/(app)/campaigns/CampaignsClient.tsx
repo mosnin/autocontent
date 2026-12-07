@@ -4,8 +4,10 @@
 // against a time window and a content-credit budget.
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { toastActionError } from "@/lib/errors";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,10 +73,10 @@ export function CampaignsClient({
         budget_usd: budget || "50",
         ends_at: endsAt ? new Date(endsAt).toISOString() : null,
       });
-      toast.success("Campaign created — add lanes and press start");
+      toast.success("Campaign created - add lanes and press start");
       router.push(`/campaigns/${campaign.id}`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
+      toastActionError(e instanceof Error ? e.message : undefined, "Couldn't create the campaign");
     } finally {
       setBusy(false);
     }
@@ -82,7 +84,7 @@ export function CampaignsClient({
 
   return (
     <div className="space-y-10">
-      <DashHeading as="h1" sub="Content, SEO, and ads in one push — set a budget, set a window, let it run.">
+      <DashHeading as="h1" sub="Content, SEO, and ads in one push - set a budget, set a window, let it run.">
         Bring your next campaign to life
       </DashHeading>
 
@@ -131,8 +133,10 @@ export function CampaignsClient({
           <Button onClick={create} disabled={busy}>Create campaign</Button>
           {niches.length === 0 && (
             <p className="text-xs text-muted-foreground">
-              Tip: create a niche in Studio first — campaign lanes pull from
-              your existing niches and ad campaigns.
+              Campaign lanes pull from your existing channels.{" "}
+              <Link className="font-medium text-brand underline-offset-2 hover:underline" href="/onboarding">
+                Create a channel first
+              </Link>
             </p>
           )}
         </CardContent>

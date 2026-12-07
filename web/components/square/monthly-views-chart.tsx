@@ -1,13 +1,13 @@
 "use client";
 
 // Square UI "marketing-dashboard" template monthly-views-chart, ported
-// verbatim — same recharts AreaChart config, gradient fill, tooltip, axis
+// verbatim - same recharts AreaChart config, gradient fill, tooltip, axis
 // treatment, card chrome, and the Time Period / Show Grid / Smooth Curve
 // dropdown. Changes are parameterization only:
 //   - the template's mock datasets (lastMonthData etc.) become the
 //     `periodData` prop so the page supplies real series;
 //   - title / series label / tooltip unit are props because our jobs carry
-//     no per-view metric — the page feeds videos-published counts and
+//     no per-view metric - the page feeds videos-published counts and
 //     titles the chart accordingly;
 //   - the y-axis rounding step scales with the data's magnitude (the
 //     template hardcodes 50 000 steps, which collapses for small real
@@ -26,8 +26,8 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-} from "@/components/square/ui/chart";
-import { Button } from "@/components/square/ui/button";
+} from "@/components/ui/chart";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,7 +38,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/square/ui/dropdown-menu";
+} from "@/components/ui/dropdown-menu";
 
 export type Period = "1m" | "3m" | "6m" | "1y";
 

@@ -14,6 +14,7 @@ from marketer.repos import niches as niches_repo
 from marketer.services.character_sheet import sheet_path
 
 from ..auth import AuthCtx, CurrentUser
+from ..hosted_safety import refuse_unbilled_generate
 
 router = APIRouter()
 
@@ -51,7 +52,9 @@ async def draft_niche_spec(
     user launches instead of filling a 16-field form."""
     from marketer.agents.niche_draft import draft_niche
     from marketer.repos import brand_kit as brand_kit_repo
+    from marketer.repos.spend import SpendCapExceeded
 
+    refuse_unbilled_generate()
     text = body.description.strip()
     if len(text) < 8:
         raise HTTPException(
@@ -63,6 +66,10 @@ async def draft_niche_spec(
     brand_context = brand_kit_repo.as_prompt_context(kit)
     try:
         draft = await draft_niche(text, brand_context=brand_context)
+    except SpendCapExceeded as e:
+        raise HTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED, detail=str(e)
+        ) from e
     except Exception as e:  # noqa: BLE001 — surface as a clean 502
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
@@ -95,6 +102,7 @@ class NicheCreate(BaseModel):
     video_provider: Literal["grok", "fal"] = "grok"
     fal_model: str = ""
     script_model: str = ""
+    video_format: str = ""
     voice_provider: Literal["openai", "elevenlabs"] = "openai"
     elevenlabs_voice_id: str = ""
     music_provider: Literal["auto", "library", "generated"] = "auto"
@@ -136,6 +144,7 @@ class NicheUpdate(BaseModel):
     video_provider: Literal["grok", "fal"] | None = None
     fal_model: str | None = None
     script_model: str | None = None
+    video_format: str | None = None
     voice_provider: Literal["openai", "elevenlabs"] | None = None
     elevenlabs_voice_id: str | None = None
     music_provider: Literal["auto", "library", "generated"] | None = None
@@ -173,6 +182,26 @@ def _validate_voice_provider(voice_provider: str | None) -> None:
         )
 
 
+def _validate_video_format(video_format: str | None) -> None:
+    """Reject an unknown format key at the boundary.
+
+    Storing one is worse than it looks: `formats.resolve` raises on an
+    unknown key, so the niche would fail at the SCRIPTING stage of every
+    future run — after ideation has already been paid for. '' is the
+    legitimate "not chosen" value and resolves to the default.
+    """
+    if not video_format:
+        return
+    from marketer.formats import registry
+
+    if registry.get_format(video_format) is None:
+        known = ", ".join(f.key for f in registry.FORMATS)
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"unknown video_format '{video_format}' — known formats: {known}",
+        )
+
+
 async def _validate_kit_refs(
     user_id: str, design_kit_id, writing_kit_id
 ) -> None:
@@ -195,6 +224,7 @@ async def _validate_kit_refs(
 async def create_niche(body: NicheCreate, ctx: AuthCtx = CurrentUser) -> Niche:
     await _validate_kit_refs(ctx.user_id, body.design_kit_id, body.writing_kit_id)
     _validate_voice_provider(body.voice_provider)
+    _validate_video_format(body.video_format)
     return await niches_repo.create(ctx.user_id, **body.model_dump())
 
 
@@ -221,6 +251,8 @@ async def update_niche(
     )
     if "voice_provider" in fields:
         _validate_voice_provider(fields["voice_provider"])
+    if "video_format" in fields:
+        _validate_video_format(fields["video_format"])
     n = await niches_repo.update(niche_id, user_id=ctx.user_id, **fields)
     if n is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
@@ -242,7 +274,7 @@ async def character_sheet_image(
     hides the card in that case."""
     niche = await niches_repo.get(niche_id, user_id=ctx.user_id)
     if niche is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="niche not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="channel not found")
     path = sheet_path(niche_id)
     if not path.exists():
         raise HTTPException(
@@ -250,3 +282,47 @@ async def character_sheet_image(
             detail="character sheet not generated yet — run a video first",
         )
     return FileResponse(path, media_type="image/png")
+
+
+class VideoEstimateBody(BaseModel):
+    """Config for a one-video estimate — the same knobs the wizard shows."""
+
+    scene_count: int = Field(default=6, ge=1, le=12)
+    image_quality: Literal["low", "medium", "high"] = "medium"
+    scene_max_duration_sec: int = Field(default=5, ge=1, le=15)
+    target_duration_sec: int = Field(default=60, ge=15, le=90)
+    video_provider: Literal["grok", "fal"] = "grok"
+    fal_model: str = ""
+    music_provider: Literal["auto", "library", "generated"] = "auto"
+
+
+class VideoEstimateResponse(BaseModel):
+    estimated_usd: str      # pre-margin — what the caps are checked against
+    charge_usd: str         # margin included — what the balance is debited
+    billing_enabled: bool
+    margin: float
+
+
+@router.post("/estimate", response_model=VideoEstimateResponse)
+async def estimate_video(body: VideoEstimateBody, ctx: AuthCtx = CurrentUser) -> VideoEstimateResponse:
+    """THE number. One authoritative per-video estimate — the same arithmetic
+    the enqueue gate and the ledger use (portrait image tier, LLM allowance,
+    music when it would actually generate). Every price the UI shows must
+    come from here, never from a client-side rate card."""
+    from decimal import Decimal
+
+    from marketer.config import settings as marketer_settings
+    from marketer.services.run_estimate import estimate_run_cost_usd
+
+    est = estimate_run_cost_usd(body)
+    margin = (
+        Decimal(str(marketer_settings.billing_margin))
+        if marketer_settings.billing_enabled
+        else Decimal("1")
+    )
+    return VideoEstimateResponse(
+        estimated_usd=str(est.quantize(Decimal("0.01"))),
+        charge_usd=str((est * margin).quantize(Decimal("0.01"))),
+        billing_enabled=marketer_settings.billing_enabled,
+        margin=float(margin),
+    )

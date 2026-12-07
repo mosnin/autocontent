@@ -1,17 +1,9 @@
 "use client";
 
-// Square UI "marketing-dashboard" template header, ported faithfully.
-// Swaps per the port contract: static "Campaigns" label -> the active
-// product page derived from lib/products, the template's theme toggle
-// restored verbatim, GitHub promo button omitted (the one permitted
-// omission), plus the ⌘K search pill and the real "New campaign" action
-// in the right-hand slot.
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { House } from "lucide-react";
-import { SidebarTrigger } from "@/components/square/ui/sidebar";
-import { Button } from "@/components/square/ui/button";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/square/theme-toggle";
 import { openCommandPalette } from "@/components/command-palette";
 import { productForPath } from "@/lib/products";
@@ -24,7 +16,6 @@ export function SquareHeader() {
   const isHome = pathname === "/home";
   const Icon = isHome ? House : PRODUCT_ICONS[active.id];
 
-  // Longest matching page href wins so nested routes label correctly.
   const page = active.groups
     .flatMap((g) => g.items)
     .filter((i) => !i.soon)
@@ -32,13 +23,24 @@ export function SquareHeader() {
     .sort((a, b) => b.href.length - a.href.length)[0];
   const label = isHome ? "Home" : (page?.label ?? active.label);
 
+  // The primary action follows the product you're standing in — a "New
+  // campaign" button on the privacy page helps nobody.
+  const primary: { label: string; href: string } =
+    active.id === "studio"
+      ? { label: "New video", href: "/dashboard" }
+      : active.id === "press"
+        ? { label: "New article", href: "/articles?new=1" }
+        : active.id === "ads"
+          ? { label: "New ad campaign", href: "/ads/campaigns/new" }
+          : { label: "New campaign", href: "/campaigns" };
+
   return (
-    <header className="flex items-center justify-between gap-4 px-4 sm:px-6 py-3 border-b bg-card sticky top-0 z-10 w-full shrink-0">
+    <header className="border-border bg-background sticky top-0 z-10 flex w-full shrink-0 items-center justify-between gap-4 border-b px-4 py-3 sm:px-6">
       <div className="flex items-center gap-3">
-        <SidebarTrigger className="-ml-2" />
+        <SidebarTrigger className="-ml-2 rounded-full" />
         <div className="flex items-center gap-2">
-          <Icon className="size-4 text-muted-foreground" />
-          <span className="text-sm font-semibold">{label}</span>
+          <Icon className="text-muted-foreground size-4" />
+          <span className="text-sm font-medium tracking-tight">{label}</span>
         </div>
       </div>
 
@@ -46,17 +48,20 @@ export function SquareHeader() {
         <button
           type="button"
           onClick={openCommandPalette}
-          className="hidden sm:flex items-center gap-2 rounded-full border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className="border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground focus-ring hidden items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition-colors sm:flex"
         >
           Search
-          <kbd className="rounded border bg-card px-1.5 py-0.5 font-mono text-[10px]">
+          <kbd className="border-border rounded-full border px-1.5 py-0.5 font-mono text-[10px]">
             ⌘K
           </kbd>
         </button>
         <ThemeToggle />
-        <Button size="sm" asChild>
-          <Link href="/campaigns">New campaign</Link>
-        </Button>
+        <Link
+          className="bg-foreground text-background focus-ring inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
+          href={primary.href}
+        >
+          {primary.label}
+        </Link>
       </div>
     </header>
   );

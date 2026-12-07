@@ -3,7 +3,7 @@
 // Media library: every produced asset in one place.
 //
 // - "Final videos": published-grade renders (pipeline finals + remixes).
-// - "Clips": individual scene clips — multi-select any set of them and
+// - "Clips": individual scene clips - multi-select any set of them and
 //   create a *remix* (a new video concatenated server-side).
 // - "Remixes": composition status list; done ones play inline.
 //
@@ -15,25 +15,25 @@
 // the template's table anatomy (components/square/ui/table) for the
 // Remixes list, which is tabular (title, clips, created, status,
 // preview). Tabs has no square/ui counterpart, so it stays the existing
-// app primitive (@/components/ui/tabs) — same precedent as the niches
+// app primitive (@/components/ui/tabs) - same precedent as the niches
 // port. The asset grid keeps its real video/image previews exactly as
 // wired today; no logic changes anywhere in this file.
 
 import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Badge } from "@/components/square/ui/badge";
-import { Button } from "@/components/square/ui/button";
-import { Card, CardContent } from "@/components/square/ui/card";
-import { Checkbox } from "@/components/square/ui/checkbox";
-import { Input } from "@/components/square/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/square/ui/select";
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -41,12 +41,13 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/square/ui/table";
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashHeading } from "@/components/hub/dashboard-kit";
 import { cn } from "@/lib/utils";
 import { clientFetch } from "@/lib/client-fetcher";
 import type { Composition, ImagePost, MediaAsset, Niche } from "@/lib/types";
+import { humanizeStatus } from "@/lib/labels";
 
 const POLL_MS = 5000;
 
@@ -55,7 +56,7 @@ function mediaUrl(assetId: string): string {
 }
 
 /** Ops strip for the carousel/still pipeline: live status per post plus
- *  the two operator verbs — approve (awaiting_approval) and retry
+ *  the two operator verbs - approve (awaiting_approval) and retry
  *  (failed). Terminal successes disappear into the asset grid below. */
 function ImagePostsPanel({ nicheTitle }: { nicheTitle: (id: string) => string }) {
   const { data: posts, mutate } = useSWR<ImagePost[]>(
@@ -99,7 +100,7 @@ function ImagePostsPanel({ nicheTitle }: { nicheTitle: (id: string) => string })
                   : "border text-muted-foreground bg-transparent",
               )}
             >
-              {p.status.replaceAll("_", " ")}
+              {humanizeStatus(p.status)}
             </Badge>
             <span className="font-medium">
               {p.kind === "carousel"
@@ -219,7 +220,7 @@ export function LibraryClient({
         title,
         audio_mode: "keep",
       });
-      toast.success("Remix queued — rendering now");
+      toast.success("Remix started - rendering now");
       setSelected([]);
       setTitle("");
       await mutateCompositions();
@@ -233,15 +234,15 @@ export function LibraryClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <DashHeading as="h1" sub="Every video and clip you've produced — play, sort, remix.">
+        <DashHeading as="h1" sub="Every video and clip you've produced - play, sort, remix.">
           Library
         </DashHeading>
         <Select value={nicheFilter} onValueChange={setNicheFilter}>
-          <SelectTrigger className="w-48" aria-label="Filter by niche">
+          <SelectTrigger className="w-48" aria-label="Filter by channel">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All niches</SelectItem>
+            <SelectItem value="all">All channels</SelectItem>
             {niches.map((n) => (
               <SelectItem key={n.id} value={n.id}>
                 {n.title}
@@ -263,7 +264,7 @@ export function LibraryClient({
           <AssetGrid
             assets={finals ?? []}
             nicheTitle={nicheTitle}
-            empty="No final videos yet — run a job from the queue and it lands here."
+            empty="No final videos yet - run a video from the dashboard and it lands here."
           />
         </TabsContent>
 
@@ -303,19 +304,19 @@ export function LibraryClient({
             selectable
             selected={selected}
             onToggle={toggle}
-            empty="No clips yet — every rendered scene is saved here automatically."
+            empty="No clips yet - every rendered scene is saved here automatically."
           />
         </TabsContent>
         <TabsContent value="images" className="space-y-4 pt-4">
           {/* Images are stills (keyframes, carousel slides, remix outputs).
               They are not video clips, so the clip-remix affordance does not
-              apply here — the compositions endpoint only accepts clip/final
+              apply here - the compositions endpoint only accepts clip/final
               assets and would 422 an image selection. Plain gallery. */}
           <ImagePostsPanel nicheTitle={nicheTitle} />
           <AssetGrid
             assets={images ?? []}
             nicheTitle={nicheTitle}
-            empty="No images yet — carousel slides and image remixes land here."
+            empty="No images yet - carousel slides and image remixes land here."
           />
         </TabsContent>
 
@@ -404,13 +405,13 @@ function AssetGrid({
 
 // Composition status is tabular (title, clips, created, status, preview),
 // so it adopts the template's table anatomy (components/square/ui/table)
-// rather than the stacked Card list. No sort/search/pagination toolbar —
+// rather than the stacked Card list. No sort/search/pagination toolbar -
 // this is a small status list, not the primary campaigns-table clone.
 function CompositionList({ compositions }: { compositions: Composition[] }) {
   if (compositions.length === 0) {
     return (
       <p className="py-10 text-center text-sm text-muted-foreground">
-        No remixes yet — select clips in the Clips tab to create one.
+        No remixes yet - select clips in the Clips tab to create one.
       </p>
     );
   }
@@ -456,7 +457,7 @@ function CompositionList({ compositions }: { compositions: Composition[] }) {
                     className="aspect-[9/16] w-16 rounded bg-black object-contain"
                   />
                 ) : (
-                  <span className="text-sm text-muted-foreground">—</span>
+                  <span className="text-sm text-muted-foreground">-</span>
                 )}
               </TableCell>
             </TableRow>
@@ -478,7 +479,7 @@ function StatusBadge({ status }: { status: Composition["status"] }) {
         : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400 border-blue-200 dark:border-blue-900";
   return (
     <Badge variant="outline" className={cn("text-xs font-medium px-2 py-0.5", tone)}>
-      {status}
+      {humanizeStatus(status)}
     </Badge>
   );
 }

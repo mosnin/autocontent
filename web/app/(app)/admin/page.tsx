@@ -12,7 +12,7 @@ import {
 
 import { fmtCompact } from "@/components/admin/format";
 import { SquareStatsCards, type SquareStat } from "@/components/square/stats-cards";
-import { Card, CardContent } from "@/components/square/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { fetchAdminOverview } from "@/lib/admin-server";
 import { formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -25,10 +25,10 @@ export default async function AdminOverviewPage() {
   const failRate =
     o.jobs_24h > 0 ? Math.round((o.failed_jobs_24h / o.jobs_24h) * 100) : 0;
 
-  // AdminKpiCard rows ported onto the template's SquareStatsCards — real
+  // AdminKpiCard rows ported onto the template's SquareStatsCards - real
   // values in, no invented percentages. Jobs/24h and Suspended carry a
   // real derivable delta (failure rate, admin share); everything else
-  // has no natural "trend" so it renders "—".
+  // has no natural "trend" so it renders "-".
   const stats: SquareStat[] = [
     {
       key: "users",
@@ -134,7 +134,7 @@ export default async function AdminOverviewPage() {
             Platform health
           </div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex sm:items-center sm:gap-8">
-            <HealthStat label="Niches" value={fmtCompact(o.total_niches)} />
+            <HealthStat label="Channels" value={fmtCompact(o.total_niches)} />
             <HealthStat label="Jobs" value={fmtCompact(o.total_jobs)} />
             <HealthStat label="Articles" value={fmtCompact(o.total_articles)} />
             <HealthStat
@@ -152,8 +152,8 @@ export default async function AdminOverviewPage() {
           <div>
             <div className="text-sm font-medium">Audit trail</div>
             <p className="text-sm text-muted-foreground">
-              Every privileged action — suspensions, role changes, credit
-              grants — is written to an append-only log for SOC 2 evidence.
+              Every privileged action - suspensions, role changes, credit
+              grants - is written to an append-only log for SOC 2 evidence.
             </p>
           </div>
           <Link

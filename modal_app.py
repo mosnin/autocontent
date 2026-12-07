@@ -37,17 +37,29 @@ image = (
 artifacts = modal.Volume.from_name("marketer-artifacts", create_if_missing=True)
 assets = modal.Volume.from_name("marketer-assets", create_if_missing=True)
 
-secrets = [
-    # OPENAI_API_KEY; also carries the optional article-pipeline vars
-    # (MARKETER_EXA_API_KEY, MARKETER_ARTICLE_WRITER_MODEL,
-    # MARKETER_ARTICLE_HERO_IMAGE) — unset Exa degrades SERP research
-    # to model knowledge rather than failing runs.
-    modal.Secret.from_name("marketer-openai"),
-    modal.Secret.from_name("marketer-xai"),       # XAI_API_KEY
-    modal.Secret.from_name("marketer-ayrshare"),  # AYRSHARE_API_KEY
-    modal.Secret.from_name("marketer-supabase"),  # MARKETER_DATABASE_URL
-    modal.Secret.from_name("marketer-clerk"),     # MARKETER_CLERK_JWKS_URL + ISSUER
-]
+# Named Modal secrets mounted into every function. A missing name fails
+# deploy (same contract as marketer-ayrshare): create the extra/providers
+# secrets even if every value is empty, so later keys actually reach
+# production instead of silently failing closed.
+#
+# marketer-extra:     WEB_ORIGIN, APP_URL, billing/Stripe, Resend, Sentry,
+#                     Clerk audience, bootstrap admin, hosted-safety flags
+# marketer-providers: fal, ElevenLabs, OpenRouter, Exa, Wasabi, Composio,
+#                     Inngest, Context.dev, MuAPI, Pexels, Pixabay
+CORE_SECRET_NAMES = (
+    "marketer-openai",
+    "marketer-xai",
+    "marketer-ayrshare",
+    "marketer-database",
+    "marketer-clerk",
+)
+EXTRA_SECRET_NAMES = (
+    "marketer-extra",
+    "marketer-providers",
+)
+SECRET_NAMES = (*CORE_SECRET_NAMES, *EXTRA_SECRET_NAMES)
+
+secrets = [modal.Secret.from_name(name) for name in SECRET_NAMES]
 
 app = modal.App(APP_NAME, image=image, secrets=secrets)
 
@@ -73,14 +85,27 @@ async def _job_attempt_at(job_id: str):
     return row["updated_at"] if row else None
 
 
+def _unbilled_skip() -> dict | None:
+    """HTTP 402 is the edge. Workers must still refuse if invoked via
+    ``modal run``, a leftover queue row, or a cron that missed the gate."""
+    from marketer.billing.gates import unbilled_generate_blocked
+
+    if unbilled_generate_blocked():
+        return {"status": "skipped_unbilled"}
+    return None
+
+
 @app.function(
     volumes={"/artifacts": artifacts, "/assets": assets},
     timeout=60 * 60,
-    concurrency_limit=_settings.pipeline_global_concurrency,
+    max_containers=_settings.pipeline_global_concurrency,
 )
 async def run_pipeline(
     user_id: str, niche_id: str, platform: str, job_id: str | None = None
 ) -> dict:
+    skip = _unbilled_skip()
+    if skip:
+        return skip
     from uuid import UUID
     from marketer.pipeline import run_job
     from marketer.services import idempotency
@@ -147,6 +172,9 @@ async def finish_scheduling(user_id: str, job_id: str) -> dict:
 async def render_composition(user_id: str, composition_id: str) -> dict:
     """Render a library composition (remix of existing clips) to a new
     video. Spawned by `POST /api/v1/library/compositions`."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
     from uuid import UUID
     from marketer.services.compose import render_composition as _render
 
@@ -161,6 +189,9 @@ async def render_composition(user_id: str, composition_id: str) -> dict:
 )
 async def run_image_post(user_id: str, image_post_id: str) -> dict:
     """Drive one image post (still or carousel) to a terminal state."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
     from uuid import UUID
     from marketer.services.image_posts import run_image_post as _run
 
@@ -190,6 +221,9 @@ async def run_template_remix(
     user_id: str, template_id: str, product_path: str, count: int, note: str
 ) -> dict:
     """Generate template-aesthetic remixes with the user's product."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
     from uuid import UUID
     from marketer.services.template_remix import run_remix
 
@@ -211,6 +245,9 @@ async def prewarm_voice_previews() -> dict:
 
         modal run modal_app.py::prewarm_voice_previews
     """
+    skip = _unbilled_skip()
+    if skip:
+        return skip
     from backend.routes.voices import ALLOWED_VOICES, PREVIEW_LINE, preview_path
     from marketer.services import openai_tts
 
@@ -248,9 +285,13 @@ async def run_niche_window(
     a replacement for the advisory lock.
     """
     from uuid import UUID
+    from marketer.billing.gates import unbilled_generate_blocked
     from marketer.pipeline import run_job
     from marketer.services import idempotency
     from marketer.services.otel import force_flush
+
+    if unbilled_generate_blocked():
+        return [{"status": "skipped_unbilled", "niche_id": niche_id}]
 
     if window_bucket:
         guard_key = idempotency.niche_window_key(niche_id, window_bucket)
@@ -288,10 +329,14 @@ async def nightly_batch() -> dict:
     cron tick can't double-enqueue the same window.
     """
     from datetime import datetime, timedelta, timezone
+    from marketer.billing.gates import unbilled_generate_blocked
     from marketer.db import get_pool
     from marketer.repos import jobs as jobs_repo
     from marketer.repos import niches as niches_repo
     from marketer.services import idempotency
+
+    if unbilled_generate_blocked():
+        return {"spawned": 0, "skipped_active": 0, "skipped_unbilled": True}
 
     pool = await get_pool()
     rows = await pool.fetch("select id from users")
@@ -347,8 +392,14 @@ async def campaign_tick() -> dict:
     hourly pass over every campaign."
     """
     from datetime import datetime, timezone
+    from marketer.billing.gates import unbilled_generate_blocked
     from marketer.services import idempotency
     from marketer.services.campaign_runner import tick_all
+
+    # Skip before claiming the hour slot so an unbilled deploy does not
+    # consume the tick and block a later billed pass in the same hour.
+    if unbilled_generate_blocked():
+        return {"campaigns": 0, "errors": 0, "results": [], "skipped_unbilled": True}
 
     bucket = idempotency.floor_bucket(datetime.now(timezone.utc), minutes=60)
     guard_key = idempotency.campaign_tick_key(bucket)
@@ -374,10 +425,23 @@ async def reap_stale_jobs() -> dict:
     from marketer.repos import jobs as jobs_repo
 
     from marketer.repos import image_posts as image_posts_repo
+    from marketer.repos import gatekeeper as gatekeeper_repo
+    from marketer.repos import motion_projects as motion_repo
+    from marketer.repos import scheduled_posts as scheduled_posts_repo
 
     reaped = await jobs_repo.reap_stale(older_than_minutes=120)
     reaped_articles = await articles_repo.reap_stale(older_than_minutes=120)
     reaped_images = await image_posts_repo.reap_stale(older_than_minutes=120)
+    # A crashed dispatcher strands posts in `dispatching`, where nothing
+    # retries them and the user just never sees the post go out — shorter
+    # window than the render reapers because a scheduled post is late the
+    # moment it misses its slot.
+    reaped_scheduled = await scheduled_posts_repo.reap_stale(older_than_minutes=60)
+    reaped_motion = await motion_repo.reap_stale(older_than_minutes=120)
+    # An intent claimed for apply whose container died looks successful
+    # forever unless it is failed loudly.
+    reaped_intents = await gatekeeper_repo.reap_stale(older_than_minutes=60)
+    expired_intents = await gatekeeper_repo.expire_stale_pending(older_than_hours=168)
     # Idempotency claims expire on their own TTL (claim() treats an expired
     # row as reclaimable), so this is pure disk cleanup, not a correctness
     # dependency — safe to run on the same cadence as the other reapers.
@@ -392,6 +456,10 @@ async def reap_stale_jobs() -> dict:
         "reaped_articles": reaped_articles,
         "reaped_images": reaped_images,
         "reaped_idempotency_keys": reaped_idempotency_keys,
+        "reaped_scheduled_posts": reaped_scheduled,
+        "reaped_motion_projects": reaped_motion,
+        "reaped_gatekeeper_intents": reaped_intents,
+        "expired_gatekeeper_intents": expired_intents,
     }
 
 
@@ -405,6 +473,9 @@ async def run_article_pipeline(
     """One article, end-to-end: research → outline → write → QA →
     metadata/JSON-LD → hero image. The written-content half of the
     platform; spend is metered into the same ledger/caps as video."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
     from uuid import UUID
     from marketer.articles.pipeline import run_article
     from marketer.services.otel import force_flush
@@ -424,20 +495,227 @@ async def run_article_pipeline(
 
 @app.function(
     volumes={"/artifacts": artifacts},
+    timeout=60 * 30,
+)
+async def run_ad_creative_run(user_id: str, run_id: str) -> dict:
+    """One Ad Run: brand research → planning → every slot rendered.
+    Slot fan-out is bounded inside execute_run; a failed slot fails
+    alone and is individually retryable."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
+    from uuid import UUID
+    from marketer.adcreative.renderer import execute_run
+
+    result = await execute_run(user_id=user_id, run_id=UUID(run_id))
+    artifacts.commit()
+    return result
+
+
+@app.function(
+    volumes={"/artifacts": artifacts},
+    timeout=60 * 10,
+)
+async def retry_ad_creative_slot(user_id: str, run_id: str, slot_id: str) -> dict:
+    """Re-render one failed Ad Slot without re-planning the run."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
+    from uuid import UUID
+    from marketer.adcreative.renderer import retry_slot
+
+    result = await retry_slot(
+        user_id=user_id, run_id=UUID(run_id), slot_id=UUID(slot_id)
+    )
+    artifacts.commit()
+    return result
+
+
+@app.function(
+    volumes={"/artifacts": artifacts},
+    timeout=60 * 30,
+)
+async def run_headshot_batch(user_id: str, batch_id: str) -> dict:
+    """One headshot batch: claim, render every variant from the user's own
+    source photos, settle done/partial/failed. Variant fan-out is bounded
+    inside the pipeline; a failed variant fails alone and the batch is
+    retryable from the gaps."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
+    from uuid import UUID
+    from marketer.headshots.pipeline import run_headshot_batch as _run
+
+    result = await _run(user_id=user_id, batch_id=UUID(batch_id))
+    artifacts.commit()
+    return result
+
+
+@app.function(
+    volumes={"/artifacts": artifacts, "/assets": assets},
+    timeout=60 * 60,
+)
+async def run_drama_pipeline(user_id: str, drama_id: str) -> dict:
+    """One micro-drama end-to-end: screenplay → locked cast → per-shot
+    keyframes/clips → stitch. Resumable: a retry keeps the already-paid
+    screenplay, character references, and completed shots."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
+    from uuid import UUID
+    from marketer.drama.pipeline import run_drama
+
+    drama = await run_drama(user_id=user_id, drama_id=UUID(drama_id))
+    artifacts.commit()
+    return {"status": str(getattr(drama, "status", ""))}
+
+
+@app.function(
+    volumes={"/artifacts": artifacts},
+    timeout=60 * 30,
+)
+async def run_motion_project(user_id: str, project_id: str) -> dict:
+    """One motion project end-to-end: narration -> beats -> b-roll +
+    kinetic type -> composited mp4. Resumable: keyframes already on the
+    volume are reused instead of re-bought."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
+    from uuid import UUID
+    from marketer.motion.pipeline import run_motion_project as _run
+
+    result = await _run(user_id=user_id, project_id=UUID(project_id))
+    artifacts.commit()
+    return result
+
+
+@app.function(
+    schedule=modal.Cron("*/4 * * * *"),
+    timeout=60 * 10,
+)
+async def apply_gatekeeper_intents() -> dict:
+    """Apply intents a human approved.
+
+    Runs off-request on purpose: a bulk approval of twenty campaign
+    changes must not depend on a browser tab staying open. Every apply
+    re-claims atomically, so overlapping runs cannot double-spend."""
+    from marketer.gatekeeper.production import DbAuditSink
+    from marketer.gatekeeper.reconcile import run_apply_queue
+    from marketer.gatekeeper.registry import resolve_capability
+
+    sink = DbAuditSink()
+
+    async def audit(**fields):
+        from marketer.gatekeeper.capability import GatekeeperContext
+
+        await sink.write(
+            capability=fields["capability"],
+            verdict=fields["verdict"],
+            summary=fields.get("summary", ""),
+            reason=fields.get("reason", ""),
+            ctx=GatekeeperContext(user_id=fields["user_id"], actor="system"),
+            intent_id=str(fields["intent_id"]) if fields.get("intent_id") else None,
+        )
+
+    return await run_apply_queue(resolve_capability, audit=audit)
+
+
+@app.function(
+    volumes={"/artifacts": artifacts},
+    timeout=60 * 10,
+)
+async def run_trend_research(user_id: str, report_id: str) -> dict:
+    """One trend-research run for a niche: up to three Exa searches plus
+    one metered LLM call, stored on the report row. Degrades to model
+    knowledge (grounded=false) when Exa is unconfigured."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
+    from uuid import UUID
+    from marketer.research.trends import run_trend_research as _run
+
+    return await _run(user_id=user_id, report_id=UUID(report_id))
+
+
+@app.function(
+    schedule=modal.Cron("* * * * *"),  # minute resolution: a due post is late by <60s
+    timeout=60 * 10,
+)
+async def dispatch_scheduled_posts() -> dict:
+    """Publish every scheduled post that has come due.
+
+    Safe to run concurrently with itself and safe to retry: `claim_due` is
+    an atomic scheduled -> dispatching UPDATE, `claim_variant` is the same
+    trick per platform, and services/idempotency.py is the durable third
+    guard. See src/marketer/scheduling/dispatch.py."""
+    from marketer.repos.article_revisions import publish_due
+    from marketer.scheduling.dispatch import run_due_dispatch
+
+    result = await run_due_dispatch()
+    # Scheduled article publication rides the same minute tick: both are
+    # "something the user set a time for has come due", and giving them one
+    # clock keeps a post and the article it links to from going live in
+    # different minutes.
+    result["published_articles"] = await publish_due()
+    return result
+
+
+@app.function(timeout=60 * 10)
+async def publish_scheduled_post(user_id: str, post_id: str) -> dict:
+    """Publish-now path. The ROUTE already made the atomic claim before
+    spawning this, so do not re-claim — just fan the claimed post out."""
+    from uuid import UUID
+
+    from marketer.scheduling.dispatch import dispatch_claimed_post
+
+    return await dispatch_claimed_post(user_id=user_id, post_id=UUID(post_id))
+
+
+@app.function(
+    volumes={"/artifacts": artifacts},
+    timeout=60 * 30,
+)
+async def run_design_project(
+    user_id: str, project_id: str, from_step_id: str = ""
+) -> dict:
+    """Drive one design project: plan (one metered call) then execute the
+    validated step graph. `from_step_id` re-runs a step + downstream."""
+    skip = _unbilled_skip()
+    if skip:
+        return skip
+    from uuid import UUID
+    from marketer.design.executor import run_design_project as _run
+
+    result = await _run(
+        user_id=user_id, project_id=UUID(project_id), from_step_id=from_step_id
+    )
+    artifacts.commit()
+    return result
+
+
+@app.function(
+    volumes={"/artifacts": artifacts},
     schedule=modal.Cron("0 9 * * *"),  # 09:00 UTC daily
     timeout=60 * 30,
 )
 def gc_artifacts() -> dict:
-    """Daily GC: delete job artifact dirs older than 30 days.
-    DB rows in `jobs` and `spend_ledger` are untouched."""
+    """Daily GC: delete job artifact dirs older than 30 days,
+    plus aged Wasabi / media_assets rows. Job/spend ledger rows stay."""
+    import asyncio
+
     from marketer.storage.retention import gc_artifacts as _gc
+    from marketer.storage.retention import gc_media_library
 
     result = _gc(max_age_days=30)
+    library = asyncio.run(gc_media_library(max_age_days=30))
     artifacts.commit()
     return {
         "scanned": result.scanned,
         "removed": result.removed,
         "bytes_freed": result.bytes_freed,
+        "library_scanned": library.scanned,
+        "library_removed": library.removed,
+        "library_bytes_freed": library.bytes_freed,
     }
 
 

@@ -214,6 +214,78 @@ async def require_user(request: Request) -> AuthCtx:
     return await _resolve_clerk_jwt(token, request)
 
 
+# Clerk sets the session JWT in a `__session` cookie on the application
+# origin. Browser-facing pages served by this app (the OAuth consent screen)
+# are reached by navigation, not by fetch, so there is no Authorization
+# header to read - the cookie is the session.
+SESSION_COOKIE = "__session"
+# Under Sign in with Admetos the web app keeps the opaque `mks_` session in
+# this httpOnly cookie instead (web/lib/admetos/config.ts SESSION_COOKIE).
+# The frontend rewrites /oauth/* same-origin, so the consent screen gets it.
+ADMETOS_SESSION_COOKIE = "marketer_admetos_session"
+
+
+async def _resolve_browser_bearer(token: str, request: Request) -> AuthCtx:
+    """One browser credential, under the same rules as ``require_user``.
+
+    Admetos on: only a PAT or an ``mks_`` session; a Clerk JWT is refused so
+    the consent screen cannot become a second human sign-in. Admetos off:
+    a PAT or a Clerk JWT, exactly as before.
+    """
+    if token.startswith(tokens_repo.TOKEN_PREFIX):
+        return await _resolve_pat(token, request)
+    if admetos.enabled():
+        if token.startswith(admetos_repo.SESSION_PREFIX):
+            return await _resolve_admetos_session(token, request)
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in with Admetos")
+    if token.startswith(admetos_repo.SESSION_PREFIX):
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+    return await _resolve_clerk_jwt(token, request)
+
+
+async def resolve_browser_session(request: Request) -> AuthCtx | None:
+    """The signed-in human behind a browser navigation, or None.
+
+    Tries the Authorization header first (so the same handler works for API
+    clients and tests) and falls back to the session cookie: Clerk's
+    `__session`, or the Admetos session cookie while Sign in with Admetos is
+    configured (Clerk's cookie is then ignored). Returns None instead of
+    raising: a page whose visitor is not signed in must send them to sign in
+    and bring them back, not answer 401. A cookie that is present but invalid
+    also returns None, and burns one auth-failure token so a cookie-stuffing
+    loop is rate limited like any other bad credential.
+    """
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("bearer "):
+        token = header.split(" ", 1)[1]
+        try:
+            return await _resolve_browser_bearer(token, request)
+        except HTTPException:
+            return None
+
+    if admetos.enabled():
+        cookie = request.cookies.get(ADMETOS_SESSION_COOKIE, "")
+        if not cookie:
+            return None
+        try:
+            if not cookie.startswith(admetos_repo.SESSION_PREFIX):
+                _consume_failure_token(request)
+                return None
+            return await _resolve_admetos_session(cookie, request)
+        except HTTPException:
+            return None
+
+    cookie = request.cookies.get(SESSION_COOKIE, "")
+    if not cookie:
+        return None
+    try:
+        return await _resolve_clerk_jwt(cookie, request)
+    except HTTPException:
+        return None
+
+
 async def require_admin(request: Request) -> AdminCtx:
     """Privileged dependency: valid auth AND role == 'admin'.
 

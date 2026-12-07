@@ -1,24 +1,26 @@
 "use client";
 
 // Square UI "marketing-dashboard" template campaigns-table anatomy, ported
-// onto the admin users list — same toolbar-with-search, sortable headers,
+// onto the admin users list - same toolbar-with-search, sortable headers,
 // template table chrome, and pagination-footer shape as
 // components/square/campaigns-table.tsx / queue/QueueClient.tsx /
 // articles/ArticlesClient.tsx. This list is server-paginated (25 rows per
 // request), so the adaptation differs from those two in one place: the
 // footer's Prev/Next buttons stay mapped to the existing `page` state and
 // `hasNext` probe-row logic (unchanged from before) rather than TanStack's
-// own pagination — sorting still runs client-side over the current page's
+// own pagination - sorting still runs client-side over the current page's
 // rows via getSortedRowModel, same as the other tables.
 //   - the search box (already existed) is wired into the template's
 //     toolbar box + icon.
-//   - no "New user" action — admins don't create user accounts, so
+//   - no "New user" action - admins don't create user accounts, so
 //     (like the template columns with no real counterpart) that primary
 //     action button is dropped rather than faked.
-//   - no status/role filter dropdown — the original list had none, so
+//   - no status/role filter dropdown - the original list had none, so
 //     none is invented.
 
 import * as React from "react";
+
+import { UserAvatar } from "@/components/user-avatar";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
@@ -39,10 +41,10 @@ import {
 
 import { AccountStatusBadge, RoleBadge } from "@/components/admin/badges";
 import { relativeTime } from "@/components/admin/format";
-import { Button } from "@/components/square/ui/button";
-import { Input } from "@/components/square/ui/input";
-import { Card, CardContent } from "@/components/square/ui/card";
-import { Skeleton } from "@/components/square/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -50,7 +52,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/square/ui/table";
+} from "@/components/ui/table";
 import { adminKeys } from "@/lib/admin-api";
 import { clientFetch } from "@/lib/client-fetcher";
 import { formatUsd } from "@/lib/format";
@@ -147,9 +149,12 @@ export function UsersClient({ initial }: { initial: AdminUserRow[] }) {
               e.stopPropagation();
               router.push(`/admin/users/${row.original.user.id}`);
             }}
-            className="block max-w-[280px] truncate text-left text-sm font-medium underline-offset-4 hover:underline"
+            className="flex max-w-[280px] items-center gap-2 text-left text-sm font-medium underline-offset-4 hover:underline"
           >
-            {row.original.user.email}
+            {/* No Clerk photo reaches the admin API, so every account wears
+                the same preset it wears in its own sidebar. */}
+            <UserAvatar animated={false} seed={row.original.user.id} size={24} />
+            <span className="truncate">{row.original.user.email}</span>
           </button>
         ),
       },
@@ -179,7 +184,7 @@ export function UsersClient({ initial }: { initial: AdminUserRow[] }) {
         accessorKey: "niche_count",
         header: ({ column }) => (
           <SortableHeader
-            label="Niches"
+            label="Channels"
             className="ml-auto"
             onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
           />
@@ -275,7 +280,7 @@ export function UsersClient({ initial }: { initial: AdminUserRow[] }) {
 
       {error && (
         <p className="text-sm text-muted-foreground">
-          Live updates paused — {error.message ?? "fetch failed"}
+          Live updates paused - {error.message ?? "fetch failed"}
         </p>
       )}
 

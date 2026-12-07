@@ -1,49 +1,41 @@
-import type { Metadata } from "next";
-
-import { FeatureHero } from "@/components/marketing/features/feature-hero";
-import { HubBands } from "@/components/marketing/features/hub-bands";
-import { SectionCta, TaggedPlaceholder } from "@/components/marketing/system";
-
-const DESCRIPTION =
-  "Two production pipelines from one niche brief: short-form video and SEO articles, plus an agent surface and spend controls that keep every dollar capped.";
-
-export const metadata: Metadata = {
-  title: "Features — marketer.sh",
-  description: DESCRIPTION,
-  openGraph: {
-    title: "Features — marketer.sh",
-    description: DESCRIPTION,
-    type: "website",
-  },
+import Link from "next/link";
+import stories from "@/lib/marketing/stories.json";
+import { PageHero } from "@/components/marketing/resources/page-hero";
+import { SectionCta } from "@/components/marketing/system";
+export const metadata = {
+  title: "Features · marketer.sh",
+  description:
+    "Explore the production workflows, review tools, and publishing steps that connect a brief to a finished piece.",
   alternates: { canonical: "https://marketer.sh/features" },
 };
-
-export default function FeaturesPage() {
+export default function Page() {
   return (
     <main>
-      <FeatureHero
-        illustration={
-          <div className="aspect-[4/3] overflow-hidden rounded-[2rem] shadow-[0_20px_60px_rgba(15,23,42,0.12)]">
-            <TaggedPlaceholder
-              kind="image"
-              label="Platform overview still"
-              tone="slate"
-            />
-          </div>
-        }
-        kicker="Features"
-        lede="One niche brief drives two production pipelines, an agent surface, and a ledger that watches every dollar. Nothing to stitch together, nothing to babysit."
-        magneticPrimary
-        titleText="Everything the campaign needs. One system."
-        variant="sky"
+      <PageHero
+        kicker="Marketer"
+        headline="Choose the content your audience needs."
+        sub="Explore the production workflows, review tools, and publishing steps that connect a brief to a finished piece."
       />
-      <HubBands />
-      <SectionCta
-        className="pt-6"
-        headline="See the whole system work."
-        kicker="Get started"
-        sub="One brief. Video and articles ideated, produced, published, and improved, inside caps you set."
-      />
+      <section className="mx-auto grid max-w-[1440px] gap-5 px-5 pb-24 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-10">
+        {Object.entries(stories)
+          .filter(([route]) => route.startsWith("/features/"))
+          .map(([route, s]) => (
+            <Link
+              key={route}
+              href={route}
+              className="focus-ring border-border rounded-3xl border p-8 transition-colors hover:bg-muted"
+            >
+              <h2 className="text-2xl font-medium tracking-tight">{s.title}</h2>
+              <p className="text-muted-foreground mt-5 leading-relaxed">
+                {s.description}
+              </p>
+              <p className="mt-8 text-sm underline underline-offset-4">
+                Explore workflow
+              </p>
+            </Link>
+          ))}
+      </section>
+      <SectionCta />
     </main>
   );
 }

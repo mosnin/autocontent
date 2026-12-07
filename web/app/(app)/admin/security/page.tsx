@@ -1,14 +1,14 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { Badge } from "@/components/square/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/square/ui/card";
+} from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -25,24 +25,24 @@ const CONTROLS: Control[] = [
   {
     color: "navy",
     title: "Role-based access control",
-    body: "Administrative routes are gated on an explicit admin role and follow least-privilege — a non-admin caller receives HTTP 403 from every /admin endpoint, and the admin UI reveals nothing behind a clean 'not authorized' state.",
+    body: "Administrative routes are gated on an explicit admin role and follow least-privilege - a non-admin caller receives HTTP 403 from every /admin endpoint, and the admin UI reveals nothing behind a clean 'not authorized' state.",
   },
   {
     color: "blue",
     title: "Append-only audit trail",
-    body: "Every privileged action — suspensions, role changes, credit adjustments — is written to an append-only log capturing the actor, their IP and user agent, the target, and structured metadata. Entries are never mutated or deleted.",
+    body: "Every privileged action - suspensions, role changes, credit adjustments - is written to an append-only log capturing the actor, their IP and user agent, the target, and structured metadata. Entries are never mutated or deleted.",
     link: { href: "/admin/audit", label: "Open audit log" },
   },
   {
     color: "orange",
     title: "Access revocation",
-    body: "Suspending an account immediately blocks access and halts new pipeline runs; demoting an admin revokes privileged access on the next request. Both actions take effect without a deploy and are fully audited.",
+    body: "Suspending an account immediately blocks access and halts new runs; demoting an admin revokes privileged access on the next request. Both actions take effect without a deploy and are fully audited.",
     link: { href: "/admin/users", label: "Manage users" },
   },
   {
     color: "green",
     title: "Encryption at rest",
-    body: "Application data lives in a managed Postgres database with encryption at rest. Provider secrets and API keys are supplied through environment configuration and a managed secret store — never committed to source.",
+    body: "Application data lives in a managed Postgres database with encryption at rest. Provider secrets and API keys are supplied through environment configuration and a managed secret store - never committed to source.",
   },
   {
     color: "purple",

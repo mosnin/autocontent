@@ -1,7 +1,7 @@
 "use client";
 
 // Square UI "marketing-dashboard" template campaigns-table, ported to the
-// calendar agenda — same TanStack table anatomy (toolbar with search +
+// calendar agenda - same TanStack table anatomy (toolbar with search +
 // filter dropdown, sortable headers, row-selection checkbox column,
 // template badge palette, full pagination footer) as
 // components/square/campaigns-table.tsx. Adaptations are real-data
@@ -9,12 +9,12 @@
 //   - mock `campaigns` become the polled `items` (real CalendarItem[]);
 //     columns map to real fields: date/time (item.at), niche (resolved
 //     via the server-fetched niche id -> title map, mirroring
-//     queue/QueueClient.tsx — real title or "—" if unknown), platform
-//     (existing platform logos kept, "—" for kinds with no platform),
+//     queue/QueueClient.tsx - real title or "-" if unknown), platform
+//     (existing platform logos kept, "-" for kinds with no platform),
 //     type (video/article/ad), status (mapped onto the template's badge
 //     tones across all three kinds' real status enums).
 //   - the template's status "Filter" dropdown becomes the real look-ahead
-//     range picker (7/30/90 days) — same range state, same SWR key/fetch,
+//     range picker (7/30/90 days) - same range state, same SWR key/fetch,
 //     same fallbackData/keepPreviousData behavior as before.
 //   - the template's zustand store becomes local state (same technique as
 //     campaigns-table.tsx / QueueClient.tsx).
@@ -22,7 +22,7 @@
 //     (/queue/[id], /articles/[id], /ads/campaigns/[id]).
 //   - template columns with no real counterpart (avatar image, budget,
 //     ends, objective, New-campaign action) are dropped rather than
-//     faked — the calendar has no creation entry point of its own.
+//     faked - the calendar has no creation entry point of its own.
 
 import * as React from "react";
 import Link from "next/link";
@@ -50,17 +50,17 @@ import {
   ChevronsUpDown,
 } from "lucide-react";
 
-import { Button } from "@/components/square/ui/button";
-import { Checkbox } from "@/components/square/ui/checkbox";
-import { Input } from "@/components/square/ui/input";
-import { Badge } from "@/components/square/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/square/ui/select";
+} from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,7 +68,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/square/ui/dropdown-menu";
+} from "@/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -76,7 +76,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/square/ui/table";
+} from "@/components/ui/table";
 import { DashHeading } from "@/components/hub/dashboard-kit";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
@@ -94,6 +94,7 @@ import {
 } from "@/components/calendar/types";
 import { clientFetch } from "@/lib/client-fetcher";
 import type { ArticleStatus, JobStatus } from "@/lib/types";
+import { humanizeStatus } from "@/lib/labels";
 
 // Posting windows move slowly; a 60s refresh keeps the agenda fresh
 // without the aggressive polling the live pipeline views use.
@@ -145,7 +146,7 @@ function itemHref(item: CalendarItem): string {
 
 function statusText(item: CalendarItem): string {
   if (item.kind === "video") return jobStatusLabel(item.status as JobStatus);
-  if (item.kind === "ad") return item.status;
+  if (item.kind === "ad") return humanizeStatus(item.status);
   return articleStatusLabel(item.status as ArticleStatus);
 }
 
@@ -169,7 +170,7 @@ function StatusBadge({ item }: { item: CalendarItem }) {
     else if (s === "failed") tone = "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400 border-rose-200 dark:border-rose-900";
     else if (ARTICLE_IN_PROGRESS.has(s)) tone = "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400 border-blue-200 dark:border-blue-900";
   } else {
-    // ad: raw backend status string, no enum on the client — bucket by
+    // ad: raw backend status string, no enum on the client - bucket by
     // keyword the same way the other kinds bucket their real enums.
     const s = item.status.toLowerCase();
     if (s.includes("fail")) tone = "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400 border-rose-200 dark:border-rose-900";
@@ -261,14 +262,14 @@ export function CalendarClient({
               table.getIsAllPageRowsSelected() ||
               (table.getIsSomePageRowsSelected() && "indeterminate")
             }
-            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            onCheckedChange={(d) => table.toggleAllPageRowsSelected(d.checked === true)}
             aria-label="Select all"
           />
         ),
         cell: ({ row }) => (
           <Checkbox
             checked={row.getIsSelected()}
-            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            onCheckedChange={(d) => row.toggleSelected(d.checked === true)}
             aria-label="Select row"
             onClick={(e) => e.stopPropagation()}
           />
@@ -305,11 +306,11 @@ export function CalendarClient({
         id: "niche",
         accessorFn: (item) => nicheTitles[item.niche_id] ?? "",
         header: ({ column }) => (
-          <SortableHeader label="Niche" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} />
+          <SortableHeader label="Channel" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} />
         ),
         cell: ({ row }) => (
           <span className="text-sm text-muted-foreground truncate max-w-[200px] inline-block align-middle">
-            {nicheTitles[row.original.niche_id] ?? "—"}
+            {nicheTitles[row.original.niche_id] ?? "-"}
           </span>
         ),
       },
@@ -321,7 +322,7 @@ export function CalendarClient({
         ),
         cell: ({ row }) => {
           const platform = row.original.platform;
-          if (!platform) return <span className="text-sm text-muted-foreground">—</span>;
+          if (!platform) return <span className="text-sm text-muted-foreground">-</span>;
           return (
             <span className="flex items-center gap-1.5 text-sm">
               <PlatformIcon platform={platform} />
@@ -392,7 +393,7 @@ export function CalendarClient({
 
       {error && (
         <p className="text-sm text-muted-foreground">
-          Live updates paused — {error.message ?? "fetch failed"}
+          Live updates paused - {error.message ?? "fetch failed"}
         </p>
       )}
 
@@ -480,9 +481,19 @@ export function CalendarClient({
               ) : (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                    {searchQuery
-                      ? "No scheduled posts match this search."
-                      : `Nothing scheduled in the next ${range} days.`}
+                    {searchQuery ? (
+                      "No scheduled posts match this search."
+                    ) : (
+                      <>
+                        Nothing scheduled in the next {range} days.{" "}
+                        <Link
+                          className="font-medium text-brand underline-offset-2 hover:underline"
+                          href="/dashboard"
+                        >
+                          Run a video
+                        </Link>
+                      </>
+                    )}
                   </TableCell>
                 </TableRow>
               )}

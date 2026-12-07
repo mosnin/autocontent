@@ -19,7 +19,7 @@ import { VignetteStage } from "./vignette-stage";
 
 /** Matches DisplayHeading's default (level 2, size lg) styling. */
 const H2_CLASS =
-  "font-display font-semibold tracking-tight text-balance text-zinc-900 text-4xl leading-[1.05] md:text-5xl";
+  "font-display font-medium tracking-tight text-balance text-foreground text-4xl leading-[1.05] md:text-5xl";
 
 /* ------------------------------------------------------------------ */
 /* Learning loop                                                       */
@@ -28,7 +28,7 @@ const H2_CLASS =
 export function LoopBand() {
   return (
     <section aria-label="The learning loop" className="px-4 pt-6 md:px-6">
-      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-zinc-900/[0.06] bg-white shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
+      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-6 py-24 md:py-32 lg:grid-cols-2">
           <Reveal>
             <Kicker>The learning loop</Kicker>
@@ -55,7 +55,7 @@ export function LoopBand() {
                 <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl">
                   <TaggedPlaceholder
                     kind="image"
-                    label="This week's performers — top and bottom angles"
+                    label="This week's performers - top and bottom angles"
                     tone="warm"
                   />
                 </div>
@@ -76,7 +76,7 @@ export function SpendBand() {
   return (
     <section aria-label="Spend controls" className="px-4 pt-6 md:px-6">
       <GradientScene
-        className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-zinc-900/[0.05]"
+        className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
         variant="sky"
       >
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-6 py-24 md:py-32 lg:grid-cols-2">
@@ -93,7 +93,7 @@ export function SpendBand() {
             <ProofList
               className="mt-8"
               items={[
-                "Per-niche daily caps, so one channel can't eat the budget.",
+                "Per-channel daily caps, so one channel can't eat the budget.",
                 "A global cap over everything, plus prepaid credits. No surprise invoice.",
                 "When a cap trips, jobs fail closed. Spending stops, mid-pipeline if it must.",
               ]}
@@ -105,7 +105,7 @@ export function SpendBand() {
                 <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl">
                   <TaggedPlaceholder
                     kind="image"
-                    label="Spend cap gauge — per-niche and global caps"
+                    label="Spend cap gauge - per-channel and global caps"
                     tone="sky"
                   />
                 </div>
@@ -126,7 +126,7 @@ export function MetricsMoment() {
   return (
     <section aria-label="Metrics and ledger" className="px-4 pt-6 md:px-6">
       <GradientScene
-        className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-zinc-900/[0.05]"
+        className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
         variant="pearl"
       >
         <div className="mx-auto max-w-6xl px-6 py-24 md:py-32">
@@ -151,7 +151,7 @@ export function MetricsMoment() {
               vignette={
                 <TaggedPlaceholder
                   kind="image"
-                  label="Post performance card — views, watch time, completion"
+                  label="Post performance card - views, watch time, completion"
                   tone="sky"
                 />
               }
@@ -163,7 +163,7 @@ export function MetricsMoment() {
               vignette={
                 <TaggedPlaceholder
                   kind="image"
-                  label="Cost ledger card — metered model calls"
+                  label="Cost ledger card - metered model calls"
                   tone="warm"
                 />
               }
