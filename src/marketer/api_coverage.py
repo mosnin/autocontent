@@ -135,6 +135,10 @@ ALLOWLIST: dict[RouteKey, str] = {
         "inbound webhook FROM the Admetos event bus (signed Scalar deal "
         "events), not something an SDK/MCP caller ever invokes"
     ),
+    ("POST", "/api/v1/admetos/events"): (
+        "inbound webhook FROM the Admetos event bus (signed Accounts "
+        "membership changes), not something an SDK/MCP caller ever invokes"
+    ),
 }
 
 _EXCLUDED_METHODS = {"HEAD", "OPTIONS", "TRACE"}

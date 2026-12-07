@@ -15,7 +15,7 @@ from marketer.logging import configure as _configure_logging
 
 from .cors import resolve_cors_origins
 from .rate_limit import limiter
-from .routes import ad_creatives, admetos, admin, ads, articles, billing, brand_kit, calendar, campaigns, cinema, cms, connect, design, dramas, failures, formats, gatekeeper, headshots, healthz, image_posts, jobs, kits, library, metrics, motion, niches, oauth, ops, performance, personas, providers, revenue, scheduled_posts, seo_audits, spend, style_presets, templates, tokens, ugc, users, voices, webhook_endpoints, webhooks, x402
+from .routes import ad_creatives, admetos, admetos_events, admin, ads, articles, billing, brand_kit, calendar, campaigns, cinema, cms, connect, design, dramas, failures, formats, gatekeeper, headshots, healthz, image_posts, jobs, kits, library, metrics, motion, niches, oauth, ops, performance, personas, providers, revenue, scheduled_posts, seo_audits, spend, style_presets, templates, tokens, ugc, users, voices, webhook_endpoints, webhooks, x402
 from .security_headers import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
@@ -111,6 +111,7 @@ def create_app() -> FastAPI:
     app.include_router(oauth.router, prefix="", tags=["oauth"])
     app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
     app.include_router(admetos.router, prefix="/api/v1/auth/admetos", tags=["auth"])
+    app.include_router(admetos_events.router, prefix="/api/v1/admetos", tags=["auth"])
     app.include_router(niches.router, prefix="/api/v1/niches", tags=["niches"])
     app.include_router(performance.router, prefix="/api/v1/niches", tags=["performance"])
     app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["jobs"])

@@ -553,7 +553,9 @@ async def scalar_events(
     if len(body) > MAX_EVENT_BYTES:
         raise HTTPException(413, "event too large")
     org_id = peek_org(body)
-    secrets = await admetos_bus.held_secrets(org_id, cfg) if org_id else []
+    secrets = (
+        await admetos_bus.held_secrets(org_id, cfg, admetos_bus.CONSUMED_EVENT_TYPES) if org_id else []
+    )
     try:
         report = source.parse(body, admetos_signature, secrets)
     except SourceRefused as e:

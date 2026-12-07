@@ -66,13 +66,21 @@ def test_manifest_matches_this_app():
     assert {"openid", "email"} <= set(m["auth"]["scopes"])
 
 
-def test_manifest_subscribes_to_exactly_what_revenue_consumes():
+def test_manifest_subscribes_to_exactly_what_marketer_consumes():
     from marketer import admetos_bus
 
     subs = _manifest()["events"]["subscribes"]
-    assert [s["filter"] for s in subs] == list(admetos_bus.CONSUMED_EVENT_TYPES)
+    assert [(s["filter"], urlparse(s["endpoint"]).path) for s in subs] == list(admetos_bus.SUBSCRIPTIONS)
     for s in subs:
-        assert urlparse(s["endpoint"]).path == admetos_bus.WEBHOOK_PATH
         assert urlparse(s["endpoint"]).netloc == urlparse(_manifest()["homepage"]).netloc
-    # The web app forwards that marketer.sh path to the API untouched.
-    assert admetos_bus.WEBHOOK_PATH in (ROOT / "web" / "next.config.js").read_text()
+    # The web app forwards those marketer.sh paths to the API untouched.
+    config = (ROOT / "web" / "next.config.js").read_text()
+    for _filter, path in admetos_bus.SUBSCRIPTIONS:
+        assert f'source: "{path}"' in config, path
+
+
+def test_member_filter_covers_exactly_the_member_types():
+    from marketer import admetos_bus
+
+    prefix = admetos_bus.ACCOUNTS_MEMBER_FILTER.removesuffix("*")
+    assert all(t.startswith(prefix) for t in admetos_bus.ACCOUNTS_MEMBER_TYPES)

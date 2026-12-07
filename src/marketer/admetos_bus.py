@@ -32,7 +32,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -48,13 +48,28 @@ SIGNATURE_TOLERANCE_SECONDS = 300
 TIMEOUT_S = 10.0
 TOKEN_REFRESH_MARGIN_S = 30
 WEBHOOK_PATH = "/api/v1/revenue/sources/scalar/events"
+ACCOUNTS_WEBHOOK_PATH = "/api/v1/admetos/events"
 
-# What Marketer consumes. Scalar publishes exactly these two for deals
-# (Scalar src/lib/admetos/objects.ts SCALAR_EVENT_TYPES); the manifest's
-# events.subscribes must grant both.
+# What Revenue consumes. Scalar publishes exactly these two for deals
+# (Scalar src/lib/admetos/objects.ts SCALAR_EVENT_TYPES).
 CONSUMED_EVENT_TYPES: tuple[str, ...] = (
     "com.admetos.scalar.deal.won",
     "com.admetos.scalar.deal.lost",
+)
+
+# Accounts membership changes (Admetos contracts ACCOUNTS_EVENT_TYPES):
+# member.removed and member.role_changed, one wildcard subscription.
+ACCOUNTS_MEMBER_FILTER = "com.admetos.accounts.member.*"
+ACCOUNTS_MEMBER_TYPES: tuple[str, ...] = (
+    "com.admetos.accounts.member.removed",
+    "com.admetos.accounts.member.role_changed",
+)
+
+# Every subscription Marketer keeps per org: filter, then the path the bus
+# delivers it to. The manifest's events.subscribes must declare exactly these.
+SUBSCRIPTIONS: tuple[tuple[str, str], ...] = (
+    *((t, WEBHOOK_PATH) for t in CONSUMED_EVENT_TYPES),
+    (ACCOUNTS_MEMBER_FILTER, ACCOUNTS_WEBHOOK_PATH),
 )
 
 
@@ -99,12 +114,33 @@ def bus_config() -> BusConfig | None:
 
 
 def webhook_endpoint() -> str:
-    """Where the bus delivers: ADMETOS_EVENTS_WEBHOOK_URL, else the API origin."""
+    """Where the bus delivers Scalar deals: ADMETOS_EVENTS_WEBHOOK_URL, else
+    the API origin."""
     override = settings.admetos_events_webhook_url.strip()
     if override:
         return override
-    origin = (settings.app_url or "https://marketer.sh").rstrip("/")
-    return f"{origin}{WEBHOOK_PATH}"
+    return f"{webhook_origin()}{WEBHOOK_PATH}"
+
+
+def webhook_origin() -> str:
+    """The origin the bus delivers to: the origin of
+    ADMETOS_EVENTS_WEBHOOK_URL when set, else the app URL."""
+    override = settings.admetos_events_webhook_url.strip()
+    if override:
+        parts = urlsplit(override)
+        if parts.scheme and parts.netloc:
+            return f"{parts.scheme}://{parts.netloc}"
+    return (settings.app_url or "https://marketer.sh").rstrip("/")
+
+
+def subscription_endpoints(origin: str | None = None) -> dict[str, str]:
+    """Each subscribed filter and the URL the bus should deliver it to."""
+    base = (origin or webhook_origin()).rstrip("/")
+    out = {filt: f"{base}{path}" for filt, path in SUBSCRIPTIONS}
+    if origin is None and settings.admetos_events_webhook_url.strip():
+        for filt in CONSUMED_EVENT_TYPES:
+            out[filt] = webhook_endpoint()
+    return out
 
 
 # ------------------------------------------------------------------ tracing
@@ -255,14 +291,19 @@ class EnsureResult:
     removed: list[str] | None = None
 
 
-async def held_secrets(org_id: str, cfg: BusConfig) -> list[str]:
-    """Every signing secret this org's subscriptions hold, opened."""
+async def held_secrets(
+    org_id: str, cfg: BusConfig, filters: tuple[str, ...] | None = None
+) -> list[str]:
+    """The signing secrets this org's subscriptions hold, opened. With
+    ``filters``, only those subscriptions' secrets: a delivery verifies only
+    against the subscription that carries its kind of event."""
     from .db import get_pool  # noqa: PLC0415
 
     pool = await get_pool()
     rows = await pool.fetch(
-        "select subscription_id, sealed_secret from admetos_subscriptions where org_id = $1",
-        org_id,
+        """select subscription_id, sealed_secret from admetos_subscriptions
+            where org_id = $1 and ($2::text[] is null or filter = any($2::text[]))""",
+        org_id, list(filters) if filters is not None else None,
     )
     out = []
     for r in rows:
@@ -274,17 +315,17 @@ async def held_secrets(org_id: str, cfg: BusConfig) -> list[str]:
 
 async def ensure_subscriptions(
     org_id: str, *, cfg: BusConfig | None = None, send: Send | None = None,
-    endpoint: str | None = None,
+    origin: str | None = None,
 ) -> EnsureResult:
-    """Make the bus deliver CONSUMED_EVENT_TYPES for this org to Marketer,
-    once each, with a secret Marketer holds. Never raises."""
+    """Make the bus deliver every filter in SUBSCRIPTIONS for this org to
+    Marketer, once each, with a secret Marketer holds. Never raises."""
     from .db import get_pool  # noqa: PLC0415
 
     cfg = cfg or bus_config()
     if cfg is None:
         return EnsureResult(ok=False, reason="bus not configured")
     send = send or _default_send
-    endpoint = endpoint or webhook_endpoint()
+    endpoints = subscription_endpoints(origin)
     try:
         token = await machine_token(cfg, org_id, "events:subscribe", send)
         auth = {"authorization": f"Bearer {token}", "accept": "application/json"}
@@ -298,7 +339,7 @@ async def ensure_subscriptions(
             return EnsureResult(ok=False, reason=f"list: HTTP {listed.status_code}")
         remote = [
             s for s in (listed.json().get("subscriptions") or [])
-            if isinstance(s, dict) and s.get("filter") in CONSUMED_EVENT_TYPES
+            if isinstance(s, dict) and s.get("filter") in endpoints
         ]
         pool = await get_pool()
         held = {r["subscription_id"] for r in await pool.fetch(
@@ -306,7 +347,7 @@ async def ensure_subscriptions(
         kept: list[str] = []
         created: list[str] = []
         removed: list[str] = []
-        for filt in CONSUMED_EVENT_TYPES:
+        for filt, endpoint in endpoints.items():
             have = False
             for sub in (s for s in remote if s["filter"] == filt):
                 sid = str(sub.get("id", ""))
@@ -358,15 +399,15 @@ async def ensure_subscriptions(
 
 
 async def mapped_orgs() -> list[str]:
-    """Every org exactly one Marketer account is mapped to: the orgs whose
-    deals Marketer can file. An org shared by two accounts is skipped, as
-    the webhook would refuse its events anyway."""
+    """Every org a Marketer account is mapped to. An org shared by two
+    accounts is included: Revenue ignores its deals, but its membership
+    changes still have to reach both accounts."""
     from .db import get_pool  # noqa: PLC0415
 
     pool = await get_pool()
     rows = await pool.fetch(
-        """select admetos_org_id from users where admetos_org_id is not null
-            group by admetos_org_id having count(*) = 1""")
+        """select distinct admetos_org_id from users where admetos_org_id is not null
+            order by admetos_org_id""")
     return [r["admetos_org_id"] for r in rows]
 
 

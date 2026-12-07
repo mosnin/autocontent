@@ -77,7 +77,8 @@ Revenue's Scalar source runs on the Admetos event bus and reads the
 unprefixed `ADMETOS_EVENTS_URL` and `ADMETOS_WEBHOOK_SECRET_KEY` (32 bytes,
 base64), plus optionally `ADMETOS_EVENTS_WEBHOOK_URL`, beside the three
 Sign in with Admetos settings. Any of them missing means the Scalar source
-refuses every delivery (503) and nothing subscribes; see
+refuses every delivery (503), the Accounts membership endpoint
+(`/api/v1/admetos/events`) answers 404, and nothing subscribes; see
 [`REVENUE.md`](REVENUE.md).
 
 ---

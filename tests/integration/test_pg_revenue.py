@@ -288,24 +288,32 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
     admetos_bus.reset_token_cache()
     bus = FakeBus()
-    endpoint = "https://marketer.test/api/v1/revenue/sources/scalar/events"
-    first = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, endpoint=endpoint)
-    assert first.ok and len(first.created) == 2 and not first.kept
-    again = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, endpoint=endpoint)
+    origin = "https://marketer.test"
+    endpoint = f"{origin}/api/v1/revenue/sources/scalar/events"
+    first = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
+    # Deal won, deal lost, and the Accounts member wildcard.
+    assert first.ok and len(first.created) == 3 and not first.kept
+    assert {s["endpoint"] for s in bus.subs.values()} == {endpoint, f"{origin}/api/v1/admetos/events"}
+    again = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
     assert again.ok and sorted(again.kept) == sorted(first.created) and not again.created
     # A subscription the bus lists but whose secret Marketer never held is removed.
     bus.subs["sub_x"] = {"id": "sub_x", "filter": admetos_bus.CONSUMED_EVENT_TYPES[0],
                          "endpoint": endpoint, "status": "active"}
-    third = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, endpoint=endpoint)
-    assert third.ok and third.removed == ["sub_x"] and len(third.kept) == 2
+    third = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
+    assert third.ok and third.removed == ["sub_x"] and len(third.kept) == 3
     # Secrets are sealed at rest and bound to their row.
     rows = await pool.fetch("select subscription_id, sealed_secret from admetos_subscriptions where org_id = $1", org)
-    assert len(rows) == 2 and all(x["sealed_secret"].startswith("v1:") for x in rows)
+    assert len(rows) == 3 and all(x["sealed_secret"].startswith("v1:") for x in rows)
     assert all("whsec_" not in x["sealed_secret"] for x in rows)
     assert admetos_bus.open_secret(cfg.secret_key, rows[0]["sealed_secret"],
                                    admetos_bus.secret_aad("org_other", rows[0]["subscription_id"])) is None
 
     secret = f"whsec_{first.created[0]}"
+    # The member subscription's secret does not verify a deal.
+    req, sig = _scalar_request(_deal_event(org, "evt_m"), f"whsec_{first.created[2]}")
+    with pytest.raises(HTTPException) as e:
+        await r.scalar_events(req, admetos_signature=sig)
+    assert e.value.status_code == 401
     req, sig = _scalar_request(_deal_event(org), secret)
     assert await r.scalar_events(req, admetos_signature=sig) == {"accepted": True, "duplicate": False}
     req, sig = _scalar_request(_deal_event(org), secret)
@@ -340,8 +348,10 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     # A verified event for an org no single account maps to is acknowledged
     # and ignored, so the bus does not retry it into a dead letter.
     other = f"org_{uuid4().hex[:8]}"
-    await admetos_bus.ensure_subscriptions(other, cfg=cfg, send=bus.send, endpoint=endpoint)
-    osid = (await pool.fetchval("select subscription_id from admetos_subscriptions where org_id = $1 limit 1", other))
+    await admetos_bus.ensure_subscriptions(other, cfg=cfg, send=bus.send, origin=origin)
+    osid = (await pool.fetchval(
+        "select subscription_id from admetos_subscriptions where org_id = $1 and filter like 'com.admetos.scalar.%' limit 1",
+        other))
     req, sig = _scalar_request(_deal_event(other, "evt_2"), f"whsec_{osid}")
     assert (await r.scalar_events(req, admetos_signature=sig))["accepted"] is False
 

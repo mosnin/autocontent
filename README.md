@@ -188,6 +188,15 @@ before. Apply migration 0042 first.
 - Back-channel logout: `POST /api/auth/admetos/backchannel-logout`
   (logout+jwt, events claim, no nonce, at most 5 minutes old, `jti` replay
   refused; revokes by `sid`, or every session of `sub`).
+- Membership changes: the bus delivers Accounts' `member.removed` and
+  `member.role_changed` (one `com.admetos.accounts.member.*` subscription
+  per org) to `POST /api/v1/admetos/events`, signed like every bus event
+  and deduped on (org, event id) (migration 0045). A removal ends the
+  sessions the person opened in that org, refuses their access tokens for
+  it issued until the removal, and stops recording the org on their
+  account; a role change updates `admetos_org_role` on an account still
+  mapped to the org and maps none. Both are written to `admin_audit_log`
+  as `admetos:accounts`. The account itself stays the person's.
 - Manifest: `web/public/.well-known/admetos-app.json` (id `marketer`), checked
   against the `@admetos/contracts` schema in `tests/test_admetos_manifest.py`.
   Register its redirect and back-channel URIs with the issuer.

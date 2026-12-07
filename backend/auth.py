@@ -239,6 +239,10 @@ async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx
         if user is None:
             _consume_failure_token(request)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in to Marketer with Admetos first")
+        # Admetos removed this person from the org after the token was issued.
+        if await admetos_repo.membership_ended(principal.org.id, principal.subject, principal.issued_at):
+            _consume_failure_token(request)
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
         _reject_if_suspended(user)
         return AuthCtx(user_id=user.id, email=user.email, role=user.role)
 

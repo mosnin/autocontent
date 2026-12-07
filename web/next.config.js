@@ -67,6 +67,11 @@ const nextConfig = {
         source: "/api/v1/revenue/sources/scalar/events",
         destination: `${api}/api/v1/revenue/sources/scalar/events`,
       },
+      // Admetos Accounts membership changes (member.removed, role_changed).
+      {
+        source: "/api/v1/admetos/events",
+        destination: `${api}/api/v1/admetos/events`,
+      },
     ];
   },
 

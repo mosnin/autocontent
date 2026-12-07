@@ -1,0 +1,142 @@
+"""Admetos Accounts membership events, the consuming side.
+
+Accounts publishes ``com.admetos.accounts.member.removed`` and
+``com.admetos.accounts.member.role_changed`` (Admetos contracts
+``ACCOUNTS_EVENT_TYPES`` / ``ACCOUNTS_EVENT_DATA``): source
+``adm://accounts``, subject ``urn:admetos:accounts:person:<userId>``, ids
+only in ``data``. Marketer subscribes per org with the wildcard
+``com.admetos.accounts.member.*`` (``admetos_bus.SUBSCRIPTIONS``) and the bus
+delivers them signed, like Scalar's deals.
+
+``parse`` verifies the signature against the delivering org's member
+subscription secrets and validates the envelope; it trusts nothing before
+the signature matches. Applying the event is ``repos.admetos``.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from .admetos_bus import ACCOUNTS_MEMBER_TYPES, check_signature
+
+SOURCE = "adm://accounts"
+REMOVED = "com.admetos.accounts.member.removed"
+ROLE_CHANGED = "com.admetos.accounts.member.role_changed"
+ROLES = ("owner", "admin", "member")
+REASONS = ("removed", "left")
+PERSON_URN = re.compile(r"^urn:admetos:accounts:person:(.+)$")
+
+
+class EventRefused(Exception):
+    """A delivery that must not be applied. ``status`` is the HTTP answer."""
+
+    def __init__(self, status: int, reason: str) -> None:
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class MemberEvent:
+    type: str
+    event_id: str
+    org_id: str
+    subject: str  # the Admetos person id, which is the OIDC subject
+    member_id: str
+    role: str
+    previous_role: str | None
+    reason: str | None
+    by: str
+    time: datetime
+
+    def detail(self) -> dict:
+        """What the audit row keeps: ids and roles, nothing else."""
+        out = {"org": self.org_id, "member_id": self.member_id, "role": self.role, "by": self.by}
+        if self.previous_role is not None:
+            out["previous_role"] = self.previous_role
+        if self.reason is not None:
+            out["reason"] = self.reason
+        return out
+
+
+class Ignored(Exception):
+    """A verified delivery Marketer acknowledges and does not apply."""
+
+
+def _id(value: object) -> str | None:
+    return value if isinstance(value, str) and 0 < len(value) <= 128 else None
+
+
+def _time(value: object) -> datetime:
+    if isinstance(value, str):
+        try:
+            t = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            t = None
+        if t is not None:
+            return t if t.tzinfo else t.replace(tzinfo=UTC)
+    raise EventRefused(422, "time must be an RFC 3339 timestamp")
+
+
+def parse(
+    body: bytes, signature: str | None, secrets: list[str], *, now: float | None = None
+) -> MemberEvent:
+    """Verify and validate one delivery. A bad signature is 401, a malformed
+    envelope 422. A verified event Marketer does not act on raises Ignored."""
+    result = check_signature([s for s in secrets if s], body, signature, now=now)
+    if result != "ok":
+        raise EventRefused(401, {
+            "missing": "missing admetos-signature",
+            "malformed": "malformed admetos-signature",
+            "stale": "admetos-signature is too old",
+        }.get(result, "admetos-signature does not match"))
+    try:
+        env = json.loads(body)
+    except ValueError as e:
+        raise EventRefused(422, "body is not JSON") from e
+    if not isinstance(env, dict) or env.get("specversion") != "1.0":
+        raise EventRefused(422, "body is not a CloudEvents 1.0 envelope")
+    if env.get("source") != SOURCE:
+        raise EventRefused(422, f"source must be {SOURCE}")
+    etype = env.get("type")
+    if etype not in ACCOUNTS_MEMBER_TYPES:
+        # The wildcard may one day carry a member event Marketer has no
+        # rule for; acknowledging it keeps the bus from retrying it.
+        raise Ignored(f"unsupported event type {etype!r}")
+    event_id, org_id = _id(env.get("id")), _id(env.get("orgid"))
+    if event_id is None:
+        raise EventRefused(422, "event id missing")
+    if org_id is None:
+        raise EventRefused(422, "orgid missing")
+    data = env.get("data")
+    if not isinstance(data, dict):
+        raise EventRefused(422, "data missing")
+    user_id, member_id, by = _id(data.get("userId")), _id(data.get("memberId")), _id(data.get("by"))
+    data_org = _id(data.get("org"))
+    if not (user_id and member_id and by and data_org):
+        raise EventRefused(422, "data needs org, memberId, userId and by")
+    role = data.get("role")
+    if role not in ROLES:
+        raise EventRefused(422, "data.role must be owner, admin or member")
+    previous_role = reason = None
+    if etype == REMOVED:
+        reason = data.get("reason")
+        if reason not in REASONS:
+            raise EventRefused(422, "data.reason must be removed or left")
+    else:
+        previous_role = data.get("previousRole")
+        if previous_role not in ROLES:
+            raise EventRefused(422, "data.previousRole must be owner, admin or member")
+    subject = env.get("subject")
+    m = PERSON_URN.match(subject) if isinstance(subject, str) else None
+    if m is None:
+        raise EventRefused(422, "subject must be urn:admetos:accounts:person:<id>")
+    # A payload that disagrees with its own envelope names no one reliably.
+    if data_org != org_id or m.group(1) != user_id:
+        raise Ignored("data disagrees with the envelope")
+    return MemberEvent(
+        type=etype, event_id=event_id, org_id=org_id, subject=user_id, member_id=member_id,
+        role=role, previous_role=previous_role, reason=reason, by=by, time=_time(env.get("time")),
+    )

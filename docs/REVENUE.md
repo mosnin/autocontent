@@ -101,12 +101,15 @@ machine token (client credentials, `resource=urn:admetos:events`,
 `scope=events:subscribe`), lists the org's subscriptions, keeps the ones
 whose secret Marketer holds and whose endpoint is current, deletes the rest
 (secret lost, endpoint moved, duplicates, turned off), and creates one per
-event type. The signing secret the bus returns once is stored sealed in
+event type, plus one `com.admetos.accounts.member.*` subscription delivered
+to `/api/v1/admetos/events` (membership changes; see the README). A
+delivery verifies only against the secret of the subscription that carries
+its kind of event. The signing secret the bus returns once is stored sealed in
 `admetos_subscriptions` (AES-256-GCM under `ADMETOS_WEBHOOK_SECRET_KEY`,
 additional data `<org>/<subscription>`). It runs after every Sign in with
 Admetos (in the background), daily (`ensure_admetos_subscriptions` on
 Modal), and on demand (`python scripts/admetos_subscriptions.py [org]`).
-The manifest declares `events:subscribe` and both filters under
+The manifest declares `events:subscribe` and every filter under
 `events.subscribes`, which is what an install grants. Every call to Admetos
 carries a `traceparent`.
 

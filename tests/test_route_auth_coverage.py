@@ -38,6 +38,7 @@ PUBLIC_ROUTES: dict[str, str] = {
     "/api/v1/webhooks/ayrshare": "authenticated by HMAC-SHA256 over the raw body",
     "/api/v1/ugc/webhook": "authenticated by a shared secret, compared in constant time",
     "/api/v1/revenue/sources/scalar/events": "authenticated by the Admetos event-bus HMAC signature, 5-minute window",
+    "/api/v1/admetos/events": "authenticated by the Admetos event-bus HMAC signature, 5-minute window",
     # OAuth 2.1 authorization server (docs/OAUTH.md). Each of these carries
     # its own authentication, which is why none of them takes CurrentUser:
     "/.well-known/oauth-authorization-server": (

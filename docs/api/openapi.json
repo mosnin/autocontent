@@ -10843,6 +10843,57 @@
         ]
       }
     },
+    "/api/v1/admetos/events": {
+      "post": {
+        "operationId": "auth_accounts_events_api_v1_admetos_events_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "admetos-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Admetos-Signature"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Accounts Events Api V1 Admetos Events Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accounts Events",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/admin/audit-log": {
       "get": {
         "operationId": "admin_audit_log_api_v1_admin_audit_log_get",

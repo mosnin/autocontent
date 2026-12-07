@@ -111,6 +111,17 @@ async def sign_in(issuer: str, ident: Identity, *, now: datetime | None = None) 
         # Marketer has no workspaces: the token's org is recorded on the user
         # and kept current on every sign-in. users.role (platform admin) is
         # never derived from it.
+        # A token issued before Admetos removed this person from the org
+        # cannot open a session in it (a sign-in racing the removal).
+        if ident.issued_at is not None:
+            removed = await conn.fetchval(
+                """select true from admetos_member_removals
+                    where org_id = $1 and subject = $2 and removed_at >= to_timestamp($3)""",
+                ident.org.id, ident.subject, ident.issued_at,
+            )
+            if removed:
+                raise AdmetosError("membership_ended")
+
         suspended = await conn.fetchval(
             """update users
                   set email = $2,
@@ -130,14 +141,15 @@ async def sign_in(issuer: str, ident: Identity, *, now: datetime | None = None) 
 
         await conn.execute(
             """insert into admetos_sessions
-                   (user_id, issuer, subject, sid, token_hash, expires_at)
-               values ($1, $2, $3, $4, $5, $6)""",
+                   (user_id, issuer, subject, sid, token_hash, expires_at, org_id)
+               values ($1, $2, $3, $4, $5, $6, $7)""",
             user_id,
             issuer,
             ident.subject,
             ident.sid,
             _hash(token),
             expires_at,
+            ident.org.id,
         )
     return SignInOutcome(
         user_id=user_id, session_token=token, expires_at=expires_at, linked=linked, created=created
@@ -229,3 +241,124 @@ async def users_for_org(org_id: str) -> list[str]:
     pool = await get_pool()
     rows = await pool.fetch("select id from users where admetos_org_id = $1 limit 2", org_id)
     return [r["id"] for r in rows]
+
+
+# ------------------------------------------------------- membership changes
+#
+# Admetos Accounts publishes member.removed and member.role_changed
+# (marketer.admetos_members verifies and parses them). Each is applied once,
+# in one transaction with its (org, event id) record, and audited.
+
+AUDIT_ACTOR = "admetos:accounts"
+
+
+async def membership_ended(org_id: str, subject: str, issued_at: float | None) -> bool:
+    """True when Admetos removed this person from this org at or after the
+    moment their token was issued."""
+    if issued_at is None:
+        return False
+    pool = await get_pool()
+    return bool(await pool.fetchval(
+        """select true from admetos_member_removals
+            where org_id = $1 and subject = $2 and removed_at >= to_timestamp($3)""",
+        org_id, subject, issued_at,
+    ))
+
+
+async def _claim_event(conn, org_id: str, event_id: str, event_type: str) -> bool:
+    return bool(await conn.fetchval(
+        """insert into admetos_inbound_events (org_id, event_id, type)
+           values ($1, $2, $3) on conflict do nothing returning true""",
+        org_id, event_id, event_type,
+    ))
+
+
+async def _audit(conn, action: str, user_id: str | None, metadata: dict) -> None:
+    import json  # noqa: PLC0415
+
+    await conn.execute(
+        """insert into admin_audit_log (actor_id, actor_email, action, target_type, target_id, metadata)
+           values ($1, '', $2, 'user', $3, $4::jsonb)""",
+        AUDIT_ACTOR, action, user_id, json.dumps(metadata),
+    )
+
+
+async def apply_member_removed(
+    issuer: str, *, org_id: str, subject: str, event_id: str, event_type: str,
+    removed_at: datetime, detail: dict,
+) -> dict | None:
+    """End a removed person's access through this org. None when the event
+    was already applied.
+
+    Ends the Admetos sessions they opened in this org, refuses their access
+    tokens for it issued until ``removed_at``, and stops recording the org on
+    their account, so its agents and its deal events no longer reach it. The
+    account and everything in it stay theirs; Marketer keeps no other
+    per-org access to cut."""
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        if not await _claim_event(conn, org_id, event_id, event_type):
+            return None
+        await conn.execute(
+            """insert into admetos_member_removals (org_id, subject, removed_at)
+               values ($1, $2, $3)
+               on conflict (org_id, subject) do update
+                   set removed_at = greatest(admetos_member_removals.removed_at, excluded.removed_at)""",
+            org_id, subject, removed_at,
+        )
+        user_id = await conn.fetchval(
+            "select user_id from admetos_identities where issuer = $1 and subject = $2",
+            issuer, subject,
+        )
+        sessions = 0
+        unmapped = False
+        if user_id is not None:
+            result = await conn.execute(
+                """update admetos_sessions s set revoked_at = now()
+                    where s.user_id = $1 and s.issuer = $2 and s.subject = $3
+                      and s.revoked_at is null
+                      and (s.org_id = $4 or (s.org_id is null and exists (
+                           select 1 from users u where u.id = $1 and u.admetos_org_id = $4)))""",
+                user_id, issuer, subject, org_id,
+            )
+            sessions = int(result.rsplit(" ", 1)[-1])
+            unmapped = (await conn.execute(
+                """update users set admetos_org_id = null, admetos_org_slug = null,
+                                    admetos_org_name = null, admetos_org_role = null
+                    where id = $1 and admetos_org_id = $2""",
+                user_id, org_id,
+            )).endswith(" 1")
+        outcome = {"user_id": user_id, "sessions_ended": sessions, "org_unmapped": unmapped}
+        await _audit(conn, "admetos.member.removed", user_id, {
+            **detail, "event_id": event_id, "sessions_ended": sessions, "org_unmapped": unmapped,
+        })
+    return outcome
+
+
+async def apply_member_role_changed(
+    issuer: str, *, org_id: str, subject: str, event_id: str, event_type: str,
+    role: str, detail: dict,
+) -> dict | None:
+    """Record a person's new org role on the account that mirrors it. Only
+    an account still mapped to this org changes; none is mapped or created.
+    The org role grants nothing in Marketer (users.role, platform admin, is
+    never derived from it). None when the event was already applied."""
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        if not await _claim_event(conn, org_id, event_id, event_type):
+            return None
+        user_id = await conn.fetchval(
+            "select user_id from admetos_identities where issuer = $1 and subject = $2",
+            issuer, subject,
+        )
+        changed = False
+        if user_id is not None:
+            changed = (await conn.execute(
+                """update users set admetos_org_role = $3
+                    where id = $1 and admetos_org_id = $2""",
+                user_id, org_id, role,
+            )).endswith(" 1")
+        await _audit(conn, "admetos.member.role_changed", user_id, {
+            **detail, "event_id": event_id, "applied": changed,
+        })
+    return {"user_id": user_id, "applied": changed}

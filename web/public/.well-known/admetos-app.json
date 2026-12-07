@@ -44,6 +44,10 @@
       {
         "filter": "com.admetos.scalar.deal.lost",
         "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
+        "filter": "com.admetos.accounts.member.*",
+        "endpoint": "https://marketer.sh/api/v1/admetos/events"
       }
     ]
   },

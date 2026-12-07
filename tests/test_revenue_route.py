@@ -76,7 +76,7 @@ def test_scalar_webhook_fails_closed(monkeypatch):
                                 events_url="https://events.test", secret_key=b"k" * 32)
     monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
 
-    async def no_secrets(org_id, cfg):
+    async def no_secrets(org_id, cfg, filters=None):
         return []
     monkeypatch.setattr(admetos_bus, "held_secrets", no_secrets)
     assert client.post(url, content=b"{}").status_code == 401

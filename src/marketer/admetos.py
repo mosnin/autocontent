@@ -93,6 +93,9 @@ class Identity:
     email_verified: bool
     sid: str | None
     org: Org
+    # The access token's iat (epoch seconds): a sign-in whose token predates
+    # a removal from its org is refused.
+    issued_at: float | None = None
 
 
 @dataclass(frozen=True)
@@ -313,6 +316,7 @@ async def verify_sign_in(
         email_verified=claims.get("email_verified") is True,
         sid=_str(claims.get("sid")) or _str(access.get("sid")),
         org=org,
+        issued_at=float(access["iat"]) if isinstance(access.get("iat"), (int, float)) else None,
     )
 
 
@@ -383,6 +387,7 @@ class Principal:
     scopes: frozenset[str]
     agent_id: str | None = None
     agent_name: str | None = None
+    issued_at: float | None = None
 
 
 def looks_like_access_token(token: str) -> bool:
@@ -451,13 +456,13 @@ async def verify_access_token(
             raise AdmetosError("org_invalid")
         org = Org(id=fields["id"][:128], slug=fields["slug"][:64], name=fields["name"][:200], role="agent")
         return Principal(kind="agent", subject=subject, org=org, scopes=scopes,
-                         agent_id=agent_id, agent_name=agent_name)
+                         agent_id=agent_id, agent_name=agent_name, issued_at=float(iat))
 
     # A machine token (role "app") or anything else is refused by parse_org.
     org = parse_org(org_claim)
     if subject.startswith("agent:") or "agent" in claims:
         raise AdmetosError("agent_shape")
-    return Principal(kind="person", subject=subject, org=org, scopes=scopes)
+    return Principal(kind="person", subject=subject, org=org, scopes=scopes, issued_at=float(iat))
 
 
 def client_authenticated(authorization: str | None, cfg: AdmetosConfig) -> bool:
