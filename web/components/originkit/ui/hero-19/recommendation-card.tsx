@@ -25,36 +25,36 @@ const CARD_SHEEN =
 
 export const RecommendationCard = () => (
   <div
-    className="hidden desktop-sm:absolute desktop-sm:right-[93px] desktop-sm:bottom-[89px] desktop-sm:z-20 desktop-sm:flex desktop-sm:h-[219px] desktop-sm:w-[238px] desktop-sm:flex-col desktop-sm:items-start desktop-sm:justify-center desktop-sm:gap-3 desktop-sm:overflow-hidden desktop-sm:rounded-[20px] desktop-sm:border desktop-sm:border-solid desktop-sm:border-white/10 desktop-sm:p-5"
+    className="hidden desktop-sm:absolute desktop-sm:right-23.25 desktop-sm:bottom-22.25 desktop-sm:z-20 desktop-sm:flex desktop-sm:h-54.75 desktop-sm:w-59.5 desktop-sm:flex-col desktop-sm:items-start desktop-sm:justify-center desktop-sm:gap-3 desktop-sm:overflow-hidden desktop-sm:rounded-[20px] desktop-sm:border desktop-sm:border-solid desktop-sm:border-white/10 desktop-sm:p-5"
     style={{ backgroundImage: CARD_SHEEN }}
   >
     {/* Hairlines running out of the icon, as in the design */}
     <span
       aria-hidden
-      className="absolute top-[41px] left-[63px] block h-px w-[193px] bg-white/10"
+      className="absolute top-10.25 left-15.75 block h-px w-48.25 bg-white/10"
     />
     <span
       aria-hidden
-      className="absolute top-[41px] left-0 block h-px w-[19px] bg-white/10"
+      className="absolute top-10.25 left-0 block h-px w-4.75 bg-white/10"
     />
     <span
       aria-hidden
-      className="absolute top-[2px] left-[41px] block h-[17px] w-px bg-white/10"
+      className="absolute top-0.5 left-10.25 block h-4.25 w-px bg-white/10"
     />
 
     {/* Icon badge */}
     <div className="relative size-11 shrink-0">
       <div className="absolute inset-0 rounded-[40px] border border-solid border-white/20 backdrop-blur-[25px]" />
-      <div className="absolute top-[5px] left-[5px] size-[34px] rounded-[20px] border border-solid border-white/10 bg-linear-to-b from-white/0 from-50% to-white/30 backdrop-blur-[25px]">
+      <div className="absolute top-1.25 left-1.25 size-8.5 rounded-[20px] border border-solid border-white/10 bg-linear-to-b from-white/0 from-50% to-white/30 backdrop-blur-[25px]">
         <img
           src={asset("icon-star-fall.svg")}
           alt=""
-          className="absolute top-1/2 left-1/2 block size-[18px] max-w-none -translate-x-1/2 -translate-y-1/2"
+          className="absolute top-1/2 left-1/2 block size-4.5 max-w-none -translate-x-1/2 -translate-y-1/2"
         />
       </div>
     </div>
 
-    <div className="relative flex flex-col items-start gap-[18px]">
+    <div className="relative flex flex-col items-start gap-4.5">
       <p className="font-tight text-[16px] leading-[1.1] font-medium whitespace-nowrap text-white">
         Recommandation
       </p>

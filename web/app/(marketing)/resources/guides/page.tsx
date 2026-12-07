@@ -15,7 +15,7 @@ export default function Page() {
         headline="Make the next piece easier to get right."
         sub="Practical guidance for the work before generation and the decisions after it."
       />
-      <section className="mx-auto grid max-w-[1440px] gap-5 px-5 pb-24 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-10">
+      <section className="mx-auto grid max-w-360 gap-5 px-5 pb-24 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-10">
         {Object.entries(guides).map(([slug, g]) => (
           <Link
             key={slug}

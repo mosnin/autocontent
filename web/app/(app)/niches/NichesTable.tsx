@@ -140,7 +140,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
           </Button>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center gap-2 min-w-[160px]">
+          <div className="flex items-center gap-2 min-w-40">
             <Avatar className="size-6 shrink-0">
               <AvatarImage src={`https://api.dicebear.com/9.x/glass/svg?seed=${row.original.id}`} />
               <AvatarFallback className="text-xs">{row.original.title[0]}</AvatarFallback>
@@ -220,7 +220,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
           </Button>
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground max-w-[240px] truncate inline-block align-middle">
+          <span className="text-sm text-muted-foreground max-w-60 truncate inline-block align-middle">
             {row.original.character_description || "-"}
           </span>
         ),
@@ -354,7 +354,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
           <div className="flex items-center gap-2">
             <span className="hidden sm:inline">Rows per page</span>
             <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-              <SelectTrigger className="h-8 w-[70px]">
+              <SelectTrigger className="h-8 w-17.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

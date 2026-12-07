@@ -349,7 +349,7 @@ export function ArticlesClient({
           return (
             <Link
               href={`/articles/${article.id}`}
-              className="block max-w-[360px] truncate text-sm font-medium hover:underline"
+              className="block max-w-90 truncate text-sm font-medium hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               {article.title ? (
@@ -373,7 +373,7 @@ export function ArticlesClient({
           />
         ),
         cell: ({ row }) => (
-          <span className="inline-block max-w-[200px] truncate align-middle text-sm text-muted-foreground">
+          <span className="inline-block max-w-50 truncate align-middle text-sm text-muted-foreground">
             {nicheTitles.get(row.original.niche_id) ?? "-"}
           </span>
         ),
@@ -578,7 +578,7 @@ export function ArticlesClient({
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline">Rows per page</span>
               <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-                <SelectTrigger className="h-8 w-[70px]">
+                <SelectTrigger className="h-8 w-17.5">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

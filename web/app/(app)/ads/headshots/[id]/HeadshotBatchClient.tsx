@@ -153,17 +153,17 @@ export function HeadshotBatchClient({
                     src={headshotVariantImageUrl(batch.id, v.id, nonce)}
                     alt={`Portrait ${v.variant_index + 1}`}
                     loading="lazy"
-                    className="h-full w-full object-cover"
+                    className="size-full object-cover"
                   />
                 ) : isVariantPending(v) ? (
                   <>
-                    <Skeleton className="h-full w-full rounded-none" />
+                    <Skeleton className="size-full rounded-none" />
                     <span className="absolute inset-0 flex items-center justify-center text-[11px] text-muted-foreground">
                       {v.status === "running" ? "Rendering…" : "Queued"}
                     </span>
                   </>
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-3 text-center">
+                  <div className="flex size-full flex-col items-center justify-center gap-1 p-3 text-center">
                     <p className="text-xs font-medium text-destructive">
                       {v.status === "cancelled" ? "Not rendered" : "Failed"}
                     </p>
@@ -213,7 +213,7 @@ export function HeadshotBatchClient({
                     src={headshotSourceImageUrl(sid)}
                     alt={`Reference ${i + 1}`}
                     loading="lazy"
-                    className="h-full w-full object-cover"
+                    className="size-full object-cover"
                   />
                 </div>
               </div>

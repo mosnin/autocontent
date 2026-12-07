@@ -10,7 +10,7 @@ export default function UsersLoading() {
       </div>
       <Skeleton className="h-9 w-full max-w-sm" />
       <div className="overflow-x-auto">
-        <Card className="min-w-[760px]">
+        <Card className="min-w-190">
           <CardContent className="space-y-3 py-5">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="flex items-center gap-4">

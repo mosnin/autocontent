@@ -23,7 +23,7 @@ export function ProofList({
         >
           <span
             aria-hidden
-            className={cn("mt-[9px] size-1.5 shrink-0 rounded-full", warmDot)}
+            className={cn("mt-2.25 size-1.5 shrink-0 rounded-full", warmDot)}
           />
           <span>{item}</span>
         </li>

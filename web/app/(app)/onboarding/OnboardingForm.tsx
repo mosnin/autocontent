@@ -342,7 +342,7 @@ export function OnboardingForm({
             </Button>
           ) : (
             <Button className="rounded-full px-6" type="submit" disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting && <Loader2 className="size-4 animate-spin" />}
               {form.watch("render_first")
                 ? "Create channel & render my first video"
                 : "Create channel"}
@@ -463,12 +463,12 @@ function HashtagsFieldInner({
                 className="rounded-full p-0.5 hover:bg-muted"
                 onClick={() => onChange(tags.filter((x) => x !== t))}
               >
-                <X className="h-3 w-3" />
+                <X className="size-3" />
               </button>
             </Badge>
           ))}
           <input
-            className="min-w-[120px] flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="min-w-30 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             placeholder={tags.length === 0 ? "econ, macro, fed" : ""}
             value={draft}
             onChange={(e) => {

@@ -6,7 +6,7 @@ export function Pricing() {
   return (
     <section
       id="pricing"
-      className="mx-auto max-w-[1440px] scroll-mt-24 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10"
+      className="mx-auto max-w-360 scroll-mt-24 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10"
     >
       <SectionHeading
         title="Start with the work you need to make."

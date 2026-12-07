@@ -72,7 +72,7 @@ export function VignetteCard({
         >
           <div
             className={cn(
-              "w-full max-w-[400px]",
+              "w-full max-w-100",
               href &&
                 "transition-transform duration-500 ease-out group-hover:scale-[1.02]",
             )}

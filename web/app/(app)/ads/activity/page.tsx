@@ -117,7 +117,7 @@ export default async function AdsActivityPage() {
                         {adActionLabel(a.action)}
                       </Badge>
                       {a.action.includes("denied") && a.after_json?.reason && (
-                        <p className="mt-1 max-w-[280px] whitespace-normal text-xs text-muted-foreground">
+                        <p className="mt-1 max-w-70 whitespace-normal text-xs text-muted-foreground">
                           {a.after_json.reason}
                         </p>
                       )}

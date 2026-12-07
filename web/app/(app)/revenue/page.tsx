@@ -125,7 +125,7 @@ export default async function RevenuePage() {
           >
             {ov.campaigns.map((c) => (
               <Row key={`${c.campaign_urn}:${c.currency}`}>
-                <Cell className="min-w-[9rem] max-w-[16rem] whitespace-normal">
+                <Cell className="min-w-36 max-w-64 whitespace-normal">
                   <RecordLink urn={c.campaign_urn} className="block break-words font-medium">
                     {c.name || "Untitled campaign"}
                   </RecordLink>

@@ -149,7 +149,7 @@ export function UsersClient({ initial }: { initial: AdminUserRow[] }) {
               e.stopPropagation();
               router.push(`/admin/users/${row.original.user.id}`);
             }}
-            className="flex max-w-[280px] items-center gap-2 text-left text-sm font-medium underline-offset-4 hover:underline"
+            className="flex max-w-70 items-center gap-2 text-left text-sm font-medium underline-offset-4 hover:underline"
           >
             {/* No Clerk photo reaches the admin API, so every account wears
                 the same preset it wears in its own sidebar. */}

@@ -122,10 +122,10 @@ export const Orb = () => {
   return (
     <div
       aria-hidden
-      className="absolute top-[499px] left-1/2 flex h-[269.816px] w-[228.39px] -translate-x-1/2 justify-center ipad:top-151.75 ipad:h-[383.119px] ipad:w-[324.3px] desktop-sm:top-[178px] desktop-sm:h-[311px] desktop-sm:w-[340px] desktop-sm:translate-y-10"
+      className="absolute top-124.75 left-1/2 flex h-[269.816px] w-[228.39px] -translate-x-1/2 justify-center ipad:top-151.75 ipad:h-[383.119px] ipad:w-[324.3px] desktop-sm:top-44.5 desktop-sm:h-77.75 desktop-sm:w-85 desktop-sm:translate-y-10"
     >
       {/* Sphere box - every layer below sits in the same grid cell, centred */}
-      <div className="relative grid h-[197.32px] w-[215.853px] shrink-0 place-items-center ipad:h-[280.18px] ipad:w-[306.495px] desktop-sm:h-[311px] desktop-sm:w-[340px]">
+      <div className="relative grid h-[197.32px] w-[215.853px] shrink-0 place-items-center ipad:h-[280.18px] ipad:w-[306.495px] desktop-sm:h-77.75 desktop-sm:w-85">
         {/* Glow behind the sphere - MaskGroup anchors to a zero-size point */}
         <div className="relative z-0 col-start-1 row-start-1 size-0 blur-md ipad:hidden">
           <MaskGroup size={SPHERE_DIAMETER} />
@@ -163,7 +163,7 @@ export const Orb = () => {
         <div
           ref={coreRef}
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-1/2 z-20 size-47.5 -translate-x-1/2 -translate-y-1/2 rounded-full blur-xl ipad:size-67.5 desktop-sm:size-[310px]"
+          className="pointer-events-none absolute top-1/2 left-1/2 z-20 size-47.5 -translate-x-1/2 -translate-y-1/2 rounded-full blur-xl ipad:size-67.5 desktop-sm:size-77.5"
           style={{
             backgroundImage: CORE_FILL,
             maskImage: CORE_MASK,

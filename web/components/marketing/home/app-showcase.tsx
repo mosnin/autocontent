@@ -157,7 +157,7 @@ function ReviewScreen(): ReactNode {
         width={600}
         height={1260}
         unoptimized
-        className="absolute inset-0 h-full w-full object-cover"
+        className="absolute inset-0 size-full object-cover"
       />
       <span className="bg-background text-foreground absolute top-11 left-4 rounded-full px-2.5 py-1 text-[10px] font-medium">
         Take 3 of 4
@@ -283,11 +283,11 @@ const ASIDES: ReactNode[] = [
 
 function PhoneFrame({ children }: { children: ReactNode }): ReactNode {
   return (
-    <div className="border-border bg-background w-[272px] rounded-[44px] border p-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.35)] sm:w-[300px] [@media(max-height:760px)]:w-[248px]">
+    <div className="border-border bg-background w-68 rounded-[44px] border p-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.35)] sm:w-75 [@media(max-height:760px)]:w-62">
       <div className="bg-muted relative aspect-[9/19] w-full overflow-hidden rounded-[36px]">
         {children}
         <div
-          className="absolute top-2.5 left-1/2 h-[22px] w-[76px] -translate-x-1/2 rounded-full bg-black"
+          className="absolute top-2.5 left-1/2 h-5.5 w-19 -translate-x-1/2 rounded-full bg-black"
           aria-hidden="true"
         />
       </div>
@@ -427,10 +427,10 @@ function SegmentTick({
   );
 
   return (
-    <span className="bg-border h-[3px] w-9 overflow-hidden rounded-full">
+    <span className="bg-border h-0.75 w-9 overflow-hidden rounded-full">
       <motion.span
         style={{ scaleX: fill, originX: 0 }}
-        className="bg-foreground block h-full w-full"
+        className="bg-foreground block size-full"
       />
     </span>
   );
@@ -450,7 +450,7 @@ export function AppShowcase(): ReactNode {
 
   return (
     <section id="how-it-works" className="scroll-mt-24 pb-24 sm:pb-32">
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-360 px-5 sm:px-8 lg:px-10">
         <SectionHeading
           title="From your brief to your publishing calendar"
           description="A repeatable workflow for the work between having an idea and putting it in front of your audience."
@@ -460,8 +460,8 @@ export function AppShowcase(): ReactNode {
       {pinned ? (
         <div ref={wrapperRef} className="relative h-[420svh]">
           <div className="sticky top-0 flex h-svh items-center overflow-hidden">
-            <div className="mx-auto grid w-full max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center gap-x-16 px-10">
-              <div className="relative h-[340px]">
+            <div className="mx-auto grid w-full max-w-360 grid-cols-[1fr_auto_1fr] items-center gap-x-16 px-10">
+              <div className="relative h-85">
                 {STEPS.map((step, i) => (
                   <StepText
                     key={step.title}
@@ -499,7 +499,7 @@ export function AppShowcase(): ReactNode {
                 </div>
               </div>
 
-              <div className="relative h-[340px]">
+              <div className="relative h-85">
                 {ASIDES.map((aside, i) => (
                   <StepAside
                     key={STEPS[i]?.title}
@@ -514,7 +514,7 @@ export function AppShowcase(): ReactNode {
           </div>
         </div>
       ) : (
-        <div className="mx-auto mt-14 flex max-w-[1440px] flex-col gap-16 px-5 sm:px-8 lg:px-10">
+        <div className="mx-auto mt-14 flex max-w-360 flex-col gap-16 px-5 sm:px-8 lg:px-10">
           <div className="flex justify-center">
             <PhoneFrame>
               <div className="absolute inset-0">{SCREENS[2]}</div>

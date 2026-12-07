@@ -80,6 +80,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Design-system lint
+        # outtrue's rules through Oxlint. oxlint.config.mts applies the
+        # baseline of violations that predate the rules, so only new ones
+        # fail; it needs Node 22.18 or later, which setup-node's "22" gives.
+        run: npm run lint:ds
+
       - name: Next build (compile-only gate)
         # Clerk's static prerender hard-requires a valid publishable key,
         # which we deliberately don't ship in CI. We DO want to catch real

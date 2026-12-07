@@ -382,10 +382,10 @@ function NicheCard({
               <Button
                 variant="ghost"
                 size="icon"
-                className="-mr-2 h-8 w-8"
+                className="-mr-2 size-8"
                 aria-label={`More options for ${niche.title}`}
               >
-                <MoreHorizontal className="h-4 w-4" />
+                <MoreHorizontal className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

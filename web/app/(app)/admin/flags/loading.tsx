@@ -16,7 +16,7 @@ export default function FlagsLoading() {
         <Skeleton className="h-4 w-72" />
       </div>
 
-      <Card className="min-w-[720px]">
+      <Card className="min-w-180">
         <CardContent className="space-y-3 py-5">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="flex items-center gap-4">

@@ -125,7 +125,7 @@ export function ApprovalsClient({
                         {adActionLabel(a.action)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="py-3 text-sm font-medium max-w-[360px]">
+                    <TableCell className="py-3 text-sm font-medium max-w-90">
                       <span className="block truncate">{a.summary}</span>
                       {a.campaign_id && (
                         <Link

@@ -370,7 +370,7 @@ export function HeadshotsClient({
                         src={u.preview}
                         alt={u.name}
                         className={cn(
-                          "h-full w-full object-cover",
+                          "size-full object-cover",
                           u.status !== "ready" && "opacity-50",
                         )}
                       />
@@ -611,7 +611,7 @@ export function HeadshotsClient({
                         </Link>
                         {b.subject_notes ? (
                           <p
-                            className="max-w-[280px] truncate text-xs text-muted-foreground"
+                            className="max-w-70 truncate text-xs text-muted-foreground"
                             title={b.subject_notes}
                           >
                             {b.subject_notes}

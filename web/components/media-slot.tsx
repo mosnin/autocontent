@@ -40,7 +40,7 @@ function PlaceholderScene({
   return (
     <div
       aria-label={`Image placeholder: ${label}`}
-      className="relative flex h-full w-full items-center justify-center bg-zinc-100"
+      className="relative flex size-full items-center justify-center bg-zinc-100"
       role="img"
     >
       {showChip ? (
@@ -75,13 +75,13 @@ export function MediaSlot({
   const entry = data?.slots?.[id];
 
   return (
-    <div className={cn("relative h-full w-full overflow-hidden", className)}>
+    <div className={cn("relative size-full overflow-hidden", className)}>
       {entry ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           alt={alt ?? slot?.label ?? id}
           className={cn(
-            "h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]",
+            "size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]",
             imgClassName,
           )}
           src={mediaFileUrl(id, entry.updatedAt)}

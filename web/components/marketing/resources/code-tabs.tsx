@@ -264,7 +264,7 @@ export function CodeTabs() {
             <p className="mt-4 flex max-w-2xl items-start gap-2.5 text-sm leading-relaxed text-muted-foreground">
               <span
                 aria-hidden
-                className="mt-[7px] size-1.5 shrink-0 rounded-full bg-amber-500"
+                className="mt-1.75 size-1.5 shrink-0 rounded-full bg-amber-500"
               />
               {surface.note}
             </p>

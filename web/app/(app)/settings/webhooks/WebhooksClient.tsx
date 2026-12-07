@@ -587,11 +587,11 @@ function EndpointCard({
           <Button
             size="icon"
             variant="ghost"
-            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+            className="size-8 text-muted-foreground hover:text-destructive"
             onClick={() => onDelete(endpoint)}
             aria-label={`Delete endpoint ${endpoint.url}`}
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            <Trash2 className="size-4" aria-hidden="true" />
           </Button>
         </div>
       </div>

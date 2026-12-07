@@ -42,7 +42,7 @@ function ShowcaseVideo({
   return (
     <video
       ref={videoRef}
-      className="h-full w-full object-cover"
+      className="size-full object-cover"
       src={VIDEO_SRC}
       poster={VIDEO_POSTER}
       muted

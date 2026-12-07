@@ -100,7 +100,7 @@ export function MarketingFooter() {
             <Link className="flex items-center gap-2" href="/">
               <svg
                 aria-hidden
-                className="size-[18px] text-foreground"
+                className="size-4.5 text-foreground"
                 fill="none"
                 stroke="currentColor"
                 strokeLinecap="round"

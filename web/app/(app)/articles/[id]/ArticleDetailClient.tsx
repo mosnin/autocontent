@@ -352,7 +352,7 @@ function HeroImageCard({ articleId, alt }: { articleId: string; alt: string | nu
           <img
             src={src}
             alt={alt ?? "Generated hero image for this article"}
-            className="h-full w-full object-cover"
+            className="size-full object-cover"
             loading="lazy"
             onError={() => setErrored(true)}
           />

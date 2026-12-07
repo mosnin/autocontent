@@ -408,11 +408,11 @@ export function JobDetailClient({
             </CardHeader>
             <CardContent>
               {videoPath ? (
-                <div className="mx-auto aspect-[9/16] w-full max-w-[360px] overflow-hidden rounded-lg border bg-black">
+                <div className="mx-auto aspect-[9/16] w-full max-w-90 overflow-hidden rounded-lg border bg-black">
                   <video
                     controls
                     preload="metadata"
-                    className="h-full w-full object-contain"
+                    className="size-full object-contain"
                     src={videoPath}
                   >
                     Your browser doesn&apos;t support the video tag.

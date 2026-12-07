@@ -72,7 +72,7 @@ export default function ApiPage() {
         <Reveal className="mt-10" delay={0.15}>
           <div className="aspect-[21/9] overflow-hidden rounded-[2rem] border border-border">
             <TaggedPlaceholder
-              className="h-full w-full"
+              className="size-full"
               kind="illustration"
               label="Agent surfaces - API, SDK, CLI, MCP map"
               tone="slate"
@@ -84,7 +84,7 @@ export default function ApiPage() {
       {/* PAT auth */}
       <section aria-label="Authentication" className="px-4 py-6 md:px-6">
         <GradientScene
-          className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
+          className="mx-auto max-w-352 rounded-[2.5rem] border border-border"
           variant="pearl"
         >
           <div className="mx-auto max-w-6xl px-6 py-24 md:py-32">

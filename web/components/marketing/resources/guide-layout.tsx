@@ -132,7 +132,7 @@ export function GuideLayout({
 
   return (
     <article className="px-4 pt-24 md:px-6 md:pt-28">
-      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
+      <div className="mx-auto max-w-352 rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
         <div className="mx-auto max-w-5xl px-6 py-16 md:py-24">
           {/* Header */}
           <header className="max-w-2xl">

@@ -18,7 +18,7 @@ export default function LegalLayout({
           color: "var(--surface-foreground)",
         }}
       >
-        <div className="mx-auto max-w-[1440px]">
+        <div className="mx-auto max-w-360">
           <p className="text-[11px] font-medium tracking-wider uppercase opacity-60">
             Legal
           </p>
@@ -33,7 +33,7 @@ export default function LegalLayout({
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[1440px] px-5 py-16 sm:px-8 lg:px-10">
+      <div className="mx-auto w-full max-w-360 px-5 py-16 sm:px-8 lg:px-10">
         <div className="grid gap-12 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-20">
           <aside className="lg:sticky lg:top-28 lg:self-start">
             <p className="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">

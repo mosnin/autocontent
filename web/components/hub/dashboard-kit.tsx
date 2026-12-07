@@ -154,7 +154,7 @@ export function BannerCard({
           className="flex-1 overflow-hidden rounded-2xl border border-border/60"
           style={{ background: MEDIA_TONES[tone ?? "slate"] }}
         >
-          <div className="h-full w-full transition-transform duration-500 group-hover:scale-[1.02]">
+          <div className="size-full transition-transform duration-500 group-hover:scale-[1.02]">
             {media}
           </div>
         </div>
@@ -204,7 +204,7 @@ export function MediaCard({
           className="flex-1 overflow-hidden rounded-xl border border-border/60"
           style={{ background: MEDIA_TONES[tone ?? "slate"] }}
         >
-          <div className="h-full w-full transition-transform duration-500 group-hover:scale-[1.02]">
+          <div className="size-full transition-transform duration-500 group-hover:scale-[1.02]">
             {media}
           </div>
         </div>

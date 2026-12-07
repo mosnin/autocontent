@@ -340,7 +340,7 @@ export function QueueClient({
           const job = row.original;
           const hook = job.script?.idea?.hook;
           return (
-            <div className="flex flex-col min-w-[200px] max-w-[360px]">
+            <div className="flex flex-col min-w-50 max-w-90">
               <Link
                 href={`/queue/${job.id}`}
                 className="text-sm font-medium truncate hover:underline"
@@ -362,7 +362,7 @@ export function QueueClient({
           />
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground truncate max-w-[200px] inline-block align-middle">
+          <span className="text-sm text-muted-foreground truncate max-w-50 inline-block align-middle">
             {nicheTitles[row.original.niche_id] ?? "-"}
           </span>
         ),
@@ -593,7 +593,7 @@ export function QueueClient({
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline">Rows per page</span>
               <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-                <SelectTrigger className="h-8 w-[70px]">
+                <SelectTrigger className="h-8 w-17.5">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

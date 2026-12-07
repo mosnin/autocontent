@@ -62,7 +62,7 @@ export function FeatureHero({
   return (
     <section
       aria-label="Introduction"
-      className="mx-auto max-w-[1440px] px-5 pt-28 sm:px-8 sm:pt-32 lg:px-10"
+      className="mx-auto max-w-360 px-5 pt-28 sm:px-8 sm:pt-32 lg:px-10"
     >
       <div
         className={cn(

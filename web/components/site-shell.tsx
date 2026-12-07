@@ -54,7 +54,7 @@ export function SiteShell({
         <div className="flex h-svh min-w-0 flex-1 flex-col bg-background">
           <SquareHeader />
           <main className="min-h-0 w-full flex-1 overflow-auto" id="main-content">
-            <div className="mx-auto w-full max-w-[1440px] px-5 pb-16 pt-8 sm:px-8 lg:px-10">
+            <div className="mx-auto w-full max-w-360 px-5 pb-16 pt-8 sm:px-8 lg:px-10">
               {children}
             </div>
           </main>

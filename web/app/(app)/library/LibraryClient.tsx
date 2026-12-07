@@ -431,11 +431,11 @@ function CompositionList({ compositions }: { compositions: Composition[] }) {
           {compositions.map((c) => (
             <TableRow key={c.id} className="border-b last:border-0 hover:bg-muted/30">
               <TableCell className="py-3">
-                <p className="line-clamp-1 text-sm font-medium max-w-[220px]">
+                <p className="line-clamp-1 text-sm font-medium max-w-55">
                   {c.title || `Remix ${c.id.slice(0, 8)}`}
                 </p>
                 {c.error && (
-                  <p className="pt-1 text-xs text-destructive line-clamp-1 max-w-[220px]">{c.error}</p>
+                  <p className="pt-1 text-xs text-destructive line-clamp-1 max-w-55">{c.error}</p>
                 )}
               </TableCell>
               <TableCell className="py-3 text-sm text-muted-foreground">

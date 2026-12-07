@@ -83,7 +83,7 @@ export function UseCaseHero({
   return (
     <section
       aria-label="Introduction"
-      className="mx-auto max-w-[1440px] px-5 pt-28 sm:px-8 sm:pt-32 lg:px-10"
+      className="mx-auto max-w-360 px-5 pt-28 sm:px-8 sm:pt-32 lg:px-10"
     >
       <div className="mx-auto max-w-3xl py-16 text-center md:py-24">
         <FadeUp delay={0.1}>
@@ -111,7 +111,7 @@ export function UseCaseHero({
           <FadeUp className="mt-14" delay={0.55}>
             <div className="mx-auto aspect-[16/8] w-full overflow-hidden rounded-3xl border border-border">
               <TaggedPlaceholder
-                className="h-full w-full"
+                className="size-full"
                 kind="image"
                 label={placeholderLabel}
                 tone={placeholderTone}
@@ -186,7 +186,7 @@ export function StepsBand({
 }) {
   return (
     <section aria-label="With marketer.sh" className="px-4 py-6 md:px-6">
-      <div className="border-border bg-muted mx-auto max-w-[88rem] rounded-[2.5rem] border">
+      <div className="border-border bg-muted mx-auto max-w-352 rounded-[2.5rem] border">
         <div className="mx-auto max-w-6xl px-6 py-24 md:py-32">
           <Reveal className="max-w-2xl">
             <Kicker>With marketer.sh</Kicker>
@@ -245,7 +245,7 @@ export function MockBand({
   return (
     <section aria-label="Product moment" className="px-4 py-6 md:px-6">
       <UseCaseScene
-        className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
+        className="mx-auto max-w-352 rounded-[2.5rem] border border-border"
         name={scene}
       >
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-6 py-24 md:py-32 lg:grid-cols-2">

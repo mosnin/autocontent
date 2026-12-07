@@ -550,7 +550,7 @@ export function EditNicheForm({ niche }: { niche: Niche }) {
                   name="brief_mechanisms"
                   value={m}
                   defaultChecked={brief.hooks.preferred_mechanisms.includes(m)}
-                  className="h-4 w-4 rounded border-input accent-primary"
+                  className="size-4 rounded border-input accent-primary"
                 />
                 {m.replace(/_/g, " ")}
               </label>
@@ -675,7 +675,7 @@ export function EditNicheForm({ niche }: { niche: Niche }) {
         <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input type="checkbox" name="brief_caption_uppercase"
             defaultChecked={brief.audio.caption_style.uppercase}
-            className="h-4 w-4 rounded border-input accent-primary" />
+            className="size-4 rounded border-input accent-primary" />
           ALL-CAPS captions
         </label>
 
@@ -758,7 +758,7 @@ export function EditNicheForm({ niche }: { niche: Niche }) {
                   name="platforms"
                   value={p}
                   defaultChecked={niche.platforms.includes(p)}
-                  className="h-4 w-4 rounded border-input accent-primary"
+                  className="size-4 rounded border-input accent-primary"
                 />
                 {platformLabel(p)}
               </label>

@@ -52,19 +52,19 @@ export function RecentJobsTable({ jobs }: { jobs: Job[] }) {
     <Table>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className="h-9 w-[150px] text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <TableHead className="h-9 w-37.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Status
           </TableHead>
-          <TableHead className="h-9 w-[110px] text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <TableHead className="h-9 w-27.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Video
           </TableHead>
-          <TableHead className="h-9 w-[120px] text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <TableHead className="h-9 w-30 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Platform
           </TableHead>
           <TableHead className="h-9 text-right text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Created
           </TableHead>
-          <TableHead className="h-9 w-[40px]" />
+          <TableHead className="h-9 w-10" />
         </TableRow>
       </TableHeader>
       <TableBody>

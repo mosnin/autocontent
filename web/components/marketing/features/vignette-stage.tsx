@@ -29,7 +29,7 @@ export function VignetteStage({
         className,
       )}
     >
-      <div className="w-full max-w-[400px]">{children}</div>
+      <div className="w-full max-w-100">{children}</div>
     </div>
   );
 }

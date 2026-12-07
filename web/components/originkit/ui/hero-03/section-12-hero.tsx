@@ -28,7 +28,7 @@ export const Section12Hero = () => {
       aria-label="marketer.sh - marketing that runs itself"
       className="relative isolate w-full overflow-hidden bg-[#fffbe1]"
     >
-      <div className="relative mx-auto flex h-screen w-full max-w-[1600px] flex-col wide-lg:max-w-none">
+      <div className="relative mx-auto flex h-screen w-full max-w-400 flex-col wide-lg:max-w-none">
         <PerspectiveBackground />
 
         <div className="pointer-events-none relative z-20 flex flex-1 flex-col items-center justify-center px-4 pb-12 pt-6 ipad:px-12 desktop-sm:px-6 desktop-sm:pb-20 desktop-sm:pt-6">

@@ -284,7 +284,7 @@ export function CalendarClient({
           <SortableHeader label="Date & time" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} />
         ),
         cell: ({ row }) => (
-          <div className="flex flex-col min-w-[160px]">
+          <div className="flex flex-col min-w-40">
             <Link
               href={itemHref(row.original)}
               className="text-sm font-medium truncate hover:underline"
@@ -309,7 +309,7 @@ export function CalendarClient({
           <SortableHeader label="Channel" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} />
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground truncate max-w-[200px] inline-block align-middle">
+          <span className="text-sm text-muted-foreground truncate max-w-50 inline-block align-middle">
             {nicheTitles[row.original.niche_id] ?? "-"}
           </span>
         ),
@@ -509,7 +509,7 @@ export function CalendarClient({
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline">Rows per page</span>
               <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-                <SelectTrigger className="h-8 w-[70px]">
+                <SelectTrigger className="h-8 w-17.5">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

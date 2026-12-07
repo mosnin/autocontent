@@ -150,7 +150,7 @@ export function CampaignsTable({
           </Button>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center gap-2 min-w-[160px]">
+          <div className="flex items-center gap-2 min-w-40">
             <Avatar className="size-6 shrink-0">
               <AvatarImage src={`https://api.dicebear.com/9.x/glass/svg?seed=${row.original.id}`} />
               <AvatarFallback className="text-xs">{row.original.name[0]}</AvatarFallback>
@@ -209,7 +209,7 @@ export function CampaignsTable({
           </Button>
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground max-w-[280px] truncate inline-block align-middle">
+          <span className="text-sm text-muted-foreground max-w-70 truncate inline-block align-middle">
             {row.original.objective || "-"}
           </span>
         ),
@@ -347,7 +347,7 @@ export function CampaignsTable({
           <div className="flex items-center gap-2">
             <span className="hidden sm:inline">Rows per page</span>
             <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-              <SelectTrigger className="h-8 w-[70px]">
+              <SelectTrigger className="h-8 w-17.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

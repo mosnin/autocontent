@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "lint:ds": "oxlint",
+    "lint:ds:baseline": "OUTTRUE_BASELINE=off oxlint -f json | outtrue-baseline lint/design-system-baseline.json",
     "test": "tsx --test tests/*.test.ts",
     "test:website": "node website-checks.cjs",
     "capture:website": "node website-review.cjs"
@@ -65,6 +67,8 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.185.4",
+    "outtrue": "0.7.0",
+    "oxlint": "1.97.0",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0"

@@ -36,7 +36,7 @@ function wrap(min: number, max: number, value: number): number {
 
 function ShotCard({ shot }: { shot: Shot }): ReactNode {
   return (
-    <figure className="mr-5 w-[240px] shrink-0 sm:w-[300px]">
+    <figure className="mr-5 w-60 shrink-0 sm:w-75">
       <div className="overflow-hidden rounded-2xl">
         <Image
           src={shot.src}
@@ -121,7 +121,7 @@ export function Gallery(): ReactNode {
       id="gallery"
       className="scroll-mt-24 overflow-hidden pb-24 sm:pb-32"
     >
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-360 px-5 sm:px-8 lg:px-10">
         <SectionHeading
           title="Explore the campaign collection"
           description="Original illustrative artwork for the Marketer website. Explore the visual direction and creative prompts."

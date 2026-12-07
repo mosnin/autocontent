@@ -55,7 +55,7 @@ export default async function RevenueConversionsPage() {
           >
             {rows.map((c) => (
               <Row key={c.id}>
-                <Cell className="min-w-[8rem] max-w-[14rem] whitespace-normal">
+                <Cell className="min-w-32 max-w-56 whitespace-normal">
                   {c.payload_preview.outcome_ref ? (
                     <RecordLink urn={c.payload_preview.outcome_ref} className="block break-words font-medium">
                       {c.outcome_title || "Untitled deal"}

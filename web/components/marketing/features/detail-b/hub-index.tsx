@@ -45,7 +45,7 @@ const SERVICES: Service[] = [
 
 export function FeatureIndex() {
   return (
-    <section className="mx-auto max-w-[1440px] px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10">
+    <section className="mx-auto max-w-360 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10">
       <SectionHeading
         description="Three products. One login, one ledger, one prepaid balance."
         title="The business"
@@ -79,7 +79,7 @@ export function FeatureIndex() {
 
 export function SharedSpine() {
   return (
-    <section className="mx-auto max-w-[1440px] px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10">
+    <section className="mx-auto max-w-360 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10">
       <SectionHeading
         description="Content and SEO share a cap, a review gate, and a prepaid balance. Turning on another line does not add a subscription."
         title="One system underneath"
@@ -118,7 +118,7 @@ export function SharedSpine() {
 
 export function HubStats() {
   return (
-    <section className="mx-auto max-w-[1440px] px-5 pb-16 sm:px-8 lg:px-10">
+    <section className="mx-auto max-w-360 px-5 pb-16 sm:px-8 lg:px-10">
       <dl className="border-border grid gap-6 rounded-3xl border px-8 py-10 sm:grid-cols-3">
         {[
           { value: "3", label: "services: content, SEO, ads" },

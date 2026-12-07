@@ -218,7 +218,7 @@ export function CampaignsClient({
         cell: ({ row }) => (
           <Link
             href={`/ads/campaigns/${row.original.id}`}
-            className="text-sm font-medium truncate hover:underline min-w-[160px] inline-block align-middle"
+            className="text-sm font-medium truncate hover:underline min-w-40 inline-block align-middle"
           >
             {row.original.name}
           </Link>
@@ -249,7 +249,7 @@ export function CampaignsClient({
           />
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground capitalize truncate max-w-[180px] inline-block align-middle">
+          <span className="text-sm text-muted-foreground capitalize truncate max-w-45 inline-block align-middle">
             {accountLabel[row.original.ad_account_id] ?? "-"}
           </span>
         ),
@@ -279,7 +279,7 @@ export function CampaignsClient({
           />
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground capitalize max-w-[200px] truncate inline-block align-middle">
+          <span className="text-sm text-muted-foreground capitalize max-w-50 truncate inline-block align-middle">
             {row.original.objective || "-"}
           </span>
         ),
@@ -442,7 +442,7 @@ export function CampaignsClient({
               <div className="flex items-center gap-2">
                 <span className="hidden sm:inline">Rows per page</span>
                 <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-                  <SelectTrigger className="h-8 w-[70px]">
+                  <SelectTrigger className="h-8 w-17.5">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

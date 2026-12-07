@@ -289,7 +289,7 @@ export function PostComposer({
             name="timezone"
             value={timezone}
             onChange={(e) => setTimezone(e.target.value)}
-            className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {zones.map((z) => (
               <option key={z} value={z}>

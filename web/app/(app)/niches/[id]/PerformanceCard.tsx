@@ -100,8 +100,8 @@ function CustomScatterTooltip({
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (
-    <div className="grid min-w-[8rem] gap-1 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl">
-      <div className="font-medium truncate max-w-[160px]">{d.hook ?? d.job_id.slice(0, 8)}</div>
+    <div className="grid min-w-32 gap-1 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl">
+      <div className="font-medium truncate max-w-40">{d.hook ?? d.job_id.slice(0, 8)}</div>
       <div className="text-muted-foreground">Views: {formatViews(d.y)}</div>
       <div className="text-muted-foreground">Cost: ${d.x.toFixed(4)}</div>
     </div>
@@ -222,7 +222,7 @@ export function PerformanceCard({ performance }: Props) {
 
   function SortHeader({ k, label }: { k: SortKey; label: string }) {
     return (
-      <TableHead className="w-[90px] text-right" aria-sort={ariaSort(k)}>
+      <TableHead className="w-22.5 text-right" aria-sort={ariaSort(k)}>
         <button
           type="button"
           onClick={() => toggleSort(k)}
@@ -308,11 +308,11 @@ export function PerformanceCard({ performance }: Props) {
             </ChartContainer>
             <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-full bg-green-600" />
+                <span className="inline-block size-2 rounded-full bg-green-600" />
                 Done
               </span>
               <span className="flex items-center gap-1">
-                <span className="inline-block h-2 w-2 rounded-full bg-red-500" />
+                <span className="inline-block size-2 rounded-full bg-red-500" />
                 Failed
               </span>
             </div>
@@ -350,7 +350,7 @@ export function PerformanceCard({ performance }: Props) {
                       aria-label={"Open video"}
                       className="cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                     >
-                      <TableCell className="max-w-[180px]">
+                      <TableCell className="max-w-45">
                         {job.hook ? (
                           <UITooltip>
                             <TooltipTrigger asChild>

@@ -161,8 +161,8 @@ export function MonthlyViewsChart({
         </DropdownMenu>
       </div>
 
-      <div className="min-h-[220px]">
-        <ChartContainer config={chartConfig} className="h-[220px] w-full">
+      <div className="min-h-55">
+        <ChartContainer config={chartConfig} className="h-55 w-full">
           <AreaChart
             data={data}
             margin={{ top: 10, right: 10, left: 0, bottom: 0 }}

@@ -109,7 +109,7 @@ export function Integrations(): ReactNode {
       id="integrations"
       className="scroll-mt-24 pb-24 sm:pb-32"
     >
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-360 px-5 sm:px-8 lg:px-10">
         <SectionHeading
           align="center"
           title="Connect production to your publishing workflow"

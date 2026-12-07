@@ -5,7 +5,7 @@ export function PricingPlans() {
   return (
     <section
       id="monthly-plans"
-      className="mx-auto max-w-[1440px] scroll-mt-28 px-5 py-20 sm:px-8 lg:px-10"
+      className="mx-auto max-w-360 scroll-mt-28 px-5 py-20 sm:px-8 lg:px-10"
     >
       <div className="max-w-2xl">
         <h2 className="text-3xl font-medium tracking-tight sm:text-5xl">

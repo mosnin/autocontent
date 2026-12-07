@@ -94,7 +94,7 @@ export default function DocsPage() {
   return (
     <main>
       <section className="border-border border-b">
-        <div className="mx-auto max-w-[1440px] px-5 pt-28 pb-16 sm:px-8 sm:pt-36 lg:px-10">
+        <div className="mx-auto max-w-360 px-5 pt-28 pb-16 sm:px-8 sm:pt-36 lg:px-10">
           <p className="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">
             Documentation
           </p>
@@ -113,7 +113,7 @@ export default function DocsPage() {
           key={section.group}
           className="border-border border-b last:border-b-0"
         >
-          <div className="mx-auto grid max-w-[1440px] gap-8 px-5 py-12 sm:px-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-10">
+          <div className="mx-auto grid max-w-360 gap-8 px-5 py-12 sm:px-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-10">
             <h2 className="text-muted-foreground pt-2 text-[11px] font-medium tracking-wider uppercase">
               {section.group}
             </h2>

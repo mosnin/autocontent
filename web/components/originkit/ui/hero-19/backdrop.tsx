@@ -42,7 +42,7 @@ export const Backdrop = () => (
       aria-hidden
       src={asset("bg-shapes-tablet.png")}
       alt=""
-      className="pointer-events-none absolute top-0 left-0 z-0 hidden h-[710px] w-full max-w-none mix-blend-screen ipad:block desktop-sm:hidden"
+      className="pointer-events-none absolute top-0 left-0 z-0 hidden h-177.5 w-full max-w-none mix-blend-screen ipad:block desktop-sm:hidden"
     />
     {/* Desktop: ceiling lamp, then arcs, then grain - three stacked exports.
         These size against <main> (min-h-dvh), but the composition stage is

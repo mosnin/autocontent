@@ -71,7 +71,7 @@ export default async function RevenueRunPage({ params }: { params: Promise<{ id:
           >
             {run.result.rows.map((r) => (
               <Row key={`${r.campaign_urn}:${r.currency}`}>
-                <Cell className="min-w-[9rem] max-w-[16rem] whitespace-normal">
+                <Cell className="min-w-36 max-w-64 whitespace-normal">
                   <RecordLink urn={r.campaign_urn} className="block break-words font-medium">
                     {names[r.campaign_urn] || "Untitled campaign"}
                   </RecordLink>
