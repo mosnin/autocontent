@@ -32,7 +32,8 @@
     },
     "orgid": "org_acme",
     "actortype": "system",
-    "actorid": "scalar"
+    "actorid": "scalar",
+    "idempotencykey": "scalar_f67d94906a4e62c36c52b2bd0e0e692e7b91fe6f"
   },
   "won_without_amount": {
     "specversion": "1.0",
@@ -67,7 +68,8 @@
     },
     "orgid": "org_acme",
     "actortype": "system",
-    "actorid": "scalar"
+    "actorid": "scalar",
+    "idempotencykey": "scalar_2fafabd9891ed54c8822ab64d57d3c40ec95950f"
   },
   "lost": {
     "specversion": "1.0",
@@ -102,7 +104,8 @@
     },
     "orgid": "org_acme",
     "actortype": "system",
-    "actorid": "scalar"
+    "actorid": "scalar",
+    "idempotencykey": "scalar_861091d360b5a81133a703d1d6512acac43ba000"
   },
   "won_in_yen": {
     "specversion": "1.0",
@@ -137,6 +140,7 @@
     },
     "orgid": "org_acme",
     "actortype": "system",
-    "actorid": "scalar"
+    "actorid": "scalar",
+    "idempotencykey": "scalar_46aa9ff249ea40f383e827f11c57c4cedb0c3de3"
   }
 }
