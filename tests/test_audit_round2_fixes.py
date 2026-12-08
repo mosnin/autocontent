@@ -29,6 +29,28 @@ def _make_authed_client(monkeypatch) -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
+def _no_active_work(monkeypatch) -> None:
+    """No earlier piece is still in flight for any niche.
+
+    The runner skips a lane whose niche has active work, which it asks
+    Postgres; these tests are about budget projection and lane dispatch,
+    so every niche is idle.
+    """
+    from marketer.repos import articles as articles_repo
+    from marketer.repos import image_posts as image_posts_repo
+    from marketer.repos import jobs as jobs_repo
+
+    async def idle_video(niche_id, *, within_minutes=45):
+        return False
+
+    async def idle(niche_id):
+        return False
+
+    monkeypatch.setattr(jobs_repo, "has_active_for_niche", idle_video)
+    monkeypatch.setattr(image_posts_repo, "has_active_for_niche", idle)
+    monkeypatch.setattr(articles_repo, "has_active_for_niche", idle)
+
+
 def _make_admin_client(monkeypatch) -> TestClient:
     client = _make_authed_client(monkeypatch)
     from backend.auth import AdminCtx, require_admin
@@ -109,6 +131,7 @@ async def test_budget_headroom_projection_limits_spawns(monkeypatch):
     monkeypatch.setattr(campaigns_repo, "list_items", fake_items)
     monkeypatch.setattr(campaigns_repo, "work_counts", fake_counts)
     monkeypatch.setattr(niches_repo, "get", fake_niche)
+    _no_active_work(monkeypatch)
 
     spawned = []
 
@@ -162,6 +185,7 @@ async def test_campaign_runner_image_lane_dispatch(monkeypatch):
     monkeypatch.setattr(campaigns_repo, "list_items", fake_items)
     monkeypatch.setattr(campaigns_repo, "work_counts", fake_counts)
     monkeypatch.setattr(niches_repo, "get", fake_niche)
+    _no_active_work(monkeypatch)
 
     images = []
 
