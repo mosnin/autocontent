@@ -270,7 +270,6 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
               <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                 <Filter className="size-3" />
                 Filter
-                {hasActiveFilters && <span className="size-1.5 rounded-full bg-primary" />}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">

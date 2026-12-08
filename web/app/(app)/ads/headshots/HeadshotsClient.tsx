@@ -71,9 +71,6 @@ export function BatchStatusBadge({ status }: { status: HeadshotBatchStatus }) {
       variant="outline"
       className={cn("gap-1.5 font-mono text-xs", BATCH_TONE[status])}
     >
-      {status === "running" && (
-        <span aria-hidden className="size-2 animate-pulse rounded-full bg-brand" />
-      )}
       {status}
     </Badge>
   );

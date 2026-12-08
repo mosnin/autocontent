@@ -21,10 +21,7 @@ export function ProofList({
           className="flex items-start gap-3 text-[15px] leading-relaxed text-muted-foreground"
           key={item}
         >
-          <span
-            aria-hidden
-            className={cn("mt-2.25 size-1.5 shrink-0 rounded-full", warmDot)}
-          />
+
           <span>{item}</span>
         </li>
       ))}

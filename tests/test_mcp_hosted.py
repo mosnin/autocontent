@@ -126,6 +126,12 @@ def issuer(monkeypatch):
     async def membership_ended(*_a):
         return False
 
+    async def org_end(_org_id):
+        return None
+
+    async def agent_blocked(*_a):
+        return False
+
     async def person_in_org(user_id, org_id, _subject):
         return (user_id, org_id) == ("user_1", ORG["id"])
 
@@ -140,6 +146,8 @@ def issuer(monkeypatch):
 
     monkeypatch.setattr(admetos_repo, "user_for_subject", user_for_subject)
     monkeypatch.setattr(admetos_repo, "membership_ended", membership_ended)
+    monkeypatch.setattr(admetos_repo, "org_end", org_end)
+    monkeypatch.setattr(admetos_repo, "agent_blocked", agent_blocked)
     monkeypatch.setattr(admetos_repo, "person_in_org", person_in_org)
     monkeypatch.setattr(admetos_repo, "users_for_org", users_for_org)
     monkeypatch.setattr(users_repo, "get", get_user)

@@ -108,20 +108,6 @@ export default async function AdminOverviewPage() {
       <Card>
         <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm font-medium">
-            <span
-              aria-hidden
-              className={cn(
-                "relative flex size-2",
-                failRate >= 20 ? "" : "opacity-90",
-              )}
-            >
-              <span
-                className={cn(
-                  "relative inline-flex size-2 rounded-full",
-                  failRate >= 20 ? "bg-warning" : "bg-success",
-                )}
-              />
-            </span>
             Platform health
           </div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex sm:items-center sm:gap-8">

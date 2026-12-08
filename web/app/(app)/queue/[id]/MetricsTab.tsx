@@ -41,9 +41,7 @@ function fmtCompletion(r: string | null): string {
 function EmptyMetrics({ providerPostId }: { providerPostId: string | null }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-lg border border-border/60 bg-card/40 px-6 py-10 text-center">
-      <span aria-hidden className="relative flex size-2">
-        <span className="relative inline-flex size-2 rounded-full bg-brand" />
-      </span>
+
       <div className="space-y-1">
         <p className="text-sm font-medium">No engagement data yet</p>
         <p className="text-xs text-muted-foreground">

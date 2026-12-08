@@ -48,7 +48,7 @@ function KindChip({ kind }: { kind: CalendarItem["kind"] }) {
   const meta = KIND_META[kind];
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-      <span aria-hidden className={cn("size-1.5 rounded-full", meta.dot)} />
+
       {meta.label}
     </span>
   );
@@ -124,9 +124,6 @@ function DaySection({ group }: { group: DayGroup }) {
           id={headingId}
           className="flex items-center gap-2 text-sm font-semibold tracking-tight"
         >
-          {group.isToday && (
-            <span aria-hidden className="size-1.5 rounded-full bg-brand" />
-          )}
           {group.label}
         </h2>
         <span className="text-xs text-muted-foreground">{group.sub}</span>

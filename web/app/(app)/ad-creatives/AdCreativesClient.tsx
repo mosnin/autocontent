@@ -72,7 +72,6 @@ export function RunStatusBadge({ status }: { status: AdRunStatus }) {
   const live = status === "planning" || status === "rendering";
   return (
     <Badge variant="outline" className={cn("gap-1.5 font-mono text-xs", RUN_TONE[status])}>
-      {live && <span aria-hidden className="size-2 animate-pulse rounded-full bg-brand" />}
       {status}
     </Badge>
   );

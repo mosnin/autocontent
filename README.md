@@ -211,6 +211,15 @@ before. Apply migration 0042 first.
   0046) refuses any later sign-in, session or token. The work in the
   account is kept, and so is the Admetos link (ids only), so the person's
   other orgs' events still find it.
+- Membership changes apply newest first (migration 0048), whatever order
+  they arrive in: Accounts stamps `membershipVersion` on `member.removed`,
+  `member.role_changed` and `person.erased` and on a token's `org` claim,
+  and Marketer keeps the newest version it applied per (org, person) in
+  `admetos_membership_marks`, a row that outlives the membership. An older
+  change, or an unstamped one once a stamped change applied, is recorded,
+  audited with `stale: true` and ignored; an erasure applies whatever its
+  version. A sign-in or person token older than the mark is refused, and a
+  token never moves the mark.
 - Org and agent lifecycle (migration 0047, one exact-type subscription
   each, same endpoint): `installation.removed` for `marketer` ends the
   org's Admetos sessions and refuses its person and agent tokens until a

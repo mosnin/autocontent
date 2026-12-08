@@ -42,7 +42,6 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 
-
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -410,7 +409,6 @@ export function CalendarClient({
                 <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                   <Filter className="size-3" />
                   Filter
-                  {hasActiveFilters && <span className="size-1.5 rounded-full bg-primary" />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48">

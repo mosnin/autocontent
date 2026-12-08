@@ -168,18 +168,7 @@ function StatusBanner({
     >
       <CardContent className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <span aria-hidden className="relative flex size-2.5">
-            <span
-              className={cn(
-                "relative inline-flex size-2.5 rounded-full",
-                accent === "destructive"
-                  ? "bg-destructive"
-                  : accent === "warning"
-                    ? "bg-warning"
-                    : "bg-success",
-              )}
-            />
-          </span>
+
           <div>
             <p className="text-sm font-semibold">
               {attention ? "Attention needed" : "All systems operational"}

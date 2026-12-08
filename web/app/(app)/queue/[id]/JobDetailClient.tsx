@@ -232,13 +232,6 @@ function ReviewBar({
 
 // Recording-light pulse - reused verbatim from the design system for anything
 // "live" / in-progress.
-function RecordingDot() {
-  return (
-    <span aria-hidden className="relative flex size-2">
-      <span className="relative inline-flex size-2 rounded-full bg-brand" />
-    </span>
-  );
-}
 
 // `Script` is intentionally typed loosely - the manual mirror in
 // `web/lib/types.ts` only declares a tiny subset; the rest is shaped
@@ -342,7 +335,6 @@ export function JobDetailClient({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               {inProgress && (
                 <span className="inline-flex items-center gap-1.5 font-medium text-brand">
-                  <RecordingDot />
                   In progress - updates every {POLL_MS / 1000}s
                 </span>
               )}
@@ -433,7 +425,6 @@ export function JobDetailClient({
               ) : (
                 <div className="rounded-lg border border-brand/20 bg-card/40 p-4">
                   <div className="mb-3 flex items-center gap-2">
-                    <RecordingDot />
                     <span className="text-xs font-medium uppercase tracking-[0.2em] text-brand">
                       {job.status === "failed" ? "No render" : "Rendering"}
                     </span>

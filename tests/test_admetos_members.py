@@ -183,3 +183,52 @@ def test_a_missing_or_malformed_traceparent_starts_a_trace(monkeypatch):
     for bad in (None, "garbage", "00-00000000000000000000000000000000-00f067aa0ba902b7-01"):
         trace_id = contextvars.copy_context().run(admetos_bus.continue_trace, bad)
         assert len(trace_id) == 32 and trace_id != "4bf92f3577b34da6a3ce929d0e0e4736"
+
+
+# ---------------------------------------------------------- membership versions
+
+
+def test_the_version_is_carried_as_the_contracts_define_it():
+    e = _parse(_env("role_changed", data_membershipVersion=7))
+    assert e.membership_version == 7
+    assert e.detail()["membership_version"] == 7
+    for bad in (0, -1, 1.5, "7", None, True, 2**53):
+        assert _parse(_env("role_changed", data_membershipVersion=bad)).membership_version is None
+
+
+def test_the_org_claim_carries_the_version():
+    from marketer import admetos
+
+    org = {"id": "org_1", "slug": "acme", "name": "Acme", "role": "member"}
+    assert admetos.parse_org({**org, "membershipVersion": 4}).membership_version == 4
+    assert admetos.parse_org({**org, "membershipVersion": "4"}).membership_version is None
+    assert admetos.parse_org(org).membership_version is None
+
+
+def _replay(changes: list[tuple[str, int | None]]) -> tuple[str | None, int | None]:
+    """Stamped role changes against one mark, the way _admit_membership does."""
+    mark = role = None
+    for new_role, version in changes:
+        if not admetos_members.membership_change_applies(mark, version):
+            continue
+        if version is not None:
+            mark = version
+        role = new_role
+    return role, mark
+
+
+def test_two_role_changes_out_of_order_leave_the_newer():
+    assert _replay([("owner", 8), ("member", 7)]) == ("owner", 8)
+    assert _replay([("member", 7), ("owner", 8)]) == ("owner", 8)
+
+
+def test_an_unstamped_change_is_older_once_a_stamped_one_applied():
+    assert _replay([("owner", 3), ("member", None)]) == ("owner", 3)
+    assert _replay([("member", None), ("owner", 3)]) == ("owner", 3)
+
+
+def test_the_rule():
+    applies = admetos_members.membership_change_applies
+    assert applies(None, None) and applies(None, 1) and applies(5, 5) and applies(5, 6)
+    assert not applies(5, 4)
+    assert not applies(5, None)

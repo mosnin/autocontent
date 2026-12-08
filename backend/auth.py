@@ -250,7 +250,10 @@ async def _ctx_for_principal(principal: admetos.Principal, request: Request) -> 
             _consume_failure_token(request)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in to Marketer with Admetos first")
         # Admetos removed this person from the org after the token was issued.
-        if await admetos_repo.membership_ended(principal.org.id, principal.subject, principal.issued_at):
+        # Or the token predates the newest membership change applied for them.
+        if await admetos_repo.membership_ended(
+                principal.org.id, principal.subject, principal.issued_at,
+                principal.org.membership_version):
             _consume_failure_token(request)
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
         # The account is not recorded as a member of the token's org.

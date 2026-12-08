@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from ..admetos import AdmetosError, Identity
-from ..admetos_members import FORMER_MEMBER
+from ..admetos_members import FORMER_MEMBER, MEMBERSHIP_STALE, membership_change_applies
 from ..db import get_pool
 
 SESSION_PREFIX = "mks_"
@@ -123,6 +123,13 @@ async def sign_in(issuer: str, ident: Identity, *, now: datetime | None = None) 
             raise AdmetosError("org_deleted")
         if ended == "installation_removed":
             await conn.execute("delete from admetos_org_ends where org_id = $1", ident.org.id)
+
+        # A token older than the newest membership change Marketer applied
+        # for this person in this org (a removal, a demotion) signs nothing
+        # in; the transaction rolls back with it.
+        if not await _admit_membership(
+                conn, ident.org.id, ident.subject, ident.org.membership_version):
+            raise AdmetosError(MEMBERSHIP_STALE)
 
         # Marketer has no workspaces: the token's org is recorded on the user
         # and kept current on every sign-in. users.role (platform admin) is
@@ -291,17 +298,59 @@ async def person_in_org(user_id: str, org_id: str, subject: str) -> bool:
 AUDIT_ACTOR = "admetos:accounts"
 
 
-async def membership_ended(org_id: str, subject: str, issued_at: float | None) -> bool:
+async def membership_ended(
+    org_id: str, subject: str, issued_at: float | None, membership_version: int | None = None,
+) -> bool:
     """True when Admetos removed this person from this org at or after the
-    moment their token was issued."""
+    moment their token was issued, or the token predates the newest
+    membership change applied for them (read only: a token never moves the
+    mark)."""
+    pool = await get_pool()
+    mark = await pool.fetchval(
+        "select version from admetos_membership_marks where org_id = $1 and subject = $2",
+        org_id, subject,
+    )
+    if not membership_change_applies(mark, membership_version):
+        return True
     if issued_at is None:
         return False
-    pool = await get_pool()
     return bool(await pool.fetchval(
         """select true from admetos_member_removals
             where org_id = $1 and subject = $2 and removed_at >= to_timestamp($3)""",
         org_id, subject, issued_at,
     ))
+
+
+async def _admit_membership(conn, org_id: str, subject: str, version: int | None) -> bool:
+    """Whether a membership change stamped ``version`` applies, moving the
+    mark when it does. A transaction-scoped lock on the person orders two
+    changes for them, even before any mark exists. Call inside the
+    transaction that applies the change."""
+    await conn.execute(
+        "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+        f"admetos-membership|{org_id}|{subject}",
+    )
+    mark = await conn.fetchval(
+        "select version from admetos_membership_marks where org_id = $1 and subject = $2",
+        org_id, subject,
+    )
+    if not membership_change_applies(mark, version):
+        return False
+    if version is not None:
+        await conn.execute(
+            """insert into admetos_membership_marks (org_id, subject, version)
+               values ($1, $2, $3)
+               on conflict (org_id, subject) do update
+                   set version = excluded.version, updated_at = now()""",
+            org_id, subject, version,
+        )
+    return True
+
+
+async def _stale(conn, action: str, org_id: str, event_id: str, detail: dict) -> dict:
+    """An older membership change than one already applied: recorded, audited, ignored."""
+    await _audit(conn, action, None, {**detail, "event_id": event_id, "stale": True})
+    return {"user_id": None, "stale": True}
 
 
 async def _claim_event(conn, org_id: str, event_id: str, event_type: str) -> bool:
@@ -327,7 +376,7 @@ async def _audit(
 
 async def apply_member_removed(
     issuer: str, *, org_id: str, subject: str, event_id: str, event_type: str,
-    removed_at: datetime, detail: dict,
+    removed_at: datetime, detail: dict, membership_version: int | None = None,
 ) -> dict | None:
     """End a removed person's access through this org. None when the event
     was already applied.
@@ -341,6 +390,9 @@ async def apply_member_removed(
     async with pool.acquire() as conn, conn.transaction():
         if not await _claim_event(conn, org_id, event_id, event_type):
             return None
+        # Newest first: the mark moves even when Marketer does not know the person.
+        if not await _admit_membership(conn, org_id, subject, membership_version):
+            return await _stale(conn, "admetos.member.removed", org_id, event_id, detail)
         await conn.execute(
             """insert into admetos_member_removals (org_id, subject, removed_at)
                values ($1, $2, $3)
@@ -365,7 +417,7 @@ async def apply_member_removed(
 
 async def apply_member_role_changed(
     issuer: str, *, org_id: str, subject: str, event_id: str, event_type: str,
-    role: str, detail: dict,
+    role: str, detail: dict, membership_version: int | None = None,
 ) -> dict | None:
     """Record a person's new org role on the account that mirrors it. Only
     an account still mapped to this org changes; none is mapped or created.
@@ -375,6 +427,8 @@ async def apply_member_role_changed(
     async with pool.acquire() as conn, conn.transaction():
         if not await _claim_event(conn, org_id, event_id, event_type):
             return None
+        if not await _admit_membership(conn, org_id, subject, membership_version):
+            return await _stale(conn, "admetos.member.role_changed", org_id, event_id, detail)
         user_id = await conn.fetchval(
             "select user_id from admetos_identities where issuer = $1 and subject = $2",
             issuer, subject,
@@ -434,6 +488,7 @@ async def _end_org_access(conn, issuer: str, user_id: str, subject: str, org_id:
 
 async def apply_person_erased(
     issuer: str, *, org_id: str, subject: str, event_id: str, event_type: str, detail: dict,
+    membership_version: int | None = None,
 ) -> dict | None:
     """The person deleted their Admetos account (ADR 0020). None when the
     event was already applied.
@@ -452,6 +507,8 @@ async def apply_person_erased(
     async with pool.acquire() as conn, conn.transaction():
         if not await _claim_event(conn, org_id, event_id, event_type):
             return None
+        # An erasure applies whatever its version; a newer one still moves the mark.
+        await _admit_membership(conn, org_id, subject, membership_version)
         # Every token for this org issued until now is refused, whatever arrives later.
         await conn.execute(
             """insert into admetos_member_removals (org_id, subject, removed_at)

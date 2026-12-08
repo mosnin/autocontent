@@ -86,7 +86,7 @@ function Step({
   }
   return (
     <li className="relative text-xs" title={s.kind === "outcome" || s.kind === "identity" ? undefined : s.ref}>
-      <span aria-hidden className="absolute -left-[1.3rem] top-1 size-2 rounded-full border bg-background" />
+
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-medium text-foreground">
           {STEP_LABEL[s.kind]}

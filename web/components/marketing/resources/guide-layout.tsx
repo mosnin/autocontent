@@ -46,10 +46,7 @@ export function GuideList({ items }: { items: React.ReactNode[] }) {
           className="flex gap-3 text-[16px] leading-[1.7] text-muted-foreground md:text-[17px]"
           key={i}
         >
-          <span
-            aria-hidden
-            className="mt-[0.65em] size-1.5 shrink-0 rounded-full bg-foreground/30"
-          />
+
           <span>{item}</span>
         </li>
       ))}

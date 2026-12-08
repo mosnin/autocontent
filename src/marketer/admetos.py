@@ -84,6 +84,8 @@ class Org:
     slug: str
     name: str
     role: str
+    # The token's place among membership changes (admetos_members.membership_change_applies).
+    membership_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -251,7 +253,14 @@ def parse_org(value: Any) -> Org:
         slug=fields["slug"][:64],
         name=fields["name"][:200],
         role=fields["role"],
+        membership_version=_membership_version(value.get("membershipVersion")),
     )
+
+
+def _membership_version(value: Any) -> int | None:
+    from .admetos_members import read_membership_version  # noqa: PLC0415 - avoids an import cycle
+
+    return read_membership_version(value)
 
 
 async def verify_sign_in(
