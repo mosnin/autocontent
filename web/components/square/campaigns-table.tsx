@@ -148,7 +148,7 @@ export function CampaignsTable({
           </Button>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center gap-2 min-w-40">
+          <div className="flex min-w-40 max-w-96 items-center gap-2">
             <Avatar className="size-6 shrink-0">
               <AvatarImage src={`https://api.dicebear.com/9.x/glass/svg?seed=${row.original.id}`} />
               <AvatarFallback className="text-xs">{row.original.name[0]}</AvatarFallback>
