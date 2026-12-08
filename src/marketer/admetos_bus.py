@@ -321,10 +321,14 @@ def reset_token_cache() -> None:
     _tokens.clear()
 
 
-async def machine_token(cfg: BusConfig, org_id: str, scope: str, send: Send | None = None) -> str:
-    """A bus token for one org's installation of Marketer. Cached until 30
-    seconds before it expires (they live five minutes)."""
-    key = f"{cfg.issuer}|{cfg.client_id}|{org_id}|{scope}"
+async def machine_token(
+    cfg: BusConfig, org_id: str, scope: str, send: Send | None = None,
+    resource: str = EVENTS_AUDIENCE,
+) -> str:
+    """A machine token for one org's installation of Marketer, for the bus
+    (the default) or another shared audience such as research. Cached until
+    30 seconds before it expires (they live five minutes)."""
+    key = f"{cfg.issuer}|{cfg.client_id}|{org_id}|{resource}|{scope}"
     hit = _tokens.get(key)
     if hit and time.time() < hit[1] - TOKEN_REFRESH_MARGIN_S:
         return hit[0]
@@ -337,7 +341,7 @@ async def machine_token(cfg: BusConfig, org_id: str, scope: str, send: Send | No
             send, "POST", f"{cfg.issuer}/oauth2/token",
             headers={"authorization": f"Basic {basic}", "accept": "application/json"},
             data={"grant_type": "client_credentials", "org": org_id,
-                  "resource": EVENTS_AUDIENCE, "scope": scope},
+                  "resource": resource, "scope": scope},
         )
     except httpx.HTTPError as e:
         raise BusError(f"token endpoint unreachable: {type(e).__name__}") from e

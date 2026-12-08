@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -378,6 +379,33 @@ class MarketerClient:
     # The revenue-proof product. Money is integer minor units (cents) plus a
     # currency; subjects are opaque handles (a person URN or sha256:<hex>),
     # never a raw email or phone number.
+
+    # ---------------------------------------------- research (Admetos ADR 0033)
+
+    async def research_search(
+        self, objective: str, queries: list[str], *, mode: str = "advanced", max_results: int = 10,
+    ) -> dict:
+        """Web research with sources and a receipt, paid from the Admetos wallet."""
+        resp = await self._request("POST", "/api/v1/research/search", json={
+            "objective": objective, "queries": queries, "mode": mode, "max_results": max_results})
+        return resp.json()
+
+    async def catalog_search(self, query: str, limit: int = 10) -> dict:
+        resp = await self._request("GET", "/api/v1/research/catalog/search", params={"q": query, "limit": limit})
+        return resp.json()
+
+    async def catalog_describe(self, tool: str) -> dict:
+        resp = await self._request("GET", f"/api/v1/research/catalog/tools/{quote(tool, safe='')}")
+        return resp.json()
+
+    async def catalog_call(
+        self, tool: str, arguments: dict[str, Any] | None = None, *, max_cost_micros: int | None = None,
+    ) -> dict:
+        body: dict[str, Any] = {"tool": tool, "arguments": arguments or {}}
+        if max_cost_micros is not None:
+            body["max_cost_micros"] = max_cost_micros
+        resp = await self._request("POST", "/api/v1/research/catalog/call", json=body)
+        return resp.json()
 
     async def revenue_overview(self) -> dict:
         """Proven revenue by campaign from the latest attribution run, ledger

@@ -148,6 +148,13 @@ TOOL_POLICY: dict[str, ToolPolicy] = {
     "list_revenue_conversions": READ,
     "approve_revenue_conversion": DESTRUCTIVE,  # an approval is not withdrawn
     "revenue_audit": READ,
+    # Admetos research and the tool catalog (ADR 0033): paid from the
+    # workspace's Admetos wallet, never Marketer's credit; searching and
+    # describing the catalog are free.
+    "research_web": SPEND,
+    "catalog_search": READ,
+    "catalog_describe": READ,
+    "catalog_call": SPEND,
 }
 
 

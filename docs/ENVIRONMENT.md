@@ -81,6 +81,14 @@ refuses every delivery (503), the Accounts membership endpoint
 (`/api/v1/admetos/events`) answers 404, and nothing subscribes; see
 [`REVENUE.md`](REVENUE.md).
 
+Admetos research (Admetos ADR 0033) reads the unprefixed `RESEARCH_URL`
+beside the same three settings. With it, the MCP tools `research_web`,
+`catalog_search`, `catalog_describe` and `catalog_call` work, and trend
+research takes its sources from research before Exa. Marketer calls with a
+machine token for the account's org (scopes `research:read research:run
+catalog:call`), and research charges that org's Admetos wallet, not
+Marketer's credit. Unset, those tools answer 501 and trends use Exa.
+
 ---
 
 ## 3. Web app — 4

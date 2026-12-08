@@ -362,6 +362,11 @@ COVERAGE_MANIFEST: dict[RouteKey, Coverage] = {
     ("GET", "/api/v1/revenue/conversions"): Coverage("list_revenue_conversions", "list_revenue_conversions"),
     ("POST", "/api/v1/revenue/conversions/{conversion_id}/approve"): Coverage("approve_revenue_conversion", "approve_revenue_conversion"),
     ("GET", "/api/v1/revenue/audit"): Coverage("revenue_audit", "revenue_audit"),
+    # ---- Admetos research and the tool catalog (all routes covered) -------
+    ("POST", "/api/v1/research/search"): Coverage("research_search", "research_web"),
+    ("GET", "/api/v1/research/catalog/search"): Coverage("catalog_search", "catalog_search"),
+    ("GET", "/api/v1/research/catalog/tools/{tool}"): Coverage("catalog_describe", "catalog_describe"),
+    ("POST", "/api/v1/research/catalog/call"): Coverage("catalog_call", "catalog_call"),
 }
 
 # Routes with *partial* coverage: an SDK method exists (or, in principle, an

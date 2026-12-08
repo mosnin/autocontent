@@ -28,7 +28,7 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from . import mcp_policy
-from .mcp_tools import media, revenue
+from .mcp_tools import media, research, revenue
 from .models import (
     Job,
     JobStatus,
@@ -561,6 +561,7 @@ def build_server(
     # metered HTTP API (SpendContext, niche/global caps, prepaid credit).
     media.register(mcp, _client)
     revenue.register(mcp, _client)
+    research.register(mcp, _client)
 
     # ------------------------------------------------------------- resources
 
