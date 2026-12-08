@@ -78,7 +78,10 @@ The Ads product lets agents run **paid** advertising — real money leaving the
 user's payment method on the ad platform — so it is engineered around a strict,
 **fail-CLOSED** safety model (the inverse of the fail-open content pipelines).
 
-- **Integrations**: [Composio](https://composio.dev) for per-user OAuth to ad
+- **Integrations**: Admetos connections when configured (`ADMETOS_CONNECTIONS_URL`):
+  Google Ads and Meta Ads are connected once in Admetos Accounts and their
+  tools run through Admetos with a receipt per call; otherwise
+  [Composio](https://composio.dev) for per-user OAuth to ad
   platforms (Google Ads, Meta Ads) and agent tool access (OpenAI Agents SDK
   provider); [Inngest](https://www.inngest.com) for durable, checkpointed
   background workflows (metrics sync cron, optimization, budget scaling) served

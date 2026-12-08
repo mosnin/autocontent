@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # Admetos research (ADR 0033): web research with sources and the tool
     # catalog, paid from the org's Admetos wallet. Off when unset.
     admetos_research_url: str = Field("", validation_alias="RESEARCH_URL")
+    # Admetos connections (ADR 0035): Google Ads and Meta Ads connected once
+    # in Admetos Accounts and granted to Marketer there. With it, ads connect
+    # and run through Admetos for accounts linked to an org. Off when unset.
+    admetos_connections_url: str = Field("", validation_alias="ADMETOS_CONNECTIONS_URL")
     admetos_webhook_secret_key: str = Field("", validation_alias="ADMETOS_WEBHOOK_SECRET_KEY")
     # Where the bus delivers. Empty = <app_url>/api/v1/revenue/sources/scalar/events.
     admetos_events_webhook_url: str = Field("", validation_alias="ADMETOS_EVENTS_WEBHOOK_URL")

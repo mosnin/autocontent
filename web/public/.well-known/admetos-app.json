@@ -26,6 +26,8 @@
       "events:subscribe",
       "context:read",
       "context:write",
+      "connections:read",
+      "connections:use",
       "research:read",
       "research:run",
       "catalog:call"

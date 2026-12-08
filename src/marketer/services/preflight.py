@@ -298,6 +298,11 @@ def check_billing() -> CheckResult:
 def check_ads() -> CheckResult:
     if not settings.ads_enabled:
         return _ok("ads", "Ads product disabled.")
+    if not settings.composio_api_key and settings.admetos_connections_url.strip():
+        from .. import admetos_connections  # noqa: PLC0415
+
+        if admetos_connections.enabled():
+            return _ok("ads", "Ads connect through Admetos connections.")
     if not settings.composio_api_key:
         return _error(
             "ads",
