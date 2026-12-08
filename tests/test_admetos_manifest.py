@@ -51,6 +51,27 @@ def test_manifest_contract_refinements():
     person = {"openid", "profile", "email", "offline_access", "org:admin"}
     for s in auth["agents"]["scopes"]:
         assert s in auth["scopes"] and s not in person
+    # manifestProblems: the noun claim is a claim and only it, and claim
+    # events need it declared (ADR 0030). Marketer declares no objects.
+    objects = m.get("objects", [])
+    assert all((o["is"] == "claim") == (o["kind"] == "claim") for o in objects)
+    if any(p["type"].endswith((".claim.made", ".claim.graded")) for p in events["publishes"]):
+        assert any(o["kind"] == "claim" for o in objects)
+    # toolDeclarationProblems: facts named once; a read declares no reach or
+    # undo; an inverse or observer call is one of the app's own tools.
+    tools = {t["name"]: t for t in m.get("mcp", {}).get("tools", [])}
+    for t in tools.values():
+        names = [f["name"] for f in t.get("facts", [])]
+        assert len(set(names)) == len(names), t["name"]
+        if t["effect"] == "read":
+            assert "cardinality" not in t and "compensation" not in t, t["name"]
+        if "recipients" in t.get("cardinality", {}):
+            assert t["effect"] == "external", t["name"]
+        comp = t.get("compensation")
+        if isinstance(comp, dict):
+            assert tools.get(comp["tool"], {}).get("effect") in ("write", "destructive"), t["name"]
+        if "observe" in t:
+            assert tools.get(t["observe"]["tool"], {}).get("effect") == "read", t["name"]
 
 
 def test_manifest_matches_this_app():
