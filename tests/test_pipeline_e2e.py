@@ -74,7 +74,10 @@ def stage_log() -> list[str]:
 
 
 @pytest.fixture
-def stub_all(monkeypatch, tmp_path: Path, stage_log: list[str], passing_render_qa):
+def stub_all(
+    monkeypatch, tmp_path: Path, stage_log: list[str], passing_render_qa,
+    pipeline_without_postgres,
+):
     """Monkeypatch every external dependency `pipeline.run_job` reaches."""
     # --- DB layer ----------------------------------------------------------
     niche_holder = {"niche": _make_niche()}

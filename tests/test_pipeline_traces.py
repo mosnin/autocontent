@@ -106,7 +106,9 @@ def _make_script() -> Script:
 
 
 @pytest.fixture()
-def stub_pipeline(monkeypatch, tmp_path: Path, passing_render_qa):
+def stub_pipeline(
+    monkeypatch, tmp_path: Path, passing_render_qa, pipeline_without_postgres,
+):
     """Minimal stubs — same shape as test_pipeline_e2e, trimmed for brevity."""
     async def fake_niches_get(niche_id: Any, *, user_id: Any):
         return _make_niche()
@@ -150,20 +152,6 @@ def stub_pipeline(monkeypatch, tmp_path: Path, passing_render_qa):
             created_at=datetime.now(timezone.utc),
         )
     monkeypatch.setattr(_users_repo, "get", fake_users_get)
-
-    # niche_lock and user_lock take real pg advisory locks. In a unit test
-    # without Postgres, bypass them with no-op context managers.
-    from contextlib import asynccontextmanager
-
-    @asynccontextmanager
-    async def _fake_niche_lock(niche_id):
-        yield True
-    monkeypatch.setattr(pipeline, "niche_lock", _fake_niche_lock)
-
-    @asynccontextmanager
-    async def _fake_user_lock(user_id, *, max_parallel):
-        yield
-    monkeypatch.setattr(pipeline, "user_lock", _fake_user_lock)
 
     def fake_layout(path: str) -> Path:
         root = tmp_path / path

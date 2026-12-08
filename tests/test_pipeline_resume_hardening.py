@@ -83,7 +83,7 @@ def _make_niche(**overrides) -> Niche:
 
 
 @pytest.fixture
-def stub_env(monkeypatch, tmp_path: Path):
+def stub_env(monkeypatch, tmp_path: Path, pipeline_without_postgres):
     """Full pipeline stub, mirroring test_pipeline_lipsync.py's pattern.
 
     Every provider + repo the pipeline touches is stubbed; call counters
