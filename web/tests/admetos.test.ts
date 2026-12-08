@@ -129,7 +129,7 @@ test("an absolute URL on our own origin comes back as a path (OAuth consent)", (
 test("flow cookie: tampered, wrong key, or expired opens to nothing", async () => {
   const { flowCookie } = await begin();
   const [iv, ct] = flowCookie.split(".");
-  const flipped = `${iv}.${ct.slice(0, -2)}${ct.endsWith("A") ? "B" : "A"}${ct.slice(-1)}`;
+  const flipped = `${iv}.${ct.slice(0, -2)}${ct.at(-2) === "A" ? "B" : "A"}${ct.slice(-1)}`;
   assert.equal(await openFlow(flipped, config.clientSecret), null);
   assert.equal(await openFlow(flowCookie, "another-secret"), null);
   assert.equal(await openFlow("garbage", config.clientSecret), null);
