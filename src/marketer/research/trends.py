@@ -39,6 +39,7 @@ from pydantic import BaseModel, Field
 
 from agents import Agent
 
+from .. import admetos_research
 from ..articles import exa
 from ..config import settings
 from ..evals.script_checks import HOOK_MAX_WORDS
@@ -278,8 +279,20 @@ def _normalize(findings: TrendFindings) -> tuple[TrendFindings, list[str]]:
     return findings.model_copy(update={"angles": angles}), notes
 
 
-async def gather_sources(niche: Niche) -> tuple[list[dict], list[str]]:
-    """Run the niche's queries through Exa. Returns (pages, queries).
+async def _pages_for(query: str, org_id: str | None) -> list[dict]:
+    """One query's pages: Admetos research when the account has an org and
+    research is on (paid from the org's Admetos wallet), else Exa. A research
+    refusal or outage falls back to Exa rather than failing the report."""
+    if org_id and admetos_research.enabled():
+        try:
+            return await admetos_research.serp_pages(org_id, query, num_results=RESULTS_PER_QUERY)
+        except Exception as exc:  # noqa: BLE001 - research is one source; Exa is the other
+            log.warning("admetos research failed; falling back to exa", extra={"error": str(exc)})
+    return await exa.serp_pages(query, num_results=RESULTS_PER_QUERY)
+
+
+async def gather_sources(niche: Niche, org_id: str | None = None) -> tuple[list[dict], list[str]]:
+    """Run the niche's queries through Admetos research or Exa. Returns (pages, queries).
 
     Degrades to `[]` rather than raising: `exa.serp_pages` already
     swallows an unconfigured key and a vendor outage, and a trend report
@@ -288,7 +301,7 @@ async def gather_sources(niche: Niche) -> tuple[list[dict], list[str]]:
     queries = research_queries(niche)
     pages: list[dict] = []
     for query in queries:
-        pages.extend(await exa.serp_pages(query, num_results=RESULTS_PER_QUERY))
+        pages.extend(await _pages_for(query, org_id))
     return _dedupe_sources(pages)[:MAX_SOURCES], queries
 
 
@@ -297,6 +310,7 @@ async def research_trends(
     *,
     spend: SpendContext | None = None,
     recent_topics: list[str] | None = None,
+    org_id: str | None = None,
 ) -> TrendReport:
     """Produce one trend report for a niche (one metered LLM call)."""
     from ..agents.metered import run_metered
@@ -305,7 +319,7 @@ async def research_trends(
     # Exa is a paid research vendor. Refuse before gather_sources so an
     # in-process leftover cannot spend after HTTP 402 even when spend=None.
     raise_if_unbilled()
-    pages, queries = await gather_sources(niche)
+    pages, queries = await gather_sources(niche, org_id)
     grounded = bool(pages)
     if not grounded:
         log.info("trend research running ungrounded (no search results)")
@@ -376,7 +390,13 @@ async def run_trend_research(*, user_id: str, report_id: UUID) -> dict:
         recent = []
 
     try:
-        report = await research_trends(niche, spend=spend, recent_topics=recent)
+        org_id = await admetos_research.org_for_user(user_id) if admetos_research.enabled() else None
+    except Exception:  # noqa: BLE001 - research is optional; Exa still answers
+        log.warning("could not read the account's Admetos org for research")
+        org_id = None
+
+    try:
+        report = await research_trends(niche, spend=spend, recent_topics=recent, org_id=org_id)
     except Exception as exc:  # noqa: BLE001 — every failure must land on the row
         log.exception("trend research failed")
         return await reports_repo.fail(report_id, user_id=user_id, error=str(exc))

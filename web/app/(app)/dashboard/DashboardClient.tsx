@@ -5,7 +5,7 @@ import Link from "next/link";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { toastActionError } from "@/lib/errors";
-import { Coins, Eye, MoreHorizontal, Users, WalletMinimal } from "lucide-react";
+import { CoinMultiple, Eye, More, People, Wallet } from "@/components/jiggicons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -206,7 +206,7 @@ export function DashboardClient({ initial }: { initial: InitialData }) {
               {
                 key: "spent",
                 label: "Spent today",
-                icon: WalletMinimal,
+                icon: Wallet,
                 value: formatUsd(spent),
                 delta:
                   cap !== null
@@ -216,7 +216,7 @@ export function DashboardClient({ initial }: { initial: InitialData }) {
               {
                 key: "remaining",
                 label: "Cap remaining",
-                icon: Coins,
+                icon: CoinMultiple,
                 value: remaining !== null ? formatUsd(remaining) : "-",
                 delta:
                   cap !== null && cap > 0
@@ -229,7 +229,7 @@ export function DashboardClient({ initial }: { initial: InitialData }) {
               {
                 key: "niches",
                 label: "Active channels",
-                icon: Users,
+                icon: People,
                 value: String(nichesList.length),
                 delta: null,
               },
@@ -382,10 +382,10 @@ function NicheCard({
               <Button
                 variant="ghost"
                 size="icon"
-                className="-mr-2 h-8 w-8"
+                className="-mr-2 size-8"
                 aria-label={`More options for ${niche.title}`}
               >
-                <MoreHorizontal className="h-4 w-4" />
+                <More className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

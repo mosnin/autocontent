@@ -49,7 +49,7 @@ export function SectionCta({
       ref={sectionRef}
       aria-label="Get started"
       className={cn(
-        "mx-auto max-w-[1440px] px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10",
+        "mx-auto max-w-360 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10",
         className,
       )}
     >

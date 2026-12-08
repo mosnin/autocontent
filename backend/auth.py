@@ -1,12 +1,24 @@
 """Bearer auth.
 
-Two acceptable bearer formats:
+Acceptable bearer formats:
   - ``mkt_...`` — a personal access token (see ``marketer.repos.tokens``).
     Looked up by sha256(plaintext). Used by the CLI, MCP server, and any
     external agent driving the API without a browser session.
+  - ``mks_...`` — an Admetos web session (see ``marketer.repos.admetos``),
+    accepted only while Sign in with Admetos is configured.
+  - An Admetos access token (``typ: at+jwt``, ES256, audience
+    ``urn:admetos:app:marketer``, at most five minutes long), accepted only
+    while Sign in with Admetos is configured. A person's token acts as that
+    person's Marketer account (the one their Admetos subject signed in to);
+    an agent's token acts for the one account its org maps to, never as an
+    admin. Either way the token's scopes bound it: ``context:read`` to read,
+    ``context:write`` to change anything. A person's token is refused unless
+    that account is recorded in the token's org. The hosted MCP endpoint
+    (``backend/mcp_endpoint.py``) accepts these and PATs only, through
+    ``resolve_mcp_caller``.
   - Anything else is treated as a Clerk session JWT, verified against
     Clerk's JWKS. On first sight we upsert the user row so FK references
-    hold.
+    hold. Refused while Sign in with Admetos is configured.
 
 Rate limiting on auth failures
 -------------------------------
@@ -26,7 +38,9 @@ from fastapi import Depends, HTTPException, Request, status
 from jwt import PyJWKClient
 from limits import parse as parse_limit
 
+from marketer import admetos
 from marketer.config import settings
+from marketer.repos import admetos as admetos_repo
 from marketer.repos import tokens as tokens_repo
 from marketer.repos import users as users_repo
 
@@ -72,6 +86,11 @@ class AuthCtx:
     user_id: str
     email: str
     role: str = "user"
+    # Set when an Admetos agent token made the request: the agent acts for
+    # the account, under its own name, and is never a person (it cannot
+    # approve what policy says a person approves).
+    agent_id: str | None = None
+    agent_name: str | None = None
 
 
 @dataclass
@@ -176,6 +195,138 @@ def _reject_if_suspended(user) -> None:
         )
 
 
+async def _resolve_admetos_session(token: str, request: Request) -> AuthCtx:
+    cfg = admetos.config()
+    user_id = await admetos_repo.resolve_session(token, cfg.issuer) if cfg else None
+    user = await users_repo.get(user_id) if user_id else None
+    if user is None:
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid or expired session")
+    _reject_if_suspended(user)
+    return AuthCtx(user_id=user.id, email=user.email, role=user.role)
+
+
+_READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def require_person(ctx: AuthCtx, what: str) -> None:
+    """Refuse an Admetos agent token where policy says a person decides."""
+    if ctx.agent_id is not None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"a person {what}; an agent cannot")
+
+
+async def _verify_admetos_access_token(token: str, request: Request) -> admetos.Principal:
+    """Verify an Admetos access token. Every refusal is a bare 401 with no
+    token contents; the reason code is logged."""
+    cfg = admetos.config()
+    if cfg is None:
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+    try:
+        return await admetos.verify_access_token(token, cfg=cfg)
+    except admetos.AdmetosError as e:
+        _consume_failure_token(request)
+        import logging
+
+        logging.getLogger(__name__).info("admetos access token refused: %s", e.reason)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token") from e
+
+
+async def _ctx_for_principal(principal: admetos.Principal, request: Request) -> AuthCtx:
+    """The Marketer account a verified principal acts for. Never creates an
+    account and never widens a role: a person must already have signed in to
+    Marketer with Admetos under the token's org; an agent acts for the one
+    account its org maps to, never as an admin."""
+    cfg = admetos.config()
+    assert cfg is not None  # verified above, so Admetos is on
+    # The org uninstalled Marketer or was deleted (marketer.admetos_lifecycle).
+    if await admetos_repo.org_end(principal.org.id) is not None:
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+    if principal.kind == "person":
+        user_id = await admetos_repo.user_for_subject(cfg.issuer, principal.subject)
+        user = await users_repo.get(user_id) if user_id else None
+        if user is None:
+            _consume_failure_token(request)
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in to Marketer with Admetos first")
+        # Admetos removed this person from the org after the token was issued.
+        # Or the token predates the newest membership change applied for them.
+        if await admetos_repo.membership_ended(
+                principal.org.id, principal.subject, principal.issued_at,
+                principal.org.membership_version):
+            _consume_failure_token(request)
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+        # The account is not recorded as a member of the token's org.
+        if not await admetos_repo.person_in_org(user.id, principal.org.id, principal.subject):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "not a member of this workspace")
+        _reject_if_suspended(user)
+        return AuthCtx(user_id=user.id, email=user.email, role=user.role)
+
+    # Accounts revoked this agent, or Govern stopped or deleted it.
+    if principal.agent_id and await admetos_repo.agent_blocked(principal.org.id, principal.agent_id):
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+    users = await admetos_repo.users_for_org(principal.org.id)
+    if len(users) != 1:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace is not mapped to one Marketer account")
+    user = await users_repo.get(users[0])
+    if user is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace is not mapped to one Marketer account")
+    _reject_if_suspended(user)
+    # Never an admin: an agent acts with the account's ordinary permissions.
+    return AuthCtx(user_id=user.id, email=user.email, role="user",
+                   agent_id=principal.agent_id, agent_name=principal.agent_name)
+
+
+async def _resolve_admetos_access_token(token: str, request: Request) -> AuthCtx:
+    """A person's or an agent's Admetos access token at the REST API:
+    ``context:read`` to read, ``context:write`` to change anything."""
+    principal = await _verify_admetos_access_token(token, request)
+    method = getattr(request, "method", "GET").upper()
+    needed = "context:read" if method in _READ_METHODS else "context:write"
+    if needed not in principal.scopes:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"token lacks {needed}")
+    return await _ctx_for_principal(principal, request)
+
+
+MCP_SCOPES = frozenset({"context:read", "context:write"})
+
+
+@dataclass
+class McpCaller:
+    """Who a hosted MCP request speaks for, and what it may do there."""
+
+    ctx: AuthCtx
+    token: str
+    # The scopes the connection holds: the token's for an Admetos token,
+    # every scope for the owner's personal access token. A tool runs only
+    # when these include its scope, and the API checks again on the call.
+    scopes: frozenset[str]
+    kind: str  # "pat", "person" or "agent"
+
+
+async def resolve_mcp_caller(request: Request) -> McpCaller:
+    """Authenticate a hosted MCP request: a personal access token, or (while
+    Sign in with Admetos is configured) an Admetos ``at+jwt`` access token.
+    Web sessions and Clerk JWTs are not MCP credentials."""
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
+    token = auth.split(" ", 1)[1].strip()
+    if token.startswith(tokens_repo.TOKEN_PREFIX):
+        return McpCaller(ctx=await _resolve_pat(token, request), token=token,
+                         scopes=MCP_SCOPES, kind="pat")
+    if admetos.enabled() and admetos.looks_like_access_token(token):
+        principal = await _verify_admetos_access_token(token, request)
+        scopes = principal.scopes & MCP_SCOPES
+        if not scopes:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "token lacks context:read")
+        ctx = await _ctx_for_principal(principal, request)
+        return McpCaller(ctx=ctx, token=token, scopes=frozenset(scopes), kind=principal.kind)
+    _consume_failure_token(request)
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+
+
 async def require_user(request: Request) -> AuthCtx:
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
@@ -184,6 +335,20 @@ async def require_user(request: Request) -> AuthCtx:
 
     if token.startswith(tokens_repo.TOKEN_PREFIX):
         return await _resolve_pat(token, request)
+    # Sign in with Admetos: when configured it is the ONLY human sign-in, so
+    # a Clerk JWT is refused outright (PATs above stay valid: they are API
+    # keys a signed-in user minted, not a sign-in). When it is not
+    # configured, Admetos sessions do not exist and Clerk works as before.
+    if admetos.enabled():
+        if token.startswith(admetos_repo.SESSION_PREFIX):
+            return await _resolve_admetos_session(token, request)
+        if admetos.looks_like_access_token(token):
+            return await _resolve_admetos_access_token(token, request)
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in with Admetos")
+    if token.startswith(admetos_repo.SESSION_PREFIX):
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     return await _resolve_clerk_jwt(token, request)
 
 
@@ -192,25 +357,61 @@ async def require_user(request: Request) -> AuthCtx:
 # are reached by navigation, not by fetch, so there is no Authorization
 # header to read - the cookie is the session.
 SESSION_COOKIE = "__session"
+# Under Sign in with Admetos the web app keeps the opaque `mks_` session in
+# this httpOnly cookie instead (web/lib/admetos/config.ts SESSION_COOKIE).
+# The frontend rewrites /oauth/* same-origin, so the consent screen gets it.
+ADMETOS_SESSION_COOKIE = "marketer_admetos_session"
+
+
+async def _resolve_browser_bearer(token: str, request: Request) -> AuthCtx:
+    """One browser credential, under the same rules as ``require_user``.
+
+    Admetos on: only a PAT or an ``mks_`` session; a Clerk JWT is refused so
+    the consent screen cannot become a second human sign-in. Admetos off:
+    a PAT or a Clerk JWT, exactly as before.
+    """
+    if token.startswith(tokens_repo.TOKEN_PREFIX):
+        return await _resolve_pat(token, request)
+    if admetos.enabled():
+        if token.startswith(admetos_repo.SESSION_PREFIX):
+            return await _resolve_admetos_session(token, request)
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in with Admetos")
+    if token.startswith(admetos_repo.SESSION_PREFIX):
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+    return await _resolve_clerk_jwt(token, request)
 
 
 async def resolve_browser_session(request: Request) -> AuthCtx | None:
     """The signed-in human behind a browser navigation, or None.
 
     Tries the Authorization header first (so the same handler works for API
-    clients and tests) and falls back to Clerk's `__session` cookie. Returns
-    None instead of raising: a page whose visitor is not signed in must send
-    them to sign in and bring them back, not answer 401. A cookie that is
-    present but invalid also returns None, and burns one auth-failure token
-    so a cookie-stuffing loop is rate limited like any other bad credential.
+    clients and tests) and falls back to the session cookie: Clerk's
+    `__session`, or the Admetos session cookie while Sign in with Admetos is
+    configured (Clerk's cookie is then ignored). Returns None instead of
+    raising: a page whose visitor is not signed in must send them to sign in
+    and bring them back, not answer 401. A cookie that is present but invalid
+    also returns None, and burns one auth-failure token so a cookie-stuffing
+    loop is rate limited like any other bad credential.
     """
     header = request.headers.get("authorization", "")
     if header.lower().startswith("bearer "):
         token = header.split(" ", 1)[1]
         try:
-            if token.startswith(tokens_repo.TOKEN_PREFIX):
-                return await _resolve_pat(token, request)
-            return await _resolve_clerk_jwt(token, request)
+            return await _resolve_browser_bearer(token, request)
+        except HTTPException:
+            return None
+
+    if admetos.enabled():
+        cookie = request.cookies.get(ADMETOS_SESSION_COOKIE, "")
+        if not cookie:
+            return None
+        try:
+            if not cookie.startswith(admetos_repo.SESSION_PREFIX):
+                _consume_failure_token(request)
+                return None
+            return await _resolve_admetos_session(cookie, request)
         except HTTPException:
             return None
 

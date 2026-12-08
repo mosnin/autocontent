@@ -29,7 +29,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Instagram, Music2, Youtube } from "lucide-react";
+import { ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
+import { InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 import {
   ColumnDef,
   flexRender,
@@ -40,15 +41,6 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  Search,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ChevronsUpDown,
-} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -132,9 +124,9 @@ const PLATFORM_LABEL: Record<string, string> = {
 
 function PlatformIcon({ platform }: { platform: string }) {
   const cls = "size-3.5 text-muted-foreground";
-  if (platform === "tiktok") return <Music2 className={cls} />;
-  if (platform === "reels") return <Instagram className={cls} />;
-  if (platform === "shorts") return <Youtube className={cls} />;
+  if (platform === "tiktok") return <TikTokMark className={cls} />;
+  if (platform === "reels") return <InstagramMark className={cls} />;
+  if (platform === "shorts") return <YouTubeMark className={cls} />;
   return null;
 }
 
@@ -188,7 +180,7 @@ function StatusBadge({ item }: { item: CalendarItem }) {
 function SortableHeader({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={onClick}>
-      {label} <ChevronsUpDown className="ml-1 size-3" />
+      {label} <ChevronUpDown className="ml-1 size-3" />
     </Button>
   );
 }
@@ -284,7 +276,7 @@ export function CalendarClient({
           <SortableHeader label="Date & time" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} />
         ),
         cell: ({ row }) => (
-          <div className="flex flex-col min-w-[160px]">
+          <div className="flex flex-col min-w-40">
             <Link
               href={itemHref(row.original)}
               className="text-sm font-medium truncate hover:underline"
@@ -309,7 +301,7 @@ export function CalendarClient({
           <SortableHeader label="Channel" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")} />
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground truncate max-w-[200px] inline-block align-middle">
+          <span className="text-sm text-muted-foreground truncate max-w-50 inline-block align-middle">
             {nicheTitles[row.original.niche_id] ?? "-"}
           </span>
         ),
@@ -403,7 +395,7 @@ export function CalendarClient({
       >
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
           <div className="relative flex-1 w-full sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+            <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
             <Input
               placeholder="Search scheduled posts..."
               value={searchQuery}
@@ -417,7 +409,6 @@ export function CalendarClient({
                 <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                   <Filter className="size-3" />
                   Filter
-                  {hasActiveFilters && <span className="size-1.5 rounded-full bg-primary" />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48">
@@ -509,7 +500,7 @@ export function CalendarClient({
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline">Rows per page</span>
               <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-                <SelectTrigger className="h-8 w-[70px]">
+                <SelectTrigger className="h-8 w-17.5">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -523,7 +514,7 @@ export function CalendarClient({
           </div>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
-              <ChevronsLeft className="size-4" />
+              <ChevronDoubleLeft className="size-4" />
             </Button>
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
               <ChevronLeft className="size-4" />
@@ -535,7 +526,7 @@ export function CalendarClient({
               <ChevronRight className="size-4" />
             </Button>
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
-              <ChevronsRight className="size-4" />
+              <ChevronDoubleRight className="size-4" />
             </Button>
           </div>
         </div>

@@ -64,7 +64,7 @@ export function DramaStatusBadge({ status }: { status: DramaStatus }) {
   }
   return (
     <Badge className="gap-1.5 font-mono" variant="outline">
-      <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
+
       {DRAMA_STATUS_LABEL[status] ?? status}
     </Badge>
   );

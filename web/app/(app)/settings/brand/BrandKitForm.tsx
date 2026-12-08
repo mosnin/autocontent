@@ -9,7 +9,7 @@
 import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Loader2, X } from "lucide-react";
+import { Dismiss, SpinnerArc } from "@/components/jiggicons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -253,11 +253,7 @@ export function BrandKitForm({ initial }: { initial: BrandKit }) {
                   : undefined
               }
             >
-              <span
-                aria-hidden="true"
-                className="size-2.5 rounded-full border border-white/40"
-                style={{ backgroundColor: swatchValue }}
-              />
+
               {brandName.trim() || "Brand preview"}
             </span>
           </div>
@@ -278,7 +274,7 @@ export function BrandKitForm({ initial }: { initial: BrandKit }) {
         <Button type="submit" disabled={saving} className="min-w-36">
           {saving ? (
             <>
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden="true" />
               Saving…
             </>
           ) : (
@@ -325,7 +321,7 @@ function ChipInput({
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-input bg-transparent p-2 transition-[color,box-shadow] focus-within:border-primary focus-within:ring-[3px] focus-within:ring-ring/32 dark:bg-input/30">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-input bg-transparent p-2 transition-[color,box-shadow] focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/32 dark:bg-input/30">
         {values.map((t) => (
           <Badge key={t} variant="secondary" className="gap-1 pr-1">
             {prefix}
@@ -336,13 +332,13 @@ function ChipInput({
               className="rounded-full p-0.5 hover:bg-muted"
               onClick={() => onChange(values.filter((x) => x !== t))}
             >
-              <X className="h-3 w-3" />
+              <Dismiss className="size-3" />
             </button>
           </Badge>
         ))}
         <input
           id={id}
-          className="min-w-[120px] flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/64"
+          className="min-w-30 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/64"
           placeholder={values.length === 0 ? placeholder : ""}
           value={draft}
           onChange={(e) => {

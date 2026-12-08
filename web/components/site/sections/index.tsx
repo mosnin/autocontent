@@ -18,6 +18,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 import "./sections.css";
+import { Add, ArrowRight } from "@/components/jiggicons";
 
 /* ------------------------------------------------------------------ */
 /* Shell                                                               */
@@ -101,17 +102,7 @@ export function Frame({
 function EyebrowMark() {
   return (
     <span aria-hidden className="os-eyebrow__mark">
-      <svg
-        fill="none"
-        height="12"
-        stroke="currentColor"
-        strokeLinecap="square"
-        strokeWidth="1.6"
-        viewBox="0 0 12 12"
-        width="12"
-      >
-        <path d="M2 6h8M6 2v8" />
-      </svg>
+      <Add animate="none" size={12} />
     </span>
   );
 }
@@ -312,20 +303,7 @@ export function CardLink({ children }: { children: React.ReactNode }) {
   return (
     <span className="os-cardlink">
       {children}
-      <svg
-        aria-hidden
-        fill="none"
-        height="13"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        viewBox="0 0 24 24"
-        width="13"
-      >
-        <path d="M5 12h14" />
-        <path d="m13 6 6 6-6 6" />
-      </svg>
+      <ArrowRight size={13} aria-hidden />
     </span>
   );
 }

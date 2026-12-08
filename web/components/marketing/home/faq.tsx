@@ -3,7 +3,7 @@
 import { FAQ_ITEMS } from "@/components/marketing/resources/faq-data";
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { softEase, useReducedMotion } from "@/lib/marketing/motion";
-import { Plus } from "lucide-react";
+import { Add } from "@/components/jiggicons";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 
@@ -55,7 +55,7 @@ function FaqItem({
             }
             className="text-muted-foreground shrink-0"
           >
-            <Plus className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            <Add className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </motion.span>
         </button>
       </h3>
@@ -93,7 +93,7 @@ export function Faq(): ReactNode {
   return (
     <section
       id="faq"
-      className="mx-auto max-w-[1440px] scroll-mt-24 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10"
+      className="mx-auto max-w-360 scroll-mt-24 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10"
     >
       <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <SectionHeading

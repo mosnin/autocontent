@@ -38,7 +38,7 @@ export const Navbar = ({ onExplore }: NavbarProps) => {
         <a
           href="#"
           aria-label="LUXE home"
-          className="inline-flex items-center gap-[11px] touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1d] [-webkit-tap-highlight-color:transparent]"
+          className="inline-flex items-center gap-2.75 touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d1d1d] [-webkit-tap-highlight-color:transparent]"
         >
           <img
             src={asset("nav-luxe-mark.svg")}
@@ -63,13 +63,13 @@ export const Navbar = ({ onExplore }: NavbarProps) => {
             alt=""
             width={24}
             height={24}
-            className="h-6 w-6 ipad:h-8 ipad:w-8"
+            className="size-6 ipad:size-8"
             aria-hidden="true"
           />
         </button>
       </div>
 
-      <div className="mx-auto hidden w-full max-w-[397px] items-center justify-center gap-6 pt-[29px] desktop-sm:flex">
+      <div className="mx-auto hidden w-full max-w-99.25 items-center justify-center gap-6 pt-7.25 desktop-sm:flex">
         <ul className="flex items-center gap-6 font-tight text-[17px] leading-[25.5px] tracking-[-0.34px] text-[#101010]">
           {NAV_LINKS.map((link) => (
             <li key={link.label}>

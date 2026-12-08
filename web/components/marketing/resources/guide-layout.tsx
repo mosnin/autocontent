@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { Kicker, Reveal, TextReveal } from "@/components/marketing/system";
 import { cn } from "@/lib/utils";
+import { ArrowLeft } from "@/components/jiggicons";
 
 export type GuideSection = {
   id: string;
@@ -45,10 +46,7 @@ export function GuideList({ items }: { items: React.ReactNode[] }) {
           className="flex gap-3 text-[16px] leading-[1.7] text-muted-foreground md:text-[17px]"
           key={i}
         >
-          <span
-            aria-hidden
-            className="mt-[0.65em] size-1.5 shrink-0 rounded-full bg-foreground/30"
-          />
+
           <span>{item}</span>
         </li>
       ))}
@@ -132,7 +130,7 @@ export function GuideLayout({
 
   return (
     <article className="px-4 pt-24 md:px-6 md:pt-28">
-      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
+      <div className="mx-auto max-w-352 rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
         <div className="mx-auto max-w-5xl px-6 py-16 md:py-24">
           {/* Header */}
           <header className="max-w-2xl">
@@ -189,19 +187,7 @@ export function GuideLayout({
                   className="mt-8 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                   href="/resources"
                 >
-                  <svg
-                    aria-hidden
-                    className="size-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M19 12H5" />
-                    <path d="m11 18-6-6 6-6" />
-                  </svg>
+                  <ArrowLeft className="size-3.5" aria-hidden />
                   All resources
                 </Link>
               </div>

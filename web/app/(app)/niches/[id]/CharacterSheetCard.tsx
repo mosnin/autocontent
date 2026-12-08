@@ -34,7 +34,7 @@ export function CharacterSheetCard({ nicheId }: { nicheId: string }) {
         {/* Fixed 9:16 box reserves layout space before the image loads. */}
         <div className="relative mx-auto aspect-[9/16] w-full max-w-xs overflow-hidden rounded-lg border border-border/60">
           {!loaded && (
-            <Skeleton className="absolute inset-0 h-full w-full rounded-none" />
+            <Skeleton className="absolute inset-0 size-full rounded-none" />
           )}
           {/* Proxied stream with Clerk auth; plain img keeps it simple. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -1,11 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  Instagram,
-  Music2,
-  Youtube,
-  type LucideIcon,
-} from "lucide-react";
+import { type MarkComponent, InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,10 +32,10 @@ import { RecentJobsTable } from "./RecentJobsTable";
 
 export const dynamic = "force-dynamic";
 
-const PLATFORM_META: Record<Platform, { label: string; icon: LucideIcon }> = {
-  tiktok: { label: "TikTok", icon: Music2 },
-  reels: { label: "Reels", icon: Instagram },
-  shorts: { label: "Shorts", icon: Youtube },
+const PLATFORM_META: Record<Platform, { label: string; icon: MarkComponent }> = {
+  tiktok: { label: "TikTok", icon: TikTokMark },
+  reels: { label: "Reels", icon: InstagramMark },
+  shorts: { label: "Shorts", icon: YouTubeMark },
 };
 
 async function fetchNiche(id: string): Promise<Niche | null> {
@@ -164,9 +159,7 @@ export default async function NichePage({
               </p>
               {live && (
                 <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-brand">
-                  <span aria-hidden className="relative flex size-2">
-                    <span className="relative inline-flex size-2 rounded-full bg-brand" />
-                  </span>
+
                   Live
                 </span>
               )}
@@ -307,11 +300,6 @@ function StatCard({
     >
       <CardContent className="space-y-1.5 p-5">
         <div className="flex items-center gap-1.5">
-          {hot && (
-            <span aria-hidden className="relative flex size-2">
-              <span className="relative inline-flex size-2 rounded-full bg-brand" />
-            </span>
-          )}
           <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
             {label}
           </p>

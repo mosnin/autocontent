@@ -13,10 +13,10 @@ import useSWR from "swr";
 import { clientFetch } from "@/lib/client-fetcher";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useFormContext } from "react-hook-form";
+import { useForm, useFormContext, type Resolver } from "react-hook-form";
 
 import { StylePresetPicker } from "@/components/style-preset-picker";
-import { Loader2, Play, Square, X } from "lucide-react";
+import { Dismiss, Play, SpinnerArc, Square } from "@/components/jiggicons";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -190,7 +190,9 @@ export function OnboardingForm({
   const [submitting, setSubmitting] = React.useState(false);
 
   const form = useForm<Values>({
-    resolver: zodResolver(schema),
+    // zod 4 types z.coerce inputs as unknown; the fields hand it strings and
+    // the parsed values are exactly Values, so the form is typed by its output.
+    resolver: zodResolver(schema) as unknown as Resolver<Values>,
     mode: "onTouched",
     defaultValues: {
       title: prefill?.title ?? "",
@@ -340,7 +342,7 @@ export function OnboardingForm({
             </Button>
           ) : (
             <Button className="rounded-full px-6" type="submit" disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting && <SpinnerArc animate="none" className="size-4 animate-spin" />}
               {form.watch("render_first")
                 ? "Create channel & render my first video"
                 : "Create channel"}
@@ -461,12 +463,12 @@ function HashtagsFieldInner({
                 className="rounded-full p-0.5 hover:bg-muted"
                 onClick={() => onChange(tags.filter((x) => x !== t))}
               >
-                <X className="h-3 w-3" />
+                <Dismiss className="size-3" />
               </button>
             </Badge>
           ))}
           <input
-            className="min-w-[120px] flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="min-w-30 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             placeholder={tags.length === 0 ? "econ, macro, fed" : ""}
             value={draft}
             onChange={(e) => {
@@ -1014,7 +1016,7 @@ function VoicePreviewButton({ voice }: { voice: string }) {
       variant="outline"
     >
       {state === "loading" ? (
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden />
       ) : state === "playing" ? (
         <Square className="size-3.5" aria-hidden />
       ) : (

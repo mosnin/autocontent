@@ -7,7 +7,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import { Check } from "lucide-react";
+import { Checkmark } from "@/components/jiggicons";
 
 import { clientFetch } from "@/lib/client-fetcher";
 import { cn } from "@/lib/utils";
@@ -72,7 +72,7 @@ export function StylePresetPicker({
               )}
               <div className="space-y-0.5 p-2">
                 <p className="flex items-center gap-1 text-xs font-medium">
-                  {applied && <Check className="size-3 text-primary" aria-hidden />}
+                  {applied && <Checkmark className="size-3 text-primary" aria-hidden />}
                   {p.name}
                 </p>
                 <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">

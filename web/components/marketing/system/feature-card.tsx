@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { VignetteCard, type VignetteScene } from "./vignette-card";
+import { ArrowRight } from "@/components/jiggicons";
 
 /**
  * Feature link card: composes `<VignetteCard>` (Amendment 2 card
@@ -36,19 +37,7 @@ export function FeatureCard({
       footer={
         <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
           {linkLabel}
-          <svg
-            aria-hidden
-            className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
-          >
-            <path d="M5 12h14" />
-            <path d="m13 6 6 6-6 6" />
-          </svg>
+          <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
         </span>
       }
       href={href}

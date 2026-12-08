@@ -1,0 +1,146 @@
+{
+  "won": {
+    "specversion": "1.0",
+    "id": "01M7W6C380VSPWHM58BJHEDW02",
+    "source": "adm://scalar",
+    "type": "com.admetos.scalar.deal.won",
+    "time": "2026-11-20T10:00:00.000Z",
+    "subject": "urn:admetos:scalar:deal:deal_1",
+    "datacontenttype": "application/json",
+    "data": {
+      "object": {
+        "is": "work",
+        "title": "Ada Lovelace in Enterprise",
+        "state": "done"
+      },
+      "links": [
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:contact:cnt_ada",
+          "is": "person",
+          "title": "Ada Lovelace"
+        },
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:company:ent_analytical",
+          "is": "organization",
+          "title": "Analytical Engines"
+        }
+      ],
+      "amount": 1250000,
+      "currency": "USD"
+    },
+    "orgid": "org_acme",
+    "actortype": "system",
+    "actorid": "scalar",
+    "idempotencykey": "scalar_f67d94906a4e62c36c52b2bd0e0e692e7b91fe6f"
+  },
+  "won_without_amount": {
+    "specversion": "1.0",
+    "id": "01M7W6C380VSV64PEV5QWPA4HK",
+    "source": "adm://scalar",
+    "type": "com.admetos.scalar.deal.won",
+    "time": "2026-11-20T10:00:00.000Z",
+    "subject": "urn:admetos:scalar:deal:deal_2",
+    "datacontenttype": "application/json",
+    "data": {
+      "object": {
+        "is": "work",
+        "title": "Ada Lovelace in Enterprise",
+        "state": "done"
+      },
+      "links": [
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:contact:cnt_ada",
+          "is": "person",
+          "title": "Ada Lovelace"
+        },
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:company:ent_analytical",
+          "is": "organization",
+          "title": "Analytical Engines"
+        }
+      ],
+      "amount": null,
+      "currency": null
+    },
+    "orgid": "org_acme",
+    "actortype": "system",
+    "actorid": "scalar",
+    "idempotencykey": "scalar_2fafabd9891ed54c8822ab64d57d3c40ec95950f"
+  },
+  "lost": {
+    "specversion": "1.0",
+    "id": "01M7W6C380VWEGD47ZBW0M2ZYT",
+    "source": "adm://scalar",
+    "type": "com.admetos.scalar.deal.lost",
+    "time": "2026-11-20T10:00:00.000Z",
+    "subject": "urn:admetos:scalar:deal:deal_3",
+    "datacontenttype": "application/json",
+    "data": {
+      "object": {
+        "is": "work",
+        "title": "Ada Lovelace in Enterprise",
+        "state": "canceled"
+      },
+      "links": [
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:contact:cnt_ada",
+          "is": "person",
+          "title": "Ada Lovelace"
+        },
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:company:ent_analytical",
+          "is": "organization",
+          "title": "Analytical Engines"
+        }
+      ],
+      "amount": 90000,
+      "currency": "EUR"
+    },
+    "orgid": "org_acme",
+    "actortype": "system",
+    "actorid": "scalar",
+    "idempotencykey": "scalar_861091d360b5a81133a703d1d6512acac43ba000"
+  },
+  "won_in_yen": {
+    "specversion": "1.0",
+    "id": "01M7W6C380FWE11YVHAC4JRM2D",
+    "source": "adm://scalar",
+    "type": "com.admetos.scalar.deal.won",
+    "time": "2026-11-20T10:00:00.000Z",
+    "subject": "urn:admetos:scalar:deal:deal_4",
+    "datacontenttype": "application/json",
+    "data": {
+      "object": {
+        "is": "work",
+        "title": "Ada Lovelace in Enterprise",
+        "state": "done"
+      },
+      "links": [
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:contact:cnt_ada",
+          "is": "person",
+          "title": "Ada Lovelace"
+        },
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:company:ent_analytical",
+          "is": "organization",
+          "title": "Analytical Engines"
+        }
+      ],
+      "amount": 150000,
+      "currency": "JPY"
+    },
+    "orgid": "org_acme",
+    "actortype": "system",
+    "actorid": "scalar",
+    "idempotencykey": "scalar_46aa9ff249ea40f383e827f11c57c4cedb0c3de3"
+  }
+}

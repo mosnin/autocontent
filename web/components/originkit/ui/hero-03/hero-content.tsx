@@ -32,25 +32,25 @@ export const HeroContent = ({ onExplore, onBook }: HeroContentProps) => {
         };
 
   return (
-    <div className="pointer-events-none relative z-20 flex w-full max-w-[378px] flex-col items-center gap-[34px] ipad:max-w-[490px] ipad:gap-[44px] desktop-sm:max-w-[502px] desktop-sm:gap-8">
+    <div className="pointer-events-none relative z-20 flex w-full max-w-94.5 flex-col items-center gap-8.5 ipad:max-w-122.5 ipad:gap-11 desktop-sm:max-w-125.5 desktop-sm:gap-8">
       {/* Soft cream veil so tunnel lines don’t fight the type */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 h-[300px] w-[360px] -translate-x-1/2 -translate-y-1/2 bg-[#fffbe1] blur-[36px] ipad:h-[497px] ipad:w-[591px] ipad:blur-[56px] desktop-sm:h-[364px] desktop-sm:w-[433px] desktop-sm:blur-[41px]"
+        className="pointer-events-none absolute top-1/2 left-1/2 h-75 w-90 -translate-x-1/2 -translate-y-1/2 bg-[#fffbe1] blur-[36px] ipad:h-124.25 ipad:w-147.75 ipad:blur-[56px] desktop-sm:h-91 desktop-sm:w-108.25 desktop-sm:blur-[41px]"
       />
 
-      <div className="relative flex w-full flex-col items-center gap-[34px] ipad:gap-[44px] desktop-sm:gap-8">
-        <div className="flex w-full flex-col items-center gap-[17px] ipad:gap-[22px] desktop-sm:gap-4">
+      <div className="relative flex w-full flex-col items-center gap-8.5 ipad:gap-11 desktop-sm:gap-8">
+        <div className="flex w-full flex-col items-center gap-4.25 ipad:gap-5.5 desktop-sm:gap-4">
           <motion.h1
             {...reveal(0.12)}
-            className="w-full max-w-[378px] text-center font-instrument-serif text-[46px] leading-[54px] tracking-[-1.38px] text-[#1d1d1d] text-balance ipad:max-w-[490px] ipad:text-[62px] ipad:leading-[75px] ipad:tracking-[-1.86px] desktop-sm:max-w-[502px] desktop-sm:text-[68px] desktop-sm:leading-[70px] desktop-sm:tracking-[-2.04px]"
+            className="w-full max-w-94.5 text-center font-instrument-serif text-[46px] leading-[54px] tracking-[-1.38px] text-[#1d1d1d] text-balance ipad:max-w-122.5 ipad:text-[62px] ipad:leading-[75px] ipad:tracking-[-1.86px] desktop-sm:max-w-125.5 desktop-sm:text-[68px] desktop-sm:leading-[70px] desktop-sm:tracking-[-2.04px]"
           >
             Marketing That Runs Itself
           </motion.h1>
 
           <motion.p
             {...reveal(0.22)}
-            className="w-full max-w-[338px] text-center font-tight text-[14px] leading-normal tracking-[-0.28px] text-[#1d1d1d]/65 text-pretty ipad:max-w-[438px] ipad:text-[18px] ipad:tracking-[-0.36px] desktop-sm:max-w-[321px] desktop-sm:text-[17px] desktop-sm:leading-[25.5px] desktop-sm:tracking-[-0.34px]"
+            className="w-full max-w-84.5 text-center font-tight text-[14px] leading-normal tracking-[-0.28px] text-[#1d1d1d]/65 text-pretty ipad:max-w-109.5 ipad:text-[18px] ipad:tracking-[-0.36px] desktop-sm:max-w-80.25 desktop-sm:text-[17px] desktop-sm:leading-[25.5px] desktop-sm:tracking-[-0.34px]"
           >
             One brief in. Video, ads, and SEO articles ideated, produced,
             published, and improved - with a hard cap on every dollar.
@@ -59,7 +59,7 @@ export const HeroContent = ({ onExplore, onBook }: HeroContentProps) => {
 
         <motion.div
           {...reveal(0.32)}
-          className="pointer-events-auto flex flex-nowrap items-center justify-center gap-[17px] ipad:gap-[22px] desktop-sm:gap-4"
+          className="pointer-events-auto flex flex-nowrap items-center justify-center gap-4.25 ipad:gap-5.5 desktop-sm:gap-4"
         >
           <Button variant="primary" aria-label="See what it makes" onClick={onExplore}>
             See what it makes

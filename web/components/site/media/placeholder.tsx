@@ -24,6 +24,7 @@ import {
 } from "./showcase.config";
 
 import "./showcase.css";
+import { Image, Video } from "@/components/jiggicons";
 
 /* ------------------------------------------------------------------ */
 /* Frame                                                               */
@@ -83,41 +84,13 @@ export function SlotFrame({
 
 function StillIcon() {
   return (
-    <svg
-      aria-hidden
-      fill="none"
-      height="16"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.5"
-      viewBox="0 0 24 24"
-      width="16"
-    >
-      <rect height="16" rx="1.5" width="18" x="3" y="4" />
-      <circle cx="8.5" cy="9.5" r="1.5" />
-      <path d="m4 17 4.5-4.5a1.5 1.5 0 0 1 2 0L15 17" />
-      <path d="m14 15 1.7-1.7a1.5 1.5 0 0 1 2 0L20 15.5" />
-    </svg>
+    <Image animate="none" size={16} aria-hidden />
   );
 }
 
 function ClipIcon() {
   return (
-    <svg
-      aria-hidden
-      fill="none"
-      height="16"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.5"
-      viewBox="0 0 24 24"
-      width="16"
-    >
-      <rect height="16" rx="1.5" width="18" x="3" y="4" />
-      <path d="M10.4 9.3v5.4l4.4-2.7z" />
-    </svg>
+    <Video animate="none" size={16} aria-hidden />
   );
 }
 

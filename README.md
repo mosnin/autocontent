@@ -13,6 +13,9 @@ jumps between them; the sidebar shows only the active product):
 - **Ads** — create, manage, and scale **paid** campaigns (Google Ads, Meta Ads)
   with agents, governed by fail-closed budget guardrails, human approvals, and
   an audit trail. See "Ads product" below.
+- **Revenue**: proves which consented campaigns connect to closed revenue,
+  shows the evidence behind every conclusion, and governs which closed deals
+  may go back to the ad platforms as conversions. See "Revenue product" below.
 - **Suite** — account-wide settings, connections, brand kit, billing, admin.
 
 All products share the same niches, spend caps, billing, brand kit, and agent
@@ -75,7 +78,10 @@ The Ads product lets agents run **paid** advertising — real money leaving the
 user's payment method on the ad platform — so it is engineered around a strict,
 **fail-CLOSED** safety model (the inverse of the fail-open content pipelines).
 
-- **Integrations**: [Composio](https://composio.dev) for per-user OAuth to ad
+- **Integrations**: Admetos connections when configured (`ADMETOS_CONNECTIONS_URL`):
+  Google Ads and Meta Ads are connected once in Admetos Accounts and their
+  tools run through Admetos with a receipt per call; otherwise
+  [Composio](https://composio.dev) for per-user OAuth to ad
   platforms (Google Ads, Meta Ads) and agent tool access (OpenAI Agents SDK
   provider); [Inngest](https://www.inngest.com) for durable, checkpointed
   background workflows (metrics sync cron, optimization, budget scaling) served
@@ -100,6 +106,46 @@ user's payment method on the ad platform — so it is engineered around a strict
   (`ad_accounts`, `ad_campaigns`, `ad_sets`, `ad_creatives`, `ad_metrics_daily`,
   `ad_actions_log`, `ad_approvals`).
 
+## Revenue product (proof of closed revenue)
+
+Revenue answers one question: which of your campaigns (an Ads campaign, a
+Press article, a Studio video, a Campaigns push) are followed by closed deals,
+and on what evidence. It came from Callix and keeps Callix's rules. Full
+reference: [`docs/REVENUE.md`](docs/REVENUE.md).
+
+- **Marketer never owns a CRM.** A deal lives in the system that owns it and
+  is named by its Admetos URN (`urn:admetos:scalar:deal:<id>`). Revenue keeps
+  an append-only ledger of what sources reported about those deals, nothing
+  more.
+- **Sources are provider-neutral** (`src/marketer/revenue/sources.py`). Two
+  ship: `scalar`, deal events from Scalar over the Admetos event bus, signed
+  and verified (`signed_source`); and `api`, deals reported through the REST
+  API, SDK, CLI or MCP (`api_reported`). Only signed sources count as proof by
+  default. There is no Stripe source: Callix had none.
+- **Fail-closed and evidence-first.** A touch is refused without attribution
+  consent at the time of the touch; consent withdrawn later removes the
+  credit. Subjects are opaque handles (a person URN or `sha256:`), never a raw
+  email or phone. Identity is deterministic. Credit is the last (or first)
+  consented touch in the window, and every run says it is descriptive and
+  that incrementality is not measured. Money is integer minor units, never
+  summed across currencies. Nothing is sample data.
+- **Proof feeds spend.** `GET /api/v1/revenue/proof` reports `not_proven`,
+  `insufficient_evidence` or `proven` for a campaign with its spend and return
+  on spend. Every Ads approval that asks for more money (a budget increase, an
+  activation) carries that proof in its payload, so the approver sees the
+  revenue behind the request. It is evidence, never a gate: the spend guard
+  still decides.
+- **Conversions are governed, not sent.** Asking whether a won deal may go
+  back to Google Ads or Meta Ads returns blocked (with reasons), preview
+  (waiting for a person) or approved. Conversions are off by default, need
+  conversion-feedback consent and an attributed run, and an approval
+  re-checks the policy. Nothing is uploaded to an ad platform yet.
+- **Surfaces**: `/api/v1/revenue/*`; Python SDK and MCP tools
+  (`revenue_overview`, `run_revenue_attribution`, `campaign_revenue_proof`,
+  ...); `marketer revenue ...` in the CLI; the TS SDK; and `/revenue`,
+  `/revenue/runs`, `/revenue/conversions`, `/revenue/policy`,
+  `/revenue/audit` in the app. Schema in migration `0043_revenue.sql`.
+
 ## Stack
 
 - **Orchestration**: OpenAI Agents SDK (multi-agent handoffs)
@@ -114,11 +160,94 @@ user's payment method on the ad platform — so it is engineered around a strict
 
 ## Multi-tenant
 
-Every user is a Clerk identity. Per-user records (`niches`, `jobs`,
+Every user is a Clerk identity (or an Admetos one, see below). Per-user records (`niches`, `jobs`,
 `spend_ledger`) live in Postgres. Posting goes through one
 Ayrshare account using per-user profile keys. Artifacts on the Modal
 volume are partitioned by `user_id`. Each niche has its own daily spend
 cap that the pipeline checks before every credit-spending stage.
+
+### Sign in with Admetos (optional)
+
+Set `ADMETOS_ISSUER`, `ADMETOS_CLIENT_ID` and `ADMETOS_CLIENT_SECRET` on
+**both** the web app (Vercel) and the backend (add them to the
+`marketer-clerk` Modal secret, which `modal_app.py` already mounts) to make
+Admetos the only human sign-in; leave any of them unset and Clerk works as
+before. Apply migration 0042 first.
+
+- The web app runs the OIDC code flow (PKCE S256, state, nonce,
+  `resource=urn:admetos:app:marketer`) in `web/lib/admetos/` and
+  `web/app/api/auth/admetos/*`. Clerk is not loaded at all.
+- The backend verifies the tokens (`src/marketer/admetos.py`: ES256 only,
+  JWKS from discovery with an issuer match; ID token iss/aud/exp/azp/nonce;
+  access token `at+jwt`, app audience, one `org`, same `sub`) and issues an
+  opaque, revocable `mks_` session (`admetos_sessions`, migration 0042).
+  Clerk JWTs are refused; personal access tokens keep working.
+- A subject's first sign-in links to an existing account only by verified
+  email with exactly one match, and ends that account's earlier sessions and
+  personal access tokens and disables (does not delete) its outbound
+  webhooks, all in one transaction. There are no workspaces, so the token's `org` is
+  recorded on the user (`users.admetos_org_*`), refreshed each sign-in, and
+  never grants the platform `admin` role.
+- Back-channel logout: `POST /api/auth/admetos/backchannel-logout`
+  (logout+jwt, events claim, no nonce, at most 5 minutes old, `jti` replay
+  refused; revokes by `sid`, or every session of `sub`).
+- Membership changes: the bus delivers Accounts' `member.removed` and
+  `member.role_changed` (one `com.admetos.accounts.member.*` subscription
+  per org) to `POST /api/v1/admetos/events`, signed like every bus event
+  and deduped on (org, event id) (migration 0045). A removal ends the
+  sessions the person opened in that org, refuses their access tokens for
+  it issued until the removal, and stops recording the org on their
+  account; a role change updates `admetos_org_role` on an account still
+  mapped to the org and maps none. Both are written to `admin_audit_log`
+  as `admetos:accounts`. The account itself stays the person's.
+- Erasure: `com.admetos.accounts.person.erased` (ADR 0020, one
+  `com.admetos.accounts.person.*` subscription per org, same endpoint) ends
+  access in that org as a removal does, then, once, erases the account's
+  copy of the person: Admetos sessions, personal access tokens and OAuth
+  grants are deleted, webhooks disabled, notification email off, the
+  Ayrshare profile key cleared, the email replaced by an unroutable
+  `.invalid` address, and every stored copy of the address in audit, ads
+  and revenue rows reads "Former member". `users.erased_at` (migration
+  0046) refuses any later sign-in, session or token. The work in the
+  account is kept, and so is the Admetos link (ids only), so the person's
+  other orgs' events still find it.
+- Membership changes apply newest first (migration 0048), whatever order
+  they arrive in: Accounts stamps `membershipVersion` on `member.removed`,
+  `member.role_changed` and `person.erased` and on a token's `org` claim,
+  and Marketer keeps the newest version it applied per (org, person) in
+  `admetos_membership_marks`, a row that outlives the membership. An older
+  change, or an unstamped one once a stamped change applied, is recorded,
+  audited with `stale: true` and ignored; an erasure applies whatever its
+  version. A sign-in or person token older than the mark is refused, and a
+  token never moves the mark.
+- Org and agent lifecycle (migration 0047, one exact-type subscription
+  each, same endpoint): `installation.removed` for `marketer` ends the
+  org's Admetos sessions and refuses its person and agent tokens until a
+  sign-in through the org shows Marketer is installed again;
+  `organization.deleted` does that for good, refuses sign-in through the
+  org, and maps no account to it. `agent.revoked` (Accounts) and Govern's
+  `agent.deleted` refuse that agent's tokens for the org for good; Govern's
+  `agent.status_changed` refuses them for any status but `active`, and
+  `active` lifts only an older Govern status block. Admetos's events spec
+  says the two org events cannot reach the app being removed or a deleted
+  workspace's apps; Marketer handles them anyway. Audited as
+  `admetos:accounts` or `admetos:govern`.
+- Hosted MCP: `POST /api/mcp` (public URL `https://marketer.sh/api/mcp`,
+  forwarded by a `next.config.js` rewrite) serves the same tools as
+  `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP
+  gateway. It accepts a personal access token or an Admetos `at+jwt` access
+  token (same checks as the REST API): a person's token acts as the account
+  that person signed in to, only while that account is recorded in the
+  token's org; an agent's acts for the one account its org maps to.
+  `context:read` runs read tools, `context:write` everything else, and each
+  tool's API call is checked again with the same bearer. Every tool's effect
+  (`read`, `write`, `destructive`, `external` for anything that spends or
+  posts, `billing` for new money) lives in `src/marketer/mcp_policy.py`,
+  which the manifest's `mcp.tools` must match; a tool missing from it cannot
+  be registered.
+- Manifest: `web/public/.well-known/admetos-app.json` (id `marketer`), checked
+  against the `@admetos/contracts` schema in `tests/test_admetos_manifest.py`.
+  Register its redirect and back-channel URIs with the issuer.
 
 ## Layout
 
@@ -267,7 +396,7 @@ Beyond the two content pipelines, the product ships:
 - **Legal** — a full `/legal` surface (Terms, Privacy, Acceptable Use,
   Cookies, Subprocessors, DPA, Refund), text-first with no decorative icons.
 - **Workspace suite** — the app is a Google-Workspace-style set of distinct
-  products (Studio / Press / Ads / Suite) with an app switcher; each has its
+  products (Studio / Press / Ads / Revenue / Suite) with an app switcher; each has its
   own dashboard and focused nav.
 
 ## Testing

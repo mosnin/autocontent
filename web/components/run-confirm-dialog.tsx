@@ -9,7 +9,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import { Loader2 } from "lucide-react";
+import { SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,6 @@ interface OpenArgs {
   nicheId: string;
   platform: Platform;
 }
-
 
 interface Ctx {
   openRunConfirm: (args: OpenArgs) => void;
@@ -73,13 +72,6 @@ export function RunConfirmProvider({ children }: { children: React.ReactNode }) 
 }
 
 // Verbatim recording indicator - a brand dot with a slow ping halo.
-function RecordingDot() {
-  return (
-    <span aria-hidden className="relative flex size-2">
-      <span className="relative inline-flex size-2 rounded-full bg-brand" />
-    </span>
-  );
-}
 
 function RunConfirmDialog({
   open,
@@ -305,7 +297,7 @@ function RunConfirmDialog({
           </div>
         ) : (
           <div className="flex h-24 items-center justify-center text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" />
+            <SpinnerArc animate="none" className="size-5 animate-spin" />
           </div>
         )}
 
@@ -325,7 +317,6 @@ function RunConfirmDialog({
           <Button onClick={onConfirm} disabled={!niche || submitting}>
             {submitting ? (
               <>
-                <RecordingDot />
                 Working…
               </>
             ) : breakdown ? (

@@ -42,15 +42,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  Search,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ChevronsUpDown,
-} from "lucide-react";
+import { ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
 
 import { Button } from "@/components/ui/button";
 import { Button as DialogButton } from "@/components/ui/button";
@@ -201,7 +193,7 @@ function SortableHeader({
       className="h-auto p-0 font-medium text-xs hover:bg-transparent"
       onClick={onClick}
     >
-      {label} <ChevronsUpDown className="ml-1 size-3" />
+      {label} <ChevronUpDown className="ml-1 size-3" />
     </Button>
   );
 }
@@ -349,7 +341,7 @@ export function ArticlesClient({
           return (
             <Link
               href={`/articles/${article.id}`}
-              className="block max-w-[360px] truncate text-sm font-medium hover:underline"
+              className="block max-w-90 truncate text-sm font-medium hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               {article.title ? (
@@ -373,7 +365,7 @@ export function ArticlesClient({
           />
         ),
         cell: ({ row }) => (
-          <span className="inline-block max-w-[200px] truncate align-middle text-sm text-muted-foreground">
+          <span className="inline-block max-w-50 truncate align-middle text-sm text-muted-foreground">
             {nicheTitles.get(row.original.niche_id) ?? "-"}
           </span>
         ),
@@ -476,7 +468,7 @@ export function ArticlesClient({
       <div className="rounded-lg border bg-card flex flex-col">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
           <div className="relative flex-1 w-full sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+            <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
             <Input
               placeholder="Search articles..."
               value={searchQuery}
@@ -490,7 +482,6 @@ export function ArticlesClient({
                 <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                   <Filter className="size-3" />
                   Filter
-                  {hasActiveFilters && <span className="size-1.5 rounded-full bg-primary" />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
@@ -578,7 +569,7 @@ export function ArticlesClient({
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline">Rows per page</span>
               <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-                <SelectTrigger className="h-8 w-[70px]">
+                <SelectTrigger className="h-8 w-17.5">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -592,7 +583,7 @@ export function ArticlesClient({
           </div>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
-              <ChevronsLeft className="size-4" />
+              <ChevronDoubleLeft className="size-4" />
             </Button>
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
               <ChevronLeft className="size-4" />
@@ -604,7 +595,7 @@ export function ArticlesClient({
               <ChevronRight className="size-4" />
             </Button>
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
-              <ChevronsRight className="size-4" />
+              <ChevronDoubleRight className="size-4" />
             </Button>
           </div>
         </div>

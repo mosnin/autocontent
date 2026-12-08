@@ -7,7 +7,7 @@ import { IntroDone } from "@/components/marketing/intro-done";
 import { Logo } from "@/components/marketing/nav/logo";
 import { SkipToContent } from "@/components/marketing/skip-to-content";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
-import { SidebarProvider } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { SquareSidebar } from "@/components/square/sidebar";
 import { SquareHeader } from "@/components/square/header";
 
@@ -47,18 +47,23 @@ export function SiteShell({
     return <OnboardingShell>{children}</OnboardingShell>;
   }
 
+  // The window: the sidebar on the canvas, the work in one inset card with
+  // a 52px view header (app/app-shell.css).
   return (
     <div className="marketing-site h-svh overflow-hidden">
-      <SidebarProvider className="h-svh bg-background">
+      <SidebarProvider
+        className="app-window h-svh"
+        style={{ "--sidebar-width": "var(--app-side-w)" } as React.CSSProperties}
+      >
         <SquareSidebar account={account} />
-        <div className="flex h-svh min-w-0 flex-1 flex-col bg-background">
+        <SidebarInset className="min-w-0">
           <SquareHeader />
           <main className="min-h-0 w-full flex-1 overflow-auto" id="main-content">
-            <div className="mx-auto w-full max-w-[1440px] px-5 pb-16 pt-8 sm:px-8 lg:px-10">
+            <div className="mx-auto w-full max-w-360 px-5 pb-16 pt-8 sm:px-8 lg:px-10">
               {children}
             </div>
           </main>
-        </div>
+        </SidebarInset>
       </SidebarProvider>
     </div>
   );

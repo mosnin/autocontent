@@ -10,7 +10,7 @@
 // re-upload" and "fix line 7 and now everything else is duplicated".
 
 import * as React from "react";
-import { FileUp, Loader2 } from "lucide-react";
+import { DocumentArrowUp, SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -85,7 +85,7 @@ export function CsvImport({ onImported }: { onImported: () => void }) {
             className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-transparent file:px-3 file:py-1.5 file:text-sm file:font-medium"
           />
           <Button onClick={() => void handleUpload()} disabled={!file || busy}>
-            {busy ? <Loader2 className="animate-spin" aria-hidden /> : <FileUp aria-hidden />}
+            {busy ? <SpinnerArc animate="none" className="animate-spin" aria-hidden /> : <DocumentArrowUp aria-hidden />}
             Upload
           </Button>
         </div>

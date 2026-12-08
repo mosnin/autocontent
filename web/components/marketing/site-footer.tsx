@@ -48,7 +48,7 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
 export function Footer(): ReactNode {
   return (
     <footer className="border-border border-t">
-      <div className="mx-auto max-w-[1440px] px-5 pt-16 sm:px-8 sm:pt-20 lg:px-10">
+      <div className="mx-auto max-w-360 px-5 pt-16 sm:px-8 sm:pt-20 lg:px-10">
         <div className="flex flex-col gap-14 lg:flex-row lg:justify-between">
           <div className="max-w-xs">
             <Logo tone="black" />

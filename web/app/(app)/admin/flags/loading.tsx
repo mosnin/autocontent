@@ -5,9 +5,7 @@ export default function FlagsLoading() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
-        <span aria-hidden className="relative flex size-2">
-          <span className="relative inline-flex size-2 rounded-full bg-brand" />
-        </span>
+
         Loading
       </div>
 
@@ -16,7 +14,7 @@ export default function FlagsLoading() {
         <Skeleton className="h-4 w-72" />
       </div>
 
-      <Card className="min-w-[720px]">
+      <Card className="min-w-180">
         <CardContent className="space-y-3 py-5">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="flex items-center gap-4">

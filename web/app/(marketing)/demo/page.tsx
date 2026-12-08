@@ -22,7 +22,7 @@ export default async function Page({
         headline="See how your workflow would fit."
         sub="Tell us what you want to create and where the work gets stuck. Request a walkthrough around your use case."
       />
-      <section className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-2 lg:px-10">
+      <section className="mx-auto grid max-w-360 gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-2 lg:px-10">
         <div>
           <h2 className="text-2xl font-medium tracking-tight">
             Bring a real content task.

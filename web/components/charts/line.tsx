@@ -1,12 +1,7 @@
 "use client";
 
 import { curveNatural } from "@visx/curve";
-import { LinePath } from "@visx/shape";
-
-// CurveFactory type - simplified version compatible with visx
-// biome-ignore lint/suspicious/noExplicitAny: d3 curve factory type
-type CurveFactory = any;
-
+import { type AreaPathConfig, LinePath } from "@visx/shape";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { chartCssVars, useChartStable, useYScale } from "./chart-context";
 import type { LoadingStyle } from "./chart-phase";
@@ -32,6 +27,10 @@ import { SeriesHighlightLayer } from "./series-highlight-layer";
 import { SeriesHoverDim } from "./series-hover-dim";
 import { SeriesMarkers } from "./series-markers";
 import type { SeriesPointMarkerStyle } from "./series-point-marker";
+
+// A d3 curve factory, as visx accepts it. Area-capable, because the
+// loading sweep draws the same curve as an area.
+type CurveFactory = NonNullable<AreaPathConfig<unknown>["curve"]>;
 
 export interface LineProps {
   /** Key in data to use for y values */

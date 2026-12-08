@@ -46,7 +46,7 @@ export default function Page() {
         headline="Find the next step when you need it."
         sub="Start with the task you are trying to complete. If a job stops, read its status and billing history before retrying."
       />
-      <section className="mx-auto grid max-w-[1440px] gap-5 px-5 pb-24 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-10">
+      <section className="mx-auto grid max-w-360 gap-5 px-5 pb-24 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-10">
         {help.map(([title, body, href]) => (
           <Link
             href={href}

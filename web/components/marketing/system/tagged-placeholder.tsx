@@ -30,7 +30,7 @@ export function TaggedPlaceholder({
     <div
       aria-label={`Placeholder ${kind}: ${label}`}
       className={cn(
-        "relative flex h-full w-full items-center justify-center overflow-hidden bg-muted",
+        "relative flex size-full items-center justify-center overflow-hidden bg-muted",
         className,
       )}
       data-placeholder={kind}

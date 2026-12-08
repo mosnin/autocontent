@@ -25,6 +25,7 @@ from ..repos import ad_actions, ad_approvals
 from ..repos import ads as ads_repo
 from ..repos.ads import AdCampaign
 from .ad_spend_guard import AccountGovernance, evaluate_budget_change
+from .revenue_signal import proof_for_ad_campaign
 
 # apply_fn(campaign, new_daily_budget_usd) -> external result dict. Injectable
 # so the platform call is stubbed in tests and swappable per platform.
@@ -167,12 +168,17 @@ async def propose_budget_change(
         raise
 
     if requires_approval:
+        # The approver sees the closed revenue behind the campaign (the
+        # Revenue product's proof) next to the money it asks for. Evidence
+        # only: it cannot allow or deny anything.
+        revenue_proof = await proof_for_ad_campaign(user_id, campaign.id)
         approval = await ad_approvals.create(
             user_id=user_id, action="budget.change",
             summary=f"Set daily budget to ${new_daily_budget_usd}",
             dollar_delta_usd=delta, ad_account_id=campaign.ad_account_id,
             campaign_id=campaign.id,
-            payload={"new_daily_budget_usd": str(new_daily_budget_usd)},
+            payload={"new_daily_budget_usd": str(new_daily_budget_usd),
+                     "revenue_proof": revenue_proof},
             requested_by=actor,
         )
         await ad_actions.record(

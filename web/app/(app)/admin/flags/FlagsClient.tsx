@@ -148,14 +148,14 @@ export function FlagsClient({ initial }: { initial: FeatureFlag[] }) {
         <EmptyState onAdd={() => setAddOpen(true)} />
       ) : (
         <div className="overflow-x-auto">
-          <Card className="min-w-[720px]">
+          <Card className="min-w-180">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[220px]">Flag</TableHead>
+                  <TableHead className="w-55">Flag</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="w-[190px]">Last updated</TableHead>
-                  <TableHead className="w-[90px] text-right">Enabled</TableHead>
+                  <TableHead className="w-47.5">Last updated</TableHead>
+                  <TableHead className="w-22.5 text-right">Enabled</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -397,7 +397,7 @@ function AddFlagDialog({
 
 function LoadingTable() {
   return (
-    <Card className="min-w-[720px]">
+    <Card className="min-w-180">
       <CardContent className="space-y-3 py-5">
         {Array.from({ length: 6 }).map((_, i) => (
           <div key={i} className="flex items-center gap-4">

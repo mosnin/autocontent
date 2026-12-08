@@ -49,7 +49,7 @@ export function QuickstartSteps() {
       {/* the rail */}
       <span
         aria-hidden
-        className="absolute inset-y-4 left-[1.1875rem] w-px bg-muted"
+        className="absolute inset-y-4 left-4.75 w-px bg-muted"
       />
       {STEPS.map((step, i) => (
         <li className="relative pl-16" key={step.title}>

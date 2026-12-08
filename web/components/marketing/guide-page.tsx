@@ -10,7 +10,7 @@ export function GuidePage({ guide }: { guide: Guide }) {
   return (
     <main>
       <PageHero kicker="Guide" headline={guide.title} sub={guide.description} />
-      <div className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-[240px_1fr] lg:px-10">
+      <div className="mx-auto grid max-w-360 gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-[240px_1fr] lg:px-10">
         <aside>
           <nav aria-label="On this page" className="lg:sticky lg:top-28">
             <p className="font-medium">On this page</p>

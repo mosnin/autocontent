@@ -66,7 +66,7 @@ export function AutopilotPanel() {
         lengthVh={140}
       >
         <motion.div
-          className="mx-auto max-w-[88rem] overflow-hidden rounded-[2.5rem] bg-foreground px-6 py-20 md:px-14 md:py-28"
+          className="mx-auto max-w-352 overflow-hidden rounded-[2.5rem] bg-foreground px-6 py-20 md:px-14 md:py-28"
           initial={reduced ? { opacity: 1 } : { opacity: 0, y: 32 }}
           transition={{ duration: 0.8, ease: EASE }}
           viewport={VIEWPORT}

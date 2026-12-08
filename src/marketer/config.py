@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +34,29 @@ class Settings(BaseSettings):
     # production so tokens minted for another frontend on the same Clerk
     # instance are rejected.
     clerk_audience: str = ""
+
+    # Sign in with Admetos (OIDC). On only when all three are set, and then
+    # it is the ONLY human sign-in: Clerk JWTs are refused (PATs still work).
+    # Unprefixed on purpose: the web app reads the same three variables.
+    admetos_issuer: str = Field("", validation_alias="ADMETOS_ISSUER")
+    admetos_client_id: str = Field("", validation_alias="ADMETOS_CLIENT_ID")
+    admetos_client_secret: str = Field("", validation_alias="ADMETOS_CLIENT_SECRET")
+    # The Admetos event bus (consuming Scalar's deal events for Revenue).
+    # On only when the three above, ADMETOS_EVENTS_URL and
+    # ADMETOS_WEBHOOK_SECRET_KEY (32 bytes, base64; seals the signing secret
+    # the bus returns once per subscription) are all set. Off = the Scalar
+    # revenue source answers 503 and nothing subscribes.
+    admetos_events_url: str = Field("", validation_alias="ADMETOS_EVENTS_URL")
+    # Admetos research (ADR 0033): web research with sources and the tool
+    # catalog, paid from the org's Admetos wallet. Off when unset.
+    admetos_research_url: str = Field("", validation_alias="RESEARCH_URL")
+    # Admetos connections (ADR 0035): Google Ads and Meta Ads connected once
+    # in Admetos Accounts and granted to Marketer there. With it, ads connect
+    # and run through Admetos for accounts linked to an org. Off when unset.
+    admetos_connections_url: str = Field("", validation_alias="ADMETOS_CONNECTIONS_URL")
+    admetos_webhook_secret_key: str = Field("", validation_alias="ADMETOS_WEBHOOK_SECRET_KEY")
+    # Where the bus delivers. Empty = <app_url>/api/v1/revenue/sources/scalar/events.
+    admetos_events_webhook_url: str = Field("", validation_alias="ADMETOS_EVENTS_WEBHOOK_URL")
 
     aspect: str = "9:16"
 
@@ -122,6 +146,10 @@ class Settings(BaseSettings):
     # to role=admin on upsert if and only if no admin exists yet. Empty =
     # no automatic promotion (SQL / existing admin UI only).
     bootstrap_admin_email: str = ""
+
+    # --- Revenue product (revenue proof) -------------------------------
+    # Scalar deal events arrive over the Admetos event bus; see the
+    # ADMETOS_EVENTS_* settings above. Deals are never accepted unsigned.
 
     # --- Ads product (paid campaigns) ---------------------------------
     # Master switch. When false, the Ads product is inert: no Composio calls,

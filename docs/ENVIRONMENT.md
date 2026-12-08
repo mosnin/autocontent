@@ -73,6 +73,35 @@ failure.
 The full annotated list is `.env.example` at the repo root — all 98,
 grouped, with defaults and what breaks without each. Copy it to `.env`.
 
+Revenue's Scalar source runs on the Admetos event bus and reads the
+unprefixed `ADMETOS_EVENTS_URL` and `ADMETOS_WEBHOOK_SECRET_KEY` (32 bytes,
+base64), plus optionally `ADMETOS_EVENTS_WEBHOOK_URL`, beside the three
+Sign in with Admetos settings. Any of them missing means the Scalar source
+refuses every delivery (503), the Accounts membership endpoint
+(`/api/v1/admetos/events`) answers 404, and nothing subscribes; see
+[`REVENUE.md`](REVENUE.md).
+
+Admetos research (Admetos ADR 0033) reads the unprefixed `RESEARCH_URL`
+beside the same three settings. With it, the MCP tools `research_web`,
+`catalog_search`, `catalog_describe` and `catalog_call` work, and trend
+research takes its sources from research before Exa. Marketer calls with a
+machine token for the account's org (scopes `research:read research:run
+catalog:call`), and research charges that org's Admetos wallet, not
+Marketer's credit. Unset, those tools answer 501 and trends use Exa.
+
+Admetos connections (Admetos ADR 0035) read the unprefixed
+`ADMETOS_CONNECTIONS_URL` beside the same three settings. With it and
+`MARKETER_ADS_ENABLED`, an account linked to an Admetos org connects Google
+Ads and Meta Ads in Admetos Accounts (its org's connections page), not
+through Composio: Marketer stores only which toolkit it is, reads whether it
+may use it from `GET /v1/toolkits`, builds agent tools from the schemas
+`GET /v1/tools` publishes, and runs them with `POST /v1/execute`, naming the
+person it acts for. It calls with a machine token for the org (scopes
+`connections:read connections:use`); every run leaves a receipt in Admetos.
+Disconnecting in Marketer only stops Marketer using it; the connection itself
+is removed in Accounts. Unset, or for an account with no Admetos org, ads use
+Composio as before.
+
 ---
 
 ## 3. Web app — 4

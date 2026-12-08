@@ -1,7 +1,7 @@
 "use client";
 
 import { curveLinear } from "@visx/curve";
-import { LinePath } from "@visx/shape";
+import { type LinePathConfig, LinePath } from "@visx/shape";
 import { useCallback, useId, useMemo } from "react";
 import { useChartStable, useYScale } from "./chart-context";
 import {
@@ -10,8 +10,8 @@ import {
   type ProjectionPoint,
 } from "./projection-utils";
 
-// biome-ignore lint/suspicious/noExplicitAny: d3 curve factory type
-type CurveFactory = any;
+// A d3 curve factory, as visx's LinePath accepts it.
+type CurveFactory = NonNullable<LinePathConfig<unknown>["curve"]>;
 
 export type ProjectionStrokeStyle = "solid" | "gradient";
 

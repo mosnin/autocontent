@@ -31,7 +31,7 @@ export default function WebhooksLoading() {
                 </div>
                 <Skeleton className="h-3 w-40" />
               </div>
-              <Skeleton className="h-8 w-8 rounded-md" />
+              <Skeleton className="size-8 rounded-md" />
             </div>
           </Card>
         ))}

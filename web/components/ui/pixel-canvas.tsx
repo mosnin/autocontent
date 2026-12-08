@@ -275,10 +275,10 @@ export function PixelCanvas({
     return (
         <div
             ref={containerRef}
-            className={cn("h-full w-full relative overflow-hidden", className)}
+            className={cn("size-full relative overflow-hidden", className)}
             {...props}
         >
-            <canvas ref={canvasRef} className="block w-full h-full" />
+            <canvas ref={canvasRef} className="block size-full" />
         </div>
     );
 }

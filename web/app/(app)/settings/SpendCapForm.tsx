@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useActionState } from "react";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { SpinnerArc } from "@/components/jiggicons";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -213,7 +213,7 @@ export function SpendCapForm({ initialCap }: Props) {
         <Button type="submit" disabled={pending} className="min-w-28">
           {pending ? (
             <>
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden="true" />
               Saving…
             </>
           ) : (

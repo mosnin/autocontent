@@ -10,7 +10,7 @@
 //   - each tile links to the real job detail page.
 
 import Link from "next/link";
-import { Upload } from "lucide-react";
+import { Upload } from "@/components/jiggicons";
 
 export interface RecentUpload {
   id: string;
@@ -29,9 +29,9 @@ export function RecentUploads({ uploads }: { uploads: RecentUpload[] }) {
     <div className="rounded-lg border bg-card p-4 flex flex-col gap-3 h-full">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">Recent uploads</span>
-        <Upload className="size-3.5 text-muted-foreground" />
+        <Upload animate="none" className="size-3.5 text-muted-foreground" />
       </div>
-      <div className="w-full flex gap-2 h-full">
+      <div className="size-full flex gap-2">
         {uploads.length === 0 && (
           <p className="text-sm text-muted-foreground">No uploads yet.</p>
         )}
@@ -47,10 +47,10 @@ export function RecentUploads({ uploads }: { uploads: RecentUpload[] }) {
               playsInline
               preload="metadata"
               src={upload.videoSrc}
-              className="object-cover transition-transform duration-300 w-full h-full"
+              className="object-cover transition-transform duration-300 size-full"
             />
             <div className="absolute inset-0 bg-linear-to-b from-transparent from-60% to-black/70" />
-            <div className="absolute bottom-[6px] left-[4px] right-[4px] bg-background rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2">
+            <div className="absolute bottom-1.5 left-1 right-1 bg-background rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground truncate">
                 {upload.title}
               </span>

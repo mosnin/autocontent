@@ -1,14 +1,14 @@
 "use client";
 
-import { Loader2Icon } from "lucide-react";
+import { SpinnerArc } from "@/components/jiggicons";
 import { cn } from "@/lib/utils";
 
-export const Spinner = (props: React.ComponentProps<"svg">) => {
+export const Spinner = (props: Omit<React.ComponentProps<"svg">, "ref" | "onPlay">) => {
   const { "aria-label": ariaLabel, className, ...rest } = props;
 
   return (
-    <Loader2Icon
-      aria-label={ariaLabel ?? "Loading"}
+    <SpinnerArc animate="none"
+      title={ariaLabel ?? "Loading"}
       className={cn("size-4 animate-spin", className)}
       data-slot="spinner"
       role="status"

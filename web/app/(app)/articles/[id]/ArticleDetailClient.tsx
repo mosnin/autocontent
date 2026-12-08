@@ -21,18 +21,13 @@ import { clientFetch } from "@/lib/client-fetcher";
 import { ARTICLE_IN_PROGRESS, ArticleStatusBadge, articleStatusLabel } from "@/lib/status-badge";
 import { cn } from "@/lib/utils";
 import type { Article } from "@/lib/types";
+import { chime } from "@/lib/sounds";
+import { Copy } from "@/components/jiggicons";
 
 const POLL_MS = 10_000;
 
 // Recording-light pulse - reused verbatim from the design system for
 // anything "live" / in-progress.
-function RecordingDot() {
-  return (
-    <span aria-hidden className="relative flex size-2">
-      <span className="relative inline-flex size-2 rounded-full bg-brand" />
-    </span>
-  );
-}
 
 export function ArticleDetailClient({
   initial,
@@ -100,7 +95,6 @@ export function ArticleDetailClient({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {inProgress && (
               <span className="inline-flex items-center gap-1.5 font-medium text-brand">
-                <RecordingDot />
                 In progress - updates every {POLL_MS / 1000}s
               </span>
             )}
@@ -169,7 +163,6 @@ export function ArticleDetailClient({
             ) : (
               <div className="rounded-lg border border-brand/20 bg-card/40 p-4">
                 <div className="mb-3 flex items-center gap-2">
-                  <RecordingDot />
                   <span className="text-xs font-medium uppercase tracking-[0.2em] text-brand">
                     {article.status === "failed"
                       ? "No draft"
@@ -352,7 +345,7 @@ function HeroImageCard({ articleId, alt }: { articleId: string; alt: string | nu
           <img
             src={src}
             alt={alt ?? "Generated hero image for this article"}
-            className="h-full w-full object-cover"
+            className="size-full object-cover"
             loading="lazy"
             onError={() => setErrored(true)}
           />
@@ -548,6 +541,7 @@ function RepurposeCard({ articleId }: { articleId: string }) {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
+      chime(Copy);
       toast.success("Copied");
     } catch {
       toast.error("Couldn't copy");

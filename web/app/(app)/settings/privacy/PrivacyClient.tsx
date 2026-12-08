@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useClerk } from "@clerk/nextjs";
-import { Loader2 } from "lucide-react";
+import { useSignOut } from "@/components/auth/sign-out";
+import { SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ const DATA_ITEMS = [
 const CONFIRM_WORD = "DELETE";
 
 export function PrivacyClient({ email }: Props) {
-  const { signOut } = useClerk();
+  const signOut = useSignOut();
 
   const [exporting, setExporting] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -111,7 +111,7 @@ export function PrivacyClient({ email }: Props) {
       // Point of no return - tear down the session and land on home.
       toast.success("Your account has been deleted");
       try {
-        await signOut({ redirectUrl: "/" });
+        await signOut();
       } catch {
         window.location.href = "/";
       }
@@ -143,10 +143,7 @@ export function PrivacyClient({ email }: Props) {
             <ul className="space-y-1 text-sm text-muted-foreground">
               {DATA_ITEMS.map((item) => (
                 <li key={item} className="flex items-start gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground/60"
-                  />
+
                   <span>{item}</span>
                 </li>
               ))}
@@ -161,7 +158,7 @@ export function PrivacyClient({ email }: Props) {
             >
               {exporting ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden="true" />
                   Preparing…
                 </>
               ) : (
@@ -216,10 +213,7 @@ export function PrivacyClient({ email }: Props) {
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {DATA_ITEMS.map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="mt-2 size-1 shrink-0 rounded-full bg-destructive/60"
-                    />
+
                     <span>{item}</span>
                   </li>
                 ))}
@@ -294,7 +288,7 @@ export function PrivacyClient({ email }: Props) {
             >
               {deleting ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden="true" />
                   Deleting…
                 </>
               ) : (

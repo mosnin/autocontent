@@ -16,6 +16,8 @@ from decimal import Decimal
 from typing import Awaitable, Callable
 from uuid import UUID
 
+from .. import admetos_connections
+from ..config import settings
 from ..repos import ads as ads_repo
 from ..repos.ads import AdAccount, AdCampaign
 from . import composio_client
@@ -30,7 +32,7 @@ async def _composio_metrics(account: AdAccount) -> list[dict]:
     """Default fetcher — pulls metrics via Composio. Returns [] when ads/
     Composio is disabled so the workflow degrades to a no-op rather than
     erroring."""
-    if not composio_client.is_enabled():
+    if not (composio_client.is_enabled() or (settings.ads_enabled and admetos_connections.enabled())):
         return []
     # Real slug wiring lands with the platform tool catalog; until then this
     # degrades cleanly to no rows (no fabricated metrics).

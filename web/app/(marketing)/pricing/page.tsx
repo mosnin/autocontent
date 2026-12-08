@@ -49,7 +49,7 @@ export default function PricingPage() {
       />
       <section
         id="prepaid"
-        className="mx-auto max-w-[1440px] px-5 pb-20 sm:px-8 lg:px-10"
+        className="mx-auto max-w-360 px-5 pb-20 sm:px-8 lg:px-10"
       >
         <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
           <div>
@@ -77,7 +77,7 @@ export default function PricingPage() {
         </p>
       </section>
       <PricingPlans />
-      <section className="mx-auto grid max-w-[1440px] gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:px-10">
+      <section className="mx-auto grid max-w-360 gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:px-10">
         <h2 className="text-3xl font-medium tracking-tight sm:text-5xl">
           Know what you’re paying for.
         </h2>

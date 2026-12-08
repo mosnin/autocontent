@@ -28,7 +28,7 @@ const H2_CLASS =
 export function LoopBand() {
   return (
     <section aria-label="The learning loop" className="px-4 pt-6 md:px-6">
-      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
+      <div className="mx-auto max-w-352 rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-6 py-24 md:py-32 lg:grid-cols-2">
           <Reveal>
             <Kicker>The learning loop</Kicker>
@@ -76,7 +76,7 @@ export function SpendBand() {
   return (
     <section aria-label="Spend controls" className="px-4 pt-6 md:px-6">
       <GradientScene
-        className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
+        className="mx-auto max-w-352 rounded-[2.5rem] border border-border"
         variant="sky"
       >
         <div className="mx-auto grid max-w-6xl items-center gap-14 px-6 py-24 md:py-32 lg:grid-cols-2">
@@ -126,7 +126,7 @@ export function MetricsMoment() {
   return (
     <section aria-label="Metrics and ledger" className="px-4 pt-6 md:px-6">
       <GradientScene
-        className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
+        className="mx-auto max-w-352 rounded-[2.5rem] border border-border"
         variant="pearl"
       >
         <div className="mx-auto max-w-6xl px-6 py-24 md:py-32">

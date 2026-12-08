@@ -53,7 +53,7 @@ export function StoryPage({ story }: { story: Story }) {
           )
         }
       />
-      <section className="mx-auto max-w-[1440px] px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10">
+      <section className="mx-auto max-w-360 px-5 pb-24 sm:px-8 sm:pb-32 lg:px-10">
         <SectionHeading title={story.problem} description={story.context} />
         <div className="mt-12 grid gap-8 md:grid-cols-3">
           {story.benefits.map((item) => (
@@ -70,7 +70,7 @@ export function StoryPage({ story }: { story: Story }) {
           ))}
         </div>
       </section>
-      <section className="mx-auto max-w-[1440px] px-5 pb-24 sm:px-8 lg:px-10">
+      <section className="mx-auto max-w-360 px-5 pb-24 sm:px-8 lg:px-10">
         <div className="rounded-[40px] bg-muted px-6 py-14 sm:px-12 sm:py-20">
           <h2 className="max-w-2xl text-3xl font-medium tracking-tight sm:text-5xl">
             What the work looks like.
@@ -90,7 +90,7 @@ export function StoryPage({ story }: { story: Story }) {
           </ol>
         </div>
       </section>
-      <section className="mx-auto grid max-w-[1440px] gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-2 lg:px-10">
+      <section className="mx-auto grid max-w-360 gap-12 px-5 pb-24 sm:px-8 lg:grid-cols-2 lg:px-10">
         <div>
           <h2 className="text-2xl font-medium tracking-tight">
             When this is a good fit.
@@ -108,7 +108,7 @@ export function StoryPage({ story }: { story: Story }) {
           </p>
         </div>
       </section>
-      <section className="mx-auto max-w-[1440px] px-5 pb-24 sm:px-8 lg:px-10">
+      <section className="mx-auto max-w-360 px-5 pb-24 sm:px-8 lg:px-10">
         <h2 className="text-2xl font-medium tracking-tight">
           Plan your next step.
         </h2>

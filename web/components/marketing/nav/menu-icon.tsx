@@ -12,17 +12,17 @@ export function MenuIcon({ open }: { open: boolean }): ReactNode {
 
   return (
     <span
-      className="relative grid h-4 w-4 place-items-center"
+      className="relative grid size-4 place-items-center"
       aria-hidden="true"
     >
       <motion.span
-        className="col-start-1 row-start-1 h-[1.6px] w-[15px] rounded-full bg-current"
+        className="col-start-1 row-start-1 h-[1.6px] w-3.75 rounded-full bg-current"
         initial={false}
         animate={{ y: open ? 0 : -3, rotate: open ? 45 : 0 }}
         transition={transition}
       />
       <motion.span
-        className="col-start-1 row-start-1 h-[1.6px] w-[15px] rounded-full bg-current"
+        className="col-start-1 row-start-1 h-[1.6px] w-3.75 rounded-full bg-current"
         initial={false}
         animate={{ y: open ? 0 : 3, rotate: open ? -45 : 0 }}
         transition={transition}

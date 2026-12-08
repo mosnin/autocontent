@@ -1,9 +1,16 @@
-"""MCP server that exposes the marketer SDK to LLM agents over stdio.
+"""MCP server that exposes the marketer SDK to LLM agents.
 
-Reads ``MARKETER_API_BASE_URL`` and ``MARKETER_API_TOKEN`` from the
-environment at startup. Tool descriptions are written for an LLM caller —
-they call out the side-effects and rough cost of each action so the model
-can decide whether to confirm with the user first.
+Two transports share these tool registrations: stdio (``marketer-mcp``,
+which reads ``MARKETER_API_BASE_URL`` and ``MARKETER_API_TOKEN`` from the
+environment at startup) and the hosted Streamable HTTP endpoint the API
+serves at ``/api/mcp`` (``backend/mcp_endpoint.py``), which the Admetos MCP
+gateway federates. Every tool is declared in ``marketer.mcp_policy``:
+registering one that is not fails, and each carries its scope in
+``_meta["com.admetos/scopes"]``.
+
+Tool descriptions are written for an LLM caller: they call out the
+side-effects and rough cost of each action so the model can decide whether
+to confirm with the user first.
 
 Run via:
     marketer-mcp
@@ -13,11 +20,15 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections.abc import Callable
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
-from .mcp_tools import media
+from . import mcp_policy
+from .mcp_tools import media, research, revenue
 from .models import (
     Job,
     JobStatus,
@@ -30,20 +41,71 @@ from .sdk import ENV_BASE_URL, ENV_TOKEN, MarketerClient
 
 
 def _dump(model: Any) -> str:
+    """JSON for a tool result: pydantic models, or the plain dicts and lists
+    some SDK methods return (calendar, brand kit)."""
     if isinstance(model, list):
-        return json.dumps([json.loads(m.model_dump_json()) for m in model], indent=2)
-    return model.model_dump_json(indent=2)
+        return json.dumps(
+            [json.loads(m.model_dump_json()) if hasattr(m, "model_dump_json") else m for m in model],
+            indent=2, default=str,
+        )
+    if hasattr(model, "model_dump_json"):
+        return model.model_dump_json(indent=2)
+    return json.dumps(model, indent=2, default=str)
 
 
-def build_server(*, base_url: str | None = None, token: str | None = None) -> FastMCP:
+class MarketerMCP(FastMCP):
+    """FastMCP that knows each tool's policy (``marketer.mcp_policy``).
+
+    Registration stamps the tool's scope and annotations and refuses an
+    undeclared tool; a call is refused when the connection lacks the tool's
+    scope, before anything reaches the API.
+    """
+
+    def tool(self, name: str | None = None, *args: Any, **kwargs: Any):  # type: ignore[override]
+        def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+            tool_name = name or fn.__name__
+            rule = mcp_policy.policy(tool_name)
+            kwargs["meta"] = {**(kwargs.get("meta") or {}), mcp_policy.META_SCOPES: rule.scopes}
+            kwargs.setdefault("annotations", ToolAnnotations(
+                readOnlyHint=rule.effect == "read",
+                destructiveHint=rule.effect in ("destructive", "external") or rule.irreversible,
+                openWorldHint=rule.effect == "external",
+            ))
+            return FastMCP.tool(self, tool_name, *args, **kwargs)(fn)
+
+        return decorator
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        if name in mcp_policy.TOOL_POLICY:
+            missing = mcp_policy.missing_scopes(name)
+            if missing:
+                raise ToolError(f"this connection lacks {' '.join(missing)}")
+        return await super().call_tool(name, arguments)
+
+
+ClientFactory = Callable[[], MarketerClient]
+
+
+def build_server(
+    *,
+    base_url: str | None = None,
+    token: str | None = None,
+    client_factory: ClientFactory | None = None,
+    **fastmcp_kwargs: Any,
+) -> FastMCP:
     """Construct the MCP server with tools + resources registered.
 
     Exposed as a function so tests can call it without entering the stdio
-    loop. The returned object is a configured ``FastMCP`` instance.
+    loop. The returned object is a configured ``FastMCP`` instance. The
+    stdio server passes a base URL and a personal access token; the hosted
+    endpoint passes ``client_factory`` (a client that speaks for the
+    verified caller) and its transport settings.
     """
-    mcp = FastMCP("marketer")
+    mcp = MarketerMCP("marketer", **fastmcp_kwargs)
 
     def _client() -> MarketerClient:
+        if client_factory is not None:
+            return client_factory()
         return MarketerClient(base_url=base_url, token=token)
 
     # ------------------------------------------------------------- niches
@@ -498,6 +560,8 @@ def build_server(*, base_url: str | None = None, token: str | None = None) -> Fa
     # base URL + personal access token and can only spend through the
     # metered HTTP API (SpendContext, niche/global caps, prepaid credit).
     media.register(mcp, _client)
+    revenue.register(mcp, _client)
+    research.register(mcp, _client)
 
     # ------------------------------------------------------------- resources
 

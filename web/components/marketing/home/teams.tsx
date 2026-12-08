@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Reveal, TextReveal } from "@/components/marketing/system";
 import { EASE } from "@/components/marketing/system/motion";
 import { cn } from "@/lib/utils";
+import { ArrowRight } from "@/components/jiggicons";
 
 type Team = {
   key: string;
@@ -117,15 +118,6 @@ const TEAMS: Team[] = [
   },
 ];
 
-function Check() {
-  return (
-    <span
-      aria-hidden
-      className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/40"
-    />
-  );
-}
-
 export function Teams() {
   const reduced = useReducedMotion();
   const [active, setActive] = React.useState(TEAMS[0].key);
@@ -183,8 +175,7 @@ export function Teams() {
                 </p>
                 <ul className="mt-6 space-y-3">
                   {team.checks.map((c) => (
-                    <li className="flex items-start gap-3 text-[15px] text-foreground" key={c}>
-                      <Check />
+                    <li className="text-[15px] text-foreground" key={c}>
                       {c}
                     </li>
                   ))}
@@ -194,18 +185,7 @@ export function Teams() {
                   href={team.href}
                 >
                   Explore the {team.label.toLowerCase()} playbook
-                  <svg
-                    aria-hidden
-                    className="size-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
+                  <ArrowRight className="size-3.5" aria-hidden />
                 </Link>
               </div>
 
@@ -224,18 +204,7 @@ export function Teams() {
                     </p>
                     <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-foreground group-hover:text-foreground">
                       Learn more
-                      <svg
-                        aria-hidden
-                        className="size-3 transition-transform group-hover:translate-x-0.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        viewBox="0 0 24 24"
-                      >
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </svg>
+                      <ArrowRight className="size-3 transition-transform group-hover:translate-x-0.5" aria-hidden />
                     </span>
                   </Link>
                 ))}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House } from "lucide-react";
+import { Home } from "@/components/jiggicons";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/square/theme-toggle";
 import { openCommandPalette } from "@/components/command-palette";
@@ -14,7 +14,7 @@ export function SquareHeader() {
   const active = productForPath(pathname);
 
   const isHome = pathname === "/home";
-  const Icon = isHome ? House : PRODUCT_ICONS[active.id];
+  const Icon = isHome ? Home : PRODUCT_ICONS[active.id];
 
   const page = active.groups
     .flatMap((g) => g.items)
@@ -24,23 +24,31 @@ export function SquareHeader() {
   const label = isHome ? "Home" : (page?.label ?? active.label);
 
   // The primary action follows the product you're standing in — a "New
-  // campaign" button on the privacy page helps nobody.
-  const primary: { label: string; href: string } =
+  // campaign" button on the privacy page helps nobody. Revenue has none:
+  // its one action (run attribution) lives on the page it changes.
+  const primary: { label: string; href: string } | null =
     active.id === "studio"
       ? { label: "New video", href: "/dashboard" }
       : active.id === "press"
         ? { label: "New article", href: "/articles?new=1" }
         : active.id === "ads"
           ? { label: "New ad campaign", href: "/ads/campaigns/new" }
-          : { label: "New campaign", href: "/campaigns" };
+          : active.id === "revenue"
+            ? null
+            : { label: "New campaign", href: "/campaigns" };
 
   return (
-    <header className="border-border bg-background sticky top-0 z-10 flex w-full shrink-0 items-center justify-between gap-4 border-b px-4 py-3 sm:px-6">
-      <div className="flex items-center gap-3">
+    // The view header: one 52px row, the title and the product it sits in,
+    // then the actions (app/app-shell.css).
+    <header className="app-view-header w-full shrink-0">
+      <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger className="-ml-2 rounded-full" />
-        <div className="flex items-center gap-2">
-          <Icon className="text-muted-foreground size-4" />
-          <span className="text-sm font-medium tracking-tight">{label}</span>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <Icon className="text-muted-foreground size-4 shrink-0 self-center" />
+          <span className="truncate text-sm font-medium tracking-tight">{label}</span>
+          {!isHome && label !== active.label ? (
+            <span className="app-view-sub hidden truncate sm:inline">{active.label}</span>
+          ) : null}
         </div>
       </div>
 
@@ -56,12 +64,14 @@ export function SquareHeader() {
           </kbd>
         </button>
         <ThemeToggle />
-        <Link
-          className="bg-foreground text-background focus-ring inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
-          href={primary.href}
-        >
-          {primary.label}
-        </Link>
+        {primary ? (
+          <Link
+            className="bg-foreground text-background focus-ring inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
+            href={primary.href}
+          >
+            {primary.label}
+          </Link>
+        ) : null}
       </div>
     </header>
   );

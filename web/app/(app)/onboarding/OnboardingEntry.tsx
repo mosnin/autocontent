@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import { SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -104,7 +104,7 @@ export function OnboardingEntry() {
           <Button className="h-13 rounded-full px-8" disabled={drafting} onClick={generate} pill size="xl">
             {drafting ? (
               <>
-                <Loader2 className="size-4 animate-spin" />
+                <SpinnerArc animate="none" className="size-4 animate-spin" />
                 Drafting your channel…
               </>
             ) : (

@@ -1,6 +1,8 @@
 import * as React from "react";
 import Link from "next/link";
 
+import { BrandLogo, type Brand } from "@/components/vendor-logo";
+
 const COLUMNS: Array<{
   heading: string;
   links: Array<{ label: string; href: string }>;
@@ -67,28 +69,10 @@ const COLUMNS: Array<{
   },
 ];
 
-const SOCIALS: Array<{ label: string; href: string; path: React.ReactNode }> = [
-  {
-    label: "X",
-    href: "https://x.com",
-    path: <path d="M4 4l7.2 9.6L4.4 20h2.6l5.4-5.1L16.8 20H20l-7.5-10L19.4 4h-2.6l-4.9 4.7L8.2 4H4Z" />,
-  },
-  {
-    label: "GitHub",
-    href: "https://github.com",
-    path: (
-      <path d="M12 3a9 9 0 0 0-2.85 17.55c.45.08.62-.2.62-.44v-1.7c-2.5.55-3.03-1.06-3.03-1.06-.41-1.04-1-1.32-1-1.32-.82-.56.06-.55.06-.55.9.07 1.38.93 1.38.93.8 1.38 2.11.98 2.63.75.08-.58.31-.98.57-1.2-2-.23-4.1-1-4.1-4.45 0-.98.35-1.79.93-2.42-.1-.23-.4-1.15.08-2.4 0 0 .76-.24 2.48.92a8.6 8.6 0 0 1 4.5 0c1.72-1.16 2.47-.92 2.47-.92.5 1.25.19 2.17.1 2.4.58.63.92 1.44.92 2.42 0 3.47-2.1 4.22-4.11 4.44.32.28.61.83.61 1.67v2.48c0 .24.16.53.62.44A9 9 0 0 0 12 3Z" />
-    ),
-  },
-  {
-    label: "YouTube",
-    href: "https://youtube.com",
-    path: (
-      <>
-        <path d="M21.3 8s-.2-1.3-.75-1.9c-.7-.75-1.5-.76-1.86-.8C16.1 5.1 12 5.1 12 5.1s-4.1 0-6.7.2c-.36.04-1.15.05-1.86.8C2.9 6.7 2.7 8 2.7 8S2.5 9.6 2.5 11.1v1.7c0 1.6.2 3.1.2 3.1s.2 1.3.74 1.9c.7.76 1.63.73 2.04.81 1.5.14 6.52.19 6.52.19s4.1 0 6.7-.2c.36-.04 1.15-.05 1.85-.8.55-.6.75-1.9.75-1.9s.2-1.5.2-3.1v-1.7c0-1.5-.2-3.1-.2-3.1ZM10 14.6V9.4l5 2.6-5 2.6Z" />
-      </>
-    ),
-  },
+const SOCIALS: Array<{ label: string; href: string; brand: Brand }> = [
+  { label: "X", href: "https://x.com", brand: "x" },
+  { label: "GitHub", href: "https://github.com", brand: "github" },
+  { label: "YouTube", href: "https://youtube.com", brand: "youtube" },
 ];
 
 export function MarketingFooter() {
@@ -100,7 +84,7 @@ export function MarketingFooter() {
             <Link className="flex items-center gap-2" href="/">
               <svg
                 aria-hidden
-                className="size-[18px] text-foreground"
+                className="size-4.5 text-foreground"
                 fill="none"
                 stroke="currentColor"
                 strokeLinecap="round"
@@ -128,13 +112,7 @@ export function MarketingFooter() {
                   rel="noreferrer"
                   target="_blank"
                 >
-                  <svg
-                    aria-hidden
-                    className="size-4 fill-current"
-                    viewBox="0 0 24 24"
-                  >
-                    {s.path}
-                  </svg>
+                  <BrandLogo brand={s.brand} className="size-4" />
                 </a>
               ))}
             </div>

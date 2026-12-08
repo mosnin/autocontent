@@ -37,6 +37,8 @@ PUBLIC_ROUTES: dict[str, str] = {
     "/api/v1/billing/webhook": "authenticated by the Stripe signature header",
     "/api/v1/webhooks/ayrshare": "authenticated by HMAC-SHA256 over the raw body",
     "/api/v1/ugc/webhook": "authenticated by a shared secret, compared in constant time",
+    "/api/v1/revenue/sources/scalar/events": "authenticated by the Admetos event-bus HMAC signature, 5-minute window",
+    "/api/v1/admetos/events": "authenticated by the Admetos event-bus HMAC signature, 5-minute window",
     # OAuth 2.1 authorization server (docs/OAUTH.md). Each of these carries
     # its own authentication, which is why none of them takes CurrentUser:
     "/.well-known/oauth-authorization-server": (
@@ -62,6 +64,18 @@ PUBLIC_ROUTES: dict[str, str] = {
     "/oauth/userinfo": (
         "authenticated by an OAuth access token, looked up by sha256 and required to "
         "carry the openid scope"
+    ),
+    # Sign in with Admetos (backend/routes/admetos.py): 404 unless configured.
+    "/api/v1/auth/admetos/session": (
+        "authenticated by the web client's Admetos client credentials (HTTP Basic, "
+        "constant-time); the tokens themselves are verified against the issuer's JWKS"
+    ),
+    "/api/v1/auth/admetos/session/end": (
+        "possession of the opaque mks_ session is the credential; it ends only the "
+        "session it is handed and returns nothing"
+    ),
+    "/api/v1/auth/admetos/backchannel-logout": (
+        "authenticated by the issuer-signed logout token (ES256, JWKS, jti replay refused)"
     ),
 }
 

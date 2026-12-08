@@ -16,8 +16,11 @@
 //     Campaign);
 //   - campaign names link to the real campaign detail page and the
 //     New-campaign button triggers the page's real create form.
+// The body is grouped by status: each group has a sticky 36px header with a
+// fold chevron and a count, and rows are 40px. That grouped-list grammar is
+// adapted from yoji (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ColumnDef,
@@ -29,16 +32,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  Plus,
-  Search,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ChevronsUpDown,
-} from "lucide-react";
+import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -73,6 +67,9 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { Campaign, CampaignStatus } from "@/lib/types";
+
+// Groups in working order: what is running first, what is finished last.
+const STATUS_ORDER: CampaignStatus[] = ["running", "paused", "draft", "completed"];
 
 const STATUS_LABEL: Record<CampaignStatus, string> = {
   draft: "Draft",
@@ -117,6 +114,7 @@ export function CampaignsTable({
   const [statusFilter, setStatusFilter] = useState<CampaignStatus | "all">(
     "all"
   );
+  const [folded, setFolded] = useState<Partial<Record<CampaignStatus, boolean>>>({});
 
   const columns = useMemo<ColumnDef<Campaign>[]>(
     () => [
@@ -146,11 +144,11 @@ export function CampaignsTable({
         accessorKey: "name",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Campaign name <ChevronsUpDown className="ml-1 size-3" />
+            Campaign name <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center gap-2 min-w-[160px]">
+          <div className="flex min-w-0 max-w-52 items-center gap-2 sm:max-w-96">
             <Avatar className="size-6 shrink-0">
               <AvatarImage src={`https://api.dicebear.com/9.x/glass/svg?seed=${row.original.id}`} />
               <AvatarFallback className="text-xs">{row.original.name[0]}</AvatarFallback>
@@ -168,7 +166,7 @@ export function CampaignsTable({
         accessorKey: "status",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Status <ChevronsUpDown className="ml-1 size-3" />
+            Status <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
@@ -177,7 +175,7 @@ export function CampaignsTable({
         accessorKey: "budget_usd",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Budget <ChevronsUpDown className="ml-1 size-3" />
+            Budget <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -190,7 +188,7 @@ export function CampaignsTable({
         accessorKey: "ends_at",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Ends <ChevronsUpDown className="ml-1 size-3" />
+            Ends <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -205,11 +203,11 @@ export function CampaignsTable({
         accessorKey: "objective",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Objective <ChevronsUpDown className="ml-1 size-3" />
+            Objective <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground max-w-[280px] truncate inline-block align-middle">
+          <span className="text-sm text-muted-foreground max-w-70 truncate inline-block align-middle">
             {row.original.objective || "-"}
           </span>
         ),
@@ -251,10 +249,10 @@ export function CampaignsTable({
   const to = Math.min((pageIndex + 1) * pageSize, totalRows);
 
   return (
-    <div className="rounded-lg border bg-card flex flex-col">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
-        <div className="relative flex-1 w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+    <div className="flex min-w-0 flex-col rounded-lg border bg-card">
+      <div className="flex items-center gap-2 border-b p-4 sm:gap-3">
+        <div className="relative min-w-0 flex-1 sm:max-w-xs">
+          <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
           <Input
             placeholder="Search campaigns..."
             value={searchQuery}
@@ -262,13 +260,13 @@ export function CampaignsTable({
             className="pl-9 h-8 text-sm"
           />
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex shrink-0 items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                 <Filter className="size-3" />
                 Filter
-                {hasActiveFilters && <span className="size-1.5 rounded-full bg-primary" />}
+                {hasActiveFilters && <span className="text-muted-foreground tabular-nums">1</span>}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
@@ -296,13 +294,13 @@ export function CampaignsTable({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <Button size="sm" className="h-8 gap-1.5 ml-auto" onClick={onNewCampaign}>
-          <Plus className="size-3.5" />
+        <Button size="sm" className="ml-auto h-8 shrink-0 gap-1.5" onClick={onNewCampaign} aria-label="New campaign">
+          <Add className="size-3.5" />
           <span className="hidden sm:inline">New campaign</span>
         </Button>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="app-grouped-table overflow-x-auto xl:overflow-visible">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -317,15 +315,48 @@ export function CampaignsTable({
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="border-b last:border-0 hover:bg-muted/30" data-state={row.getIsSelected() && "selected"}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-3 whitespace-nowrap">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              STATUS_ORDER.map((status) => {
+                const rows = table.getRowModel().rows.filter((r) => r.original.status === status);
+                if (rows.length === 0) return null;
+                const open = !folded[status];
+                return (
+                  <Fragment key={status}>
+                    <TableRow>
+                      <TableCell colSpan={columns.length} className="sticky top-0 z-5">
+                        <div className="app-group-head">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-expanded={open}
+                            onClick={() => setFolded((f) => ({ ...f, [status]: open }))}
+                          >
+                            <ChevronDown aria-hidden />
+                            {STATUS_LABEL[status]}
+                            <span className="app-group-count">{rows.length}</span>
+                          </Button>
+                          {status === "draft" && onNewCampaign ? (
+                            <span className="app-group-actions">
+                              <Button variant="ghost" size="sm" onClick={onNewCampaign}>
+                                New campaign
+                              </Button>
+                            </span>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {open &&
+                      rows.map((row) => (
+                        <TableRow key={row.id} className="app-row-hover h-10 border-b last:border-0" data-state={row.getIsSelected() && "selected"}>
+                          {row.getVisibleCells().map((cell) => (
+                            <TableCell key={cell.id} className="py-2 whitespace-nowrap">
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                  </Fragment>
+                );
+              })
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
@@ -347,7 +378,7 @@ export function CampaignsTable({
           <div className="flex items-center gap-2">
             <span className="hidden sm:inline">Rows per page</span>
             <Select value={String(pageSize)} onValueChange={(v) => table.setPageSize(Number(v))}>
-              <SelectTrigger className="h-8 w-[70px]">
+              <SelectTrigger className="h-8 w-17.5">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -361,7 +392,7 @@ export function CampaignsTable({
         </div>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
-            <ChevronsLeft className="size-4" />
+            <ChevronDoubleLeft className="size-4" />
           </Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
             <ChevronLeft className="size-4" />
@@ -373,7 +404,7 @@ export function CampaignsTable({
             <ChevronRight className="size-4" />
           </Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
-            <ChevronsRight className="size-4" />
+            <ChevronDoubleRight className="size-4" />
           </Button>
         </div>
       </div>

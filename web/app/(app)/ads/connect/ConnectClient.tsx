@@ -3,7 +3,7 @@
 import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { RefreshCw, Unplug } from "lucide-react";
+import { ArrowSync, PlugDisconnected } from "@/components/jiggicons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -194,7 +194,7 @@ export function ConnectClient({
                             disabled={busy === a.id}
                             onClick={() => onRefresh(a.id)}
                           >
-                            <RefreshCw className="size-3.5" aria-hidden />
+                            <ArrowSync className="size-3.5" aria-hidden />
                           </Button>
                           <Button
                             size="icon-sm"
@@ -204,7 +204,7 @@ export function ConnectClient({
                             onClick={() => onDisconnect(a.id)}
                             className="text-muted-foreground hover:text-destructive"
                           >
-                            <Unplug className="size-3.5" aria-hidden />
+                            <PlugDisconnected className="size-3.5" aria-hidden />
                           </Button>
                         </li>
                       );

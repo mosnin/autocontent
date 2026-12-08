@@ -157,7 +157,7 @@ function BandPanel({ band }: { band: Band }) {
 
   if (band.scene === "white") {
     return (
-      <div className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
+      <div className="mx-auto max-w-352 rounded-[2.5rem] border border-border bg-background shadow-[0_8px_40px_rgba(15,23,42,0.06)]">
         {inner}
       </div>
     );
@@ -165,7 +165,7 @@ function BandPanel({ band }: { band: Band }) {
 
   return (
     <GradientScene
-      className="mx-auto max-w-[88rem] rounded-[2.5rem] border border-border"
+      className="mx-auto max-w-352 rounded-[2.5rem] border border-border"
       variant={band.scene}
     >
       {inner}

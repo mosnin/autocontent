@@ -464,7 +464,7 @@ function IntroLoader({ progress }: { progress: number }): ReactNode {
                 height={453}
                 unoptimized
                 loading="eager"
-                className="h-full w-full object-cover"
+                className="size-full object-cover"
               />
             </motion.div>
           );
@@ -563,7 +563,7 @@ export function Hero(): ReactNode {
   return (
     <section
       ref={heroRef}
-      className="relative flex h-svh min-h-[640px] items-center justify-center"
+      className="relative flex h-svh min-h-160 items-center justify-center"
     >
       <motion.div
         style={{ opacity: prefersReducedMotion ? 1 : scrollFade }}

@@ -61,7 +61,9 @@ def _make_script() -> Script:
 
 
 @pytest.fixture
-def stub_no_music(monkeypatch, tmp_path: Path, passing_render_qa):
+def stub_no_music(
+    monkeypatch, tmp_path: Path, passing_render_qa, pipeline_without_postgres,
+):
     """Full pipeline stub with music.pick_track returning None."""
     async def fake_niches_get(niche_id, *, user_id):
         return _make_niche()

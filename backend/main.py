@@ -15,7 +15,7 @@ from marketer.logging import configure as _configure_logging
 
 from .cors import resolve_cors_origins
 from .rate_limit import limiter
-from .routes import ad_creatives, admin, ads, articles, billing, brand_kit, calendar, campaigns, cinema, cms, connect, design, dramas, failures, formats, gatekeeper, headshots, healthz, image_posts, jobs, kits, library, metrics, motion, niches, oauth, ops, performance, personas, providers, scheduled_posts, seo_audits, spend, style_presets, templates, tokens, ugc, users, voices, webhook_endpoints, webhooks, x402
+from .routes import ad_creatives, admetos, admetos_events, admin, ads, articles, billing, brand_kit, calendar, campaigns, cinema, cms, connect, design, dramas, failures, formats, gatekeeper, headshots, healthz, image_posts, jobs, kits, library, metrics, motion, niches, oauth, ops, performance, personas, providers, research, revenue, scheduled_posts, seo_audits, spend, style_presets, templates, tokens, ugc, users, voices, webhook_endpoints, webhooks, x402
 from .security_headers import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
@@ -65,9 +65,11 @@ def _run_boot_preflight() -> None:
 
 
 @asynccontextmanager
-async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     _run_boot_preflight()
-    yield
+    # The hosted MCP endpoint's request handling runs in this task group.
+    async with app.state.mcp.session_manager.run():
+        yield
 
 
 def create_app() -> FastAPI:
@@ -110,12 +112,15 @@ def create_app() -> FastAPI:
     app.add_exception_handler(oauth.OAuthProblem, oauth.oauth_problem_handler)
     app.include_router(oauth.router, prefix="", tags=["oauth"])
     app.include_router(users.router, prefix="/api/v1/users", tags=["users"])
+    app.include_router(admetos.router, prefix="/api/v1/auth/admetos", tags=["auth"])
+    app.include_router(admetos_events.router, prefix="/api/v1/admetos", tags=["auth"])
     app.include_router(niches.router, prefix="/api/v1/niches", tags=["niches"])
     app.include_router(performance.router, prefix="/api/v1/niches", tags=["performance"])
     app.include_router(jobs.router, prefix="/api/v1/jobs", tags=["jobs"])
     app.include_router(articles.router, prefix="/api/v1/articles", tags=["articles"])
     app.include_router(admin.router, prefix="/api/v1/admin", tags=["admin"])
     app.include_router(ads.router, prefix="/api/v1/ads", tags=["ads"])
+    app.include_router(revenue.router, prefix="/api/v1/revenue", tags=["revenue"])
     app.include_router(calendar.router, prefix="/api/v1/calendar", tags=["calendar"])
     app.include_router(brand_kit.router, prefix="/api/v1/brand-kit", tags=["brand-kit"])
     app.include_router(webhook_endpoints.router, prefix="/api/v1/webhook-endpoints", tags=["webhooks-out"])
@@ -149,11 +154,18 @@ def create_app() -> FastAPI:
     app.include_router(headshots.router, prefix="/api/v1/headshots", tags=["headshots"])
     app.include_router(motion.router, prefix="/api/v1/motion", tags=["motion"])
     app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"])
+    app.include_router(research.router, prefix="/api/v1/research", tags=["research"])
     app.include_router(
         scheduled_posts.router, prefix="/api/v1/scheduled-posts", tags=["scheduled-posts"]
     )
     app.include_router(cms.router, prefix="/api/v1/cms", tags=["cms"])
     app.include_router(gatekeeper.router, prefix="/api/v1/gatekeeper", tags=["gatekeeper"])
+
+    # Hosted MCP (Streamable HTTP) at /api/mcp: the stdio server's tools,
+    # behind personal access tokens and Admetos access tokens.
+    from . import mcp_endpoint
+
+    mcp_endpoint.mount(app)
 
     # Durable ad workflows (Inngest). No-op unless ads + Inngest are configured;
     # when enabled this serves the functions at /api/inngest.

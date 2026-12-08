@@ -46,7 +46,7 @@ export function ClosingCta() {
   return (
     <section aria-label="Get started" className="bg-white px-3 pb-20 md:px-6 md:pb-28">
       <motion.div
-        className="relative mx-auto max-w-[88rem] overflow-hidden rounded-[2.5rem] bg-[linear-gradient(135deg,#f59e0b_0%,#f43f5e_60%,#e11d48_100%)] bg-[length:200%_200%] px-6 py-24 text-center md:py-32"
+        className="relative mx-auto max-w-352 overflow-hidden rounded-[2.5rem] bg-[linear-gradient(135deg,#f59e0b_0%,#f43f5e_60%,#e11d48_100%)] bg-[length:200%_200%] px-6 py-24 text-center md:py-32"
         initial={reduced ? { opacity: 1 } : { opacity: 0, y: 32 }}
         ref={panelRef}
         transition={{ duration: 0.8, ease: EASE }}

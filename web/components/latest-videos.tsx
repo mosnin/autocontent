@@ -160,9 +160,7 @@ export function LatestVideos() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <span aria-hidden className="relative flex size-2.5">
-                <span className="relative inline-flex size-2.5 rounded-full bg-brand" />
-              </span>
+
               Your first video is scheduled
             </DialogTitle>
             <DialogDescription>

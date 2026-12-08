@@ -32,12 +32,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsUpDown,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronUpDown, Search } from "@/components/jiggicons";
 
 import { AccountStatusBadge, RoleBadge } from "@/components/admin/badges";
 import { relativeTime } from "@/components/admin/format";
@@ -81,7 +76,7 @@ function SortableHeader({
       className={`h-auto p-0 font-medium text-xs hover:bg-transparent ${className ?? ""}`}
       onClick={onClick}
     >
-      {label} <ChevronsUpDown className="ml-1 size-3" />
+      {label} <ChevronUpDown className="ml-1 size-3" />
     </Button>
   );
 }
@@ -149,7 +144,7 @@ export function UsersClient({ initial }: { initial: AdminUserRow[] }) {
               e.stopPropagation();
               router.push(`/admin/users/${row.original.user.id}`);
             }}
-            className="flex max-w-[280px] items-center gap-2 text-left text-sm font-medium underline-offset-4 hover:underline"
+            className="flex max-w-70 items-center gap-2 text-left text-sm font-medium underline-offset-4 hover:underline"
           >
             {/* No Clerk photo reaches the admin API, so every account wears
                 the same preset it wears in its own sidebar. */}
@@ -287,7 +282,7 @@ export function UsersClient({ initial }: { initial: AdminUserRow[] }) {
       <div className="rounded-lg border bg-card flex flex-col">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
           <div className="relative flex-1 w-full sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+            <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
             <Input
               value={rawQuery}
               onChange={(e) => setRawQuery(e.target.value)}

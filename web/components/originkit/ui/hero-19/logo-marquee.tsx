@@ -23,7 +23,7 @@ const EDGE_MASK =
 
 export const LogoMarquee = () => (
   <div
-    className="relative h-[62.075px] w-[572.243px] overflow-hidden desktop-sm:h-[74.09px] desktop-sm:w-[683px]"
+    className="relative h-[62.075px] w-[572.243px] overflow-hidden desktop-sm:h-[74.09px] desktop-sm:w-170.75"
     style={{ maskImage: EDGE_MASK, WebkitMaskImage: EDGE_MASK }}
   >
     <div className="flex w-max animate-logo-marquee items-center will-change-transform">
@@ -33,7 +33,7 @@ export const LogoMarquee = () => (
           src={asset("logo-strip-marquee.svg")}
           alt=""
           aria-hidden={copy === 1}
-          className="block h-[62.075px] w-[954.297px] max-w-none shrink-0 desktop-sm:h-[74.09px] desktop-sm:w-[1139px] opacity-70"
+          className="block h-[62.075px] w-[954.297px] max-w-none shrink-0 desktop-sm:h-[74.09px] desktop-sm:w-284.75 opacity-70"
         />
       ))}
     </div>

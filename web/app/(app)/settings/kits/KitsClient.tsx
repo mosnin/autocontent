@@ -203,7 +203,7 @@ function KitRow({ kit, onChanged }: { kit: Kit; onChanged: () => void }) {
           </TooltipContent>
         </Tooltip>
       </TableCell>
-      <TableCell className="py-3 max-w-[320px] truncate text-sm text-muted-foreground">
+      <TableCell className="py-3 max-w-80 truncate text-sm text-muted-foreground">
         {kit.description || "-"}
       </TableCell>
       <TableCell className="py-3">

@@ -4,7 +4,7 @@ import {
   Checkbox as ArkCheckbox,
   useCheckboxContext,
 } from "@ark-ui/react/checkbox";
-import { CheckIcon, MinusIcon } from "lucide-react";
+import { Checkmark, Subtract } from "@/components/jiggicons";
 import type React from "react";
 import { tv } from "tailwind-variants";
 import { cn } from "@/lib/utils";
@@ -58,11 +58,11 @@ export const Checkbox = (
     >
       <ArkCheckbox.Control data-slot="checkbox-control">
         <CheckboxIndicator>
-          <CheckIcon />
+          <Checkmark animate="none" />
         </CheckboxIndicator>
 
         <CheckboxIndicator indeterminate>
-          <MinusIcon />
+          <Subtract animate="none" />
         </CheckboxIndicator>
       </ArkCheckbox.Control>
 

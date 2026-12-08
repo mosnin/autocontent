@@ -13,7 +13,7 @@
 import * as React from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { Info, Loader2, Search, Trash2 } from "lucide-react";
+import { Delete, Info, Search, SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +66,7 @@ function NotConfiguredCard({ message }: { message: string }) {
   return (
     <Card>
       <CardContent className="flex gap-3">
-        <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Info animate="none" className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
         <div className="space-y-1">
           <p className="text-sm font-medium">The AI SEO auditor is not switched on here</p>
           <p className="text-sm text-muted-foreground">
@@ -182,7 +182,7 @@ export function SeoAuditClient({ initial }: { initial: SeoAuditSummary[] }) {
               <Button type="submit" disabled={running || !url.trim()}>
                 {running ? (
                   <>
-                    <Loader2 className="animate-spin" aria-hidden />
+                    <SpinnerArc animate="none" className="animate-spin" aria-hidden />
                     Auditing…
                   </>
                 ) : (
@@ -283,9 +283,9 @@ export function SeoAuditClient({ initial }: { initial: SeoAuditSummary[] }) {
                   onClick={() => void handleDelete(row.id)}
                 >
                   {deleting === row.id ? (
-                    <Loader2 className="animate-spin" aria-hidden />
+                    <SpinnerArc animate="none" className="animate-spin" aria-hidden />
                   ) : (
-                    <Trash2 aria-hidden />
+                    <Delete aria-hidden />
                   )}
                 </Button>
               </li>

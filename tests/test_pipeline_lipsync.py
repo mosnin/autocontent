@@ -68,7 +68,9 @@ def _make_script() -> Script:
 
 
 @pytest.fixture
-def stub_lipsync(monkeypatch, tmp_path: Path, passing_render_qa):
+def stub_lipsync(
+    monkeypatch, tmp_path: Path, passing_render_qa, pipeline_without_postgres,
+):
     """Full pipeline stub for the avatar branch. Records what ran."""
     monkeypatch.setattr(settings, "fal_api_key", "fal-test")
     calls: dict = {"tts": [], "avatar": [], "extract": 0, "mix_music": 0,

@@ -1,13 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  ChevronRight,
-  Instagram,
-  Music2,
-  Youtube,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight } from "@/components/jiggicons";
+import { type MarkComponent, InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 
 import {
   Table,
@@ -20,10 +15,10 @@ import {
 import { StatusBadge } from "@/lib/status-badge";
 import type { Job, Platform } from "@/lib/types";
 
-const PLATFORM_META: Record<Platform, { label: string; icon: LucideIcon }> = {
-  tiktok: { label: "TikTok", icon: Music2 },
-  reels: { label: "Reels", icon: Instagram },
-  shorts: { label: "Shorts", icon: Youtube },
+const PLATFORM_META: Record<Platform, { label: string; icon: MarkComponent }> = {
+  tiktok: { label: "TikTok", icon: TikTokMark },
+  reels: { label: "Reels", icon: InstagramMark },
+  shorts: { label: "Shorts", icon: YouTubeMark },
 };
 
 function relative(iso: string): string {
@@ -52,19 +47,19 @@ export function RecentJobsTable({ jobs }: { jobs: Job[] }) {
     <Table>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className="h-9 w-[150px] text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <TableHead className="h-9 w-37.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Status
           </TableHead>
-          <TableHead className="h-9 w-[110px] text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <TableHead className="h-9 w-27.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Video
           </TableHead>
-          <TableHead className="h-9 w-[120px] text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <TableHead className="h-9 w-30 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Platform
           </TableHead>
           <TableHead className="h-9 text-right text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Created
           </TableHead>
-          <TableHead className="h-9 w-[40px]" />
+          <TableHead className="h-9 w-10" />
         </TableRow>
       </TableHeader>
       <TableBody>

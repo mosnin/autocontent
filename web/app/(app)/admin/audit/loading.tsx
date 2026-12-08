@@ -16,7 +16,7 @@ export default function AuditLoading() {
         </CardContent>
       </Card>
       <div className="overflow-x-auto">
-        <Card className="min-w-[820px]">
+        <Card className="min-w-205">
           <CardContent className="space-y-3 py-5">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="flex items-center gap-4">

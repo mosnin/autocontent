@@ -8,7 +8,7 @@ Three token systems now exist and they do not overlap:
 
 | Caller | Credential | Where it comes from |
 |---|---|---|
-| The product's own web app | Clerk session JWT | `web/` sign-in |
+| The product's own web app | Clerk session JWT, or an Admetos `mks_` session when Sign in with Admetos is on | `web/` sign-in |
 | The user's own scripts, CLI, MCP | personal access token (`mkt_...`) | `/settings/tokens` |
 | **A third-party application** | **OAuth access token (`mko_at_...`)** | **this document** |
 
@@ -31,7 +31,11 @@ erasure cascade.
 * the public identity stays `https://marketer.sh`, which is what the
   discovery documents advertise and what a browser can actually reach, and
 * the consent screen is same-origin with Clerk's `__session` cookie, which
-  is how it knows who is signing in.
+  is how it knows who is signing in. With Sign in with Admetos configured
+  (README) it reads the `marketer_admetos_session` cookie instead and
+  refuses Clerk JWTs, header or cookie, so consent never becomes a second
+  human sign-in. The sign-in page turns the absolute `redirect_url` back
+  into a path so Admetos returns the visitor to the consent screen.
 
 There is no second implementation in the Next app. If
 `NEXT_PUBLIC_API_BASE_URL` is unset the rewrites are simply not installed.

@@ -2,20 +2,8 @@
 
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { useReducedMotion } from "@/lib/marketing/motion";
-import {
-  Bot,
-  Braces,
-  Code,
-  CreditCard,
-  Instagram,
-  Linkedin,
-  Terminal,
-  Twitter,
-  Video,
-  Webhook,
-  Youtube,
-  type LucideIcon,
-} from "lucide-react";
+import { Bot, Braces, Code, Payment, Terminal, Video, Webhook } from "@/components/jiggicons";
+import { type MarkComponent, InstagramMark, LinkedInMark, XMark, YouTubeMark } from "@/components/vendor-logo";
 import {
   motion,
   useScroll,
@@ -27,15 +15,15 @@ import { useRef, type ReactNode } from "react";
 type Integration = {
   name: string;
   blurb: string;
-  icon: LucideIcon;
+  icon: MarkComponent;
 };
 
 const ROW_A: Integration[] = [
   { name: "TikTok", blurb: "Scheduled posts", icon: Video },
-  { name: "YouTube", blurb: "Straight to Shorts", icon: Youtube },
-  { name: "Instagram", blurb: "Reels-ready", icon: Instagram },
-  { name: "X", blurb: "Auto-post", icon: Twitter },
-  { name: "LinkedIn", blurb: "Native posts", icon: Linkedin },
+  { name: "YouTube", blurb: "Straight to Shorts", icon: YouTubeMark },
+  { name: "Instagram", blurb: "Reels-ready", icon: InstagramMark },
+  { name: "X", blurb: "Auto-post", icon: XMark },
+  { name: "LinkedIn", blurb: "Native posts", icon: LinkedInMark },
   { name: "Webhooks", blurb: "Custom workflows", icon: Webhook },
 ];
 
@@ -44,7 +32,7 @@ const ROW_B: Integration[] = [
   { name: "Python SDK", blurb: "Script it", icon: Braces },
   { name: "CLI", blurb: "From a terminal", icon: Terminal },
   { name: "MCP", blurb: "Hand it to an agent", icon: Bot },
-  { name: "Stripe", blurb: "Prepaid credits", icon: CreditCard },
+  { name: "Stripe", blurb: "Prepaid credits", icon: Payment },
   { name: "Webhooks", blurb: "Anything custom", icon: Webhook },
 ];
 
@@ -56,8 +44,8 @@ function Pill({ integration }: { integration: Integration }): ReactNode {
   return (
     <div className="border-border bg-background flex shrink-0 items-center gap-2.5 rounded-full border py-3.5 pr-5 pl-4 whitespace-nowrap">
       <Icon
+        animate="none"
         className="text-foreground size-4"
-        strokeWidth={1.75}
         aria-hidden="true"
       />
       <span className="text-foreground text-sm font-medium">
@@ -109,7 +97,7 @@ export function Integrations(): ReactNode {
       id="integrations"
       className="scroll-mt-24 pb-24 sm:pb-32"
     >
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-360 px-5 sm:px-8 lg:px-10">
         <SectionHeading
           align="center"
           title="Connect production to your publishing workflow"

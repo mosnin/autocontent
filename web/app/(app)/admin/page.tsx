@@ -1,14 +1,5 @@
 import Link from "next/link";
-import {
-  Users,
-  UserPlus,
-  Activity,
-  FileText,
-  DollarSign,
-  Wallet,
-  CreditCard,
-  ShieldAlert,
-} from "lucide-react";
+import { CurrencyDollar, DocumentText, Payment, People, PersonAdd, Pulse, ShieldError, Wallet } from "@/components/jiggicons";
 
 import { fmtCompact } from "@/components/admin/format";
 import { SquareStatsCards, type SquareStat } from "@/components/square/stats-cards";
@@ -33,7 +24,7 @@ export default async function AdminOverviewPage() {
     {
       key: "users",
       label: "Users",
-      icon: Users,
+      icon: People,
       value: fmtCompact(o.total_users),
       delta:
         o.total_users > 0
@@ -45,14 +36,14 @@ export default async function AdminOverviewPage() {
     {
       key: "new_users",
       label: "New this week",
-      icon: UserPlus,
+      icon: PersonAdd,
       value: fmtCompact(o.new_users_7d),
       delta: null,
     },
     {
       key: "jobs_24h",
       label: "Jobs · 24h",
-      icon: Activity,
+      icon: Pulse,
       value: fmtCompact(o.jobs_24h),
       delta:
         o.jobs_24h > 0
@@ -65,14 +56,14 @@ export default async function AdminOverviewPage() {
     {
       key: "articles_24h",
       label: "Articles · 24h",
-      icon: FileText,
+      icon: DocumentText,
       value: fmtCompact(o.articles_24h),
       delta: { text: `${fmtCompact(o.total_articles)} all-time` },
     },
     {
       key: "spend_today",
       label: "Spend today",
-      icon: DollarSign,
+      icon: CurrencyDollar,
       value: formatUsd(o.spend_today_usd),
       delta: null,
     },
@@ -86,14 +77,14 @@ export default async function AdminOverviewPage() {
     {
       key: "credit_liability",
       label: "Credit liability",
-      icon: CreditCard,
+      icon: Payment,
       value: formatUsd(o.credit_liability_usd),
       delta: null,
     },
     {
       key: "suspended",
       label: "Suspended",
-      icon: ShieldAlert,
+      icon: ShieldError,
       value: fmtCompact(o.suspended_users),
       delta:
         o.suspended_users > 0
@@ -117,20 +108,6 @@ export default async function AdminOverviewPage() {
       <Card>
         <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm font-medium">
-            <span
-              aria-hidden
-              className={cn(
-                "relative flex size-2",
-                failRate >= 20 ? "" : "opacity-90",
-              )}
-            >
-              <span
-                className={cn(
-                  "relative inline-flex size-2 rounded-full",
-                  failRate >= 20 ? "bg-warning" : "bg-success",
-                )}
-              />
-            </span>
             Platform health
           </div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex sm:items-center sm:gap-8">

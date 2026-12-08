@@ -325,6 +325,120 @@ export class MarketerClient {
    * CLIs/scripts/quickstarts; a production dashboard should prefer paging
    * `listJobs` or a webhook instead of long-polling one job.
    */
+  // ------------------------------------------------------------ revenue
+  // Revenue proves which consented campaigns closed revenue. Money is
+  // integer minor units (cents); conclusions are descriptive, never causal.
+
+  async revenueOverview(): Promise<Record<string, unknown>> {
+    return this.request("GET", "/api/v1/revenue/overview");
+  }
+
+  async listRevenueSources(): Promise<Record<string, unknown>[]> {
+    return this.request("GET", "/api/v1/revenue/sources");
+  }
+
+  async getRevenuePolicy(): Promise<Record<string, unknown>> {
+    return this.request("GET", "/api/v1/revenue/policy");
+  }
+
+  async setRevenuePolicy(changes: {
+    deliveries_enabled?: boolean;
+    require_approval?: boolean;
+    require_signed_source?: boolean;
+    min_outcomes_for_proof?: number;
+    attribution_model?: "last_eligible_touch" | "first_eligible_touch";
+    window_days?: number;
+  }): Promise<Record<string, unknown>> {
+    return this.request("PATCH", "/api/v1/revenue/policy", { body: changes });
+  }
+
+  /** subject is a person URN or sha256:<hex>, never a raw email or phone. */
+  async recordRevenueConsent(body: {
+    subject: string;
+    purpose: "attribution" | "conversion_feedback";
+    state: "granted" | "denied" | "revoked";
+    policy_version: string;
+    captured_at?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.request("POST", "/api/v1/revenue/consents", { body });
+  }
+
+  async listRevenueConsents(opts: { subject?: string } = {}): Promise<Record<string, unknown>[]> {
+    return this.request("GET", "/api/v1/revenue/consents", { query: { subject: opts.subject } });
+  }
+
+  /** Refused (409) without attribution consent in force at occurred_at. */
+  async recordRevenueTouch(body: {
+    subject: string;
+    campaign_urn: string;
+    idempotency_key: string;
+    occurred_at?: string;
+    fields?: Record<string, string>;
+  }): Promise<Record<string, unknown>> {
+    return this.request("POST", "/api/v1/revenue/touches", { body });
+  }
+
+  async listRevenueTouches(opts: { campaignUrn?: string } = {}): Promise<Record<string, unknown>[]> {
+    return this.request("GET", "/api/v1/revenue/touches", { query: { campaign_urn: opts.campaignUrn } });
+  }
+
+  /** source_ref is the deal's URN in the system that owns it. */
+  async reportRevenueOutcome(body: {
+    source_ref: string;
+    state: "open" | "won" | "lost";
+    value_minor: number;
+    idempotency_key: string;
+    subject?: string;
+    currency?: string;
+    closed_at?: string;
+    /** The deal's name, for display. Never a person's name or email. */
+    title?: string;
+  }): Promise<Record<string, unknown>> {
+    return this.request("POST", "/api/v1/revenue/outcomes", { body });
+  }
+
+  async listRevenueOutcomes(): Promise<Record<string, unknown>[]> {
+    return this.request("GET", "/api/v1/revenue/outcomes");
+  }
+
+  async runRevenueAttribution(opts: { asOf?: string } = {}): Promise<Record<string, unknown>> {
+    return this.request("POST", "/api/v1/revenue/runs", { body: opts.asOf ? { as_of: opts.asOf } : {} });
+  }
+
+  async listRevenueRuns(): Promise<Record<string, unknown>[]> {
+    return this.request("GET", "/api/v1/revenue/runs");
+  }
+
+  async getRevenueRun(runId: string): Promise<Record<string, unknown>> {
+    return this.request("GET", `/api/v1/revenue/runs/${encodeURIComponent(runId)}`);
+  }
+
+  async campaignRevenueProof(campaignUrn: string): Promise<Record<string, unknown>> {
+    return this.request("GET", "/api/v1/revenue/proof", { query: { campaign_urn: campaignUrn } });
+  }
+
+  /** Decides; never sends. Blocked unless the policy, consent and evidence allow it. */
+  async evaluateRevenueConversion(
+    outcomeId: string,
+    destination: "google_ads" | "meta_ads",
+  ): Promise<Record<string, unknown>> {
+    return this.request("POST", "/api/v1/revenue/conversions", {
+      body: { outcome_id: outcomeId, destination },
+    });
+  }
+
+  async listRevenueConversions(): Promise<Record<string, unknown>[]> {
+    return this.request("GET", "/api/v1/revenue/conversions");
+  }
+
+  async approveRevenueConversion(conversionId: string): Promise<Record<string, unknown>> {
+    return this.request("POST", `/api/v1/revenue/conversions/${encodeURIComponent(conversionId)}/approve`);
+  }
+
+  async revenueAudit(): Promise<Record<string, unknown>[]> {
+    return this.request("GET", "/api/v1/revenue/audit");
+  }
+
   async waitForJob(
     jobId: string,
     opts: { intervalMs?: number; timeoutMs?: number; signal?: AbortSignal } = {}

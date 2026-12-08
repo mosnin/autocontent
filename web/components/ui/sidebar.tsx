@@ -1,7 +1,7 @@
 "use client";
 
 import { ark } from "@ark-ui/react/factory";
-import { PanelLeftIcon } from "lucide-react";
+import { PanelLeft } from "@/components/jiggicons";
 import React from "react";
 import type { VariantProps } from "tailwind-variants";
 import { cn } from "@/lib/utils";
@@ -297,7 +297,7 @@ export const SidebarTrigger = (props: React.ComponentProps<typeof Button>) => {
       variant="ghost"
       {...rest}
     >
-      <PanelLeftIcon className="rtl:rotate-180" />
+      <PanelLeft className="rtl:rotate-180" />
       <ark.span className="sr-only">Toggle Sidebar</ark.span>
     </Button>
   );
@@ -316,7 +316,7 @@ export const SidebarRail = (props: React.ComponentProps<typeof ark.button>) => {
         "w-4",
         "hidden sm:flex",
         "transition-all ease-linear",
-        "after:absolute after:inset-s-1/2 after:inset-y-0 after:w-[2px]",
+        "after:absolute after:inset-s-1/2 after:inset-y-0 after:w-0.5",
         "hover:after:bg-sidebar-border",
         "group-data-[placement=left]:-inset-e-4 group-data-[placement=right]:inset-s-0",
         "in-data-[placement=left]:cursor-w-resize in-data-[placement=right]:cursor-e-resize",

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useActionState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { Copy, More } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ import {
 import { createTokenAction, revokeTokenAction } from "@/lib/actions";
 import { EMPTY_STATE, type ActionState } from "@/lib/action-state";
 import type { PersonalAccessToken } from "@/lib/types";
+import { chime } from "@/lib/sounds";
 
 interface Props {
   tokens: PersonalAccessToken[];
@@ -60,6 +61,7 @@ export function TokensClient({ tokens }: Props) {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
+      chime(Copy);
       toast.success("Copied to clipboard");
     } catch {
       toast.error("Copy failed");
@@ -163,7 +165,7 @@ export function TokensClient({ tokens }: Props) {
       ) : (
         <div className="rounded-lg border bg-card flex flex-col">
           <div className="overflow-x-auto">
-            <Table className="min-w-[640px]">
+            <Table className="min-w-160">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="text-xs font-medium text-muted-foreground h-10">
@@ -181,7 +183,7 @@ export function TokensClient({ tokens }: Props) {
                   <TableHead className="text-xs font-medium text-muted-foreground h-10">
                     Last used
                   </TableHead>
-                  <TableHead className="w-[60px] h-10" />
+                  <TableHead className="w-15 h-10" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -227,8 +229,8 @@ function TokenRow({ token }: { token: PersonalAccessToken }) {
       <TableCell className="py-3 text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`More options for token ${token.name}`}>
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            <Button variant="ghost" size="icon" className="size-8" aria-label={`More options for token ${token.name}`}>
+              <More className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

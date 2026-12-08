@@ -1,9 +1,9 @@
 // Server-side proxy that forwards browser requests under /api/proxy/...
-// to the FastAPI backend, attaching the caller's Clerk JWT. We need
-// this because `web/lib/api.ts` calls `auth()` which is only valid in
-// server contexts, but our SWR hooks fetch from the browser.
+// to the FastAPI backend, attaching the caller's backend bearer (Clerk JWT,
+// or the httpOnly Admetos session). We need this because the bearer is only
+// readable server-side, but our SWR hooks fetch from the browser.
 
-import { auth } from "@clerk/nextjs/server";
+import { backendToken } from "@/lib/identity-server";
 import { NextRequest, NextResponse } from "next/server";
 
 const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
@@ -28,8 +28,7 @@ async function forward(req: NextRequest, path: string[]): Promise<NextResponse> 
     return NextResponse.json({ detail: "invalid proxy path" }, { status: 400 });
   }
 
-  const { getToken } = await auth();
-  const token = await getToken();
+  const token = await backendToken();
   const search = req.nextUrl.search;
   const url = `${BASE}/${path.join("/")}${search}`;
 

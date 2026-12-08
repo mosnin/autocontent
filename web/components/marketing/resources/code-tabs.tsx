@@ -41,9 +41,7 @@ function CodeBlock({
   return (
     <div className="overflow-hidden rounded-2xl border border-white/10 bg-foreground shadow-[0_8px_40px_rgba(0,0,0,0.35)]">
       <div className="flex items-center gap-1.5 border-b border-white/[0.06] px-4 py-3">
-        <span className="size-2.5 rounded-full bg-white/10" />
-        <span className="size-2.5 rounded-full bg-white/10" />
-        <span className="size-2.5 rounded-full bg-white/10" />
+
         <span className="ml-2 font-mono text-[11px] text-muted-foreground">{title}</span>
       </div>
       <pre className="overflow-x-auto px-5 py-4 font-mono text-[13px] leading-relaxed text-muted-foreground">
@@ -262,10 +260,7 @@ export function CodeTabs() {
             </p>
             <div className="mt-5">{surface.code}</div>
             <p className="mt-4 flex max-w-2xl items-start gap-2.5 text-sm leading-relaxed text-muted-foreground">
-              <span
-                aria-hidden
-                className="mt-[7px] size-1.5 shrink-0 rounded-full bg-amber-500"
-              />
+
               {surface.note}
             </p>
           </motion.div>

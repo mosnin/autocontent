@@ -3,7 +3,7 @@ import * as React from "react";
 import { PACKS } from "@/components/marketing/pricing-data";
 import { CtaPill, Magnetic, Stagger } from "@/components/marketing/system";
 import { cn } from "@/lib/utils";
-import { Check } from "lucide-react";
+import { Checkmark } from "@/components/jiggicons";
 
 /**
  * Prepaid packs as Cortex pricing cards: inverted featured tile, hairline
@@ -66,7 +66,7 @@ export function PricingTiles() {
             <ul className="mt-8 flex-1 space-y-3">
               {pack.points.map((point) => (
                 <li className="flex items-start gap-2.5" key={point}>
-                  <Check
+                  <Checkmark animate="none"
                     aria-hidden
                     className={cn(
                       "mt-0.5 size-4 shrink-0",

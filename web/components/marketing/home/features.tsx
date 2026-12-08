@@ -4,7 +4,7 @@ import { SectionHeading } from "@/components/marketing/section-heading";
 import { InView, useReducedMotion } from "@/lib/marketing/motion";
 import { CAMPAIGN_SRCS } from "@/lib/marketing/campaign-media";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/jiggicons";
 import {
   motion,
   useMotionValue,
@@ -68,7 +68,7 @@ export function Features(): ReactNode {
 
   return (
     <section id="overview" className="scroll-mt-24 pb-24 sm:pb-32">
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-360 px-5 sm:px-8 lg:px-10">
         <SectionHeading
           title="Give your ideas more ways to reach people."
           description="Start with the format your audience needs. Add the others as your publishing routine grows."
@@ -89,7 +89,7 @@ export function Features(): ReactNode {
             >
               <Link
                 href={feature.href}
-                className="mx-auto flex max-w-[1440px] items-center gap-5 px-5 py-8 sm:gap-8 sm:px-8 sm:py-12 lg:px-10"
+                className="mx-auto flex max-w-360 items-center gap-5 px-5 py-8 sm:gap-8 sm:px-8 sm:py-12 lg:px-10"
               >
                 <span className="text-muted-foreground w-8 shrink-0 font-mono text-xs">
                   0{i + 1}
@@ -133,7 +133,7 @@ export function Features(): ReactNode {
                 scale: active !== null ? 1 : 0.85,
               }}
               transition={{ type: "spring", stiffness: 320, damping: 28 }}
-              className="relative -mt-44 ml-10 w-[230px] overflow-hidden rounded-2xl shadow-[0_30px_70px_-25px_rgba(0,0,0,0.45)]"
+              className="relative -mt-44 ml-10 w-57.5 overflow-hidden rounded-2xl shadow-[0_30px_70px_-25px_rgba(0,0,0,0.45)]"
             >
               {FEATURES.map((feature, i) => (
                 <motion.div

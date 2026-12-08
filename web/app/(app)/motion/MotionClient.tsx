@@ -67,7 +67,7 @@ export function MotionStatusBadge({ status }: { status: MotionStatus }) {
   }
   return (
     <Badge className="gap-1.5 font-mono" variant="outline">
-      <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
+
       {MOTION_STATUS_LABEL[status] ?? status}
     </Badge>
   );

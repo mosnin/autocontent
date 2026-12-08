@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/jiggicons";
 
 import {
   actionToneClass,
@@ -189,16 +189,16 @@ export function AuditClient({
         <EmptyState loading={loading} />
       ) : (
         <div className="overflow-x-auto">
-          <Card className="min-w-[820px]">
+          <Card className="min-w-205">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[180px]">Action</TableHead>
+                  <TableHead className="w-45">Action</TableHead>
                   <TableHead>Actor</TableHead>
-                  <TableHead className="w-[220px]">Target</TableHead>
-                  <TableHead className="w-[130px]">IP</TableHead>
-                  <TableHead className="w-[110px]">Time</TableHead>
-                  <TableHead className="w-[44px]" />
+                  <TableHead className="w-55">Target</TableHead>
+                  <TableHead className="w-32.5">IP</TableHead>
+                  <TableHead className="w-27.5">Time</TableHead>
+                  <TableHead className="w-11" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -287,7 +287,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
             {humanizeAction(entry.action)}
           </Badge>
         </TableCell>
-        <TableCell className="max-w-[220px] truncate">{entry.actor_email}</TableCell>
+        <TableCell className="max-w-55 truncate">{entry.actor_email}</TableCell>
         <TableCell className="font-mono text-xs text-muted-foreground">
           <span className="text-foreground">{entry.target_type}</span>
           {entry.target_id ? ` · ${entry.target_id}` : ""}

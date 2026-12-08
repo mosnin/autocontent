@@ -22,6 +22,20 @@ const nextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
+          // Two years of HTTPS only. No preload: that is a one-way door a
+          // deploy should take on purpose.
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          // A policy that cannot break a script or a style (Clerk, GSAP and
+          // Next's inline bootstrap all keep working) but shuts the doors
+          // that matter: no plugins, no <base> hijack, no framing, no mixed
+          // content.
+          {
+            key: "Content-Security-Policy",
+            value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; upgrade-insecure-requests",
+          },
+          // Popups (OAuth providers) keep working; nothing else shares a
+          // browsing context group with the app.
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
         ],
       },
     ];
@@ -45,6 +59,24 @@ const nextConfig = {
       {
         source: "/.well-known/oauth-protected-resource",
         destination: `${api}/.well-known/oauth-protected-resource`,
+      },
+      // Admetos event bus deliveries (Scalar deal events for Revenue). The
+      // manifest names this marketer.sh URL; the body is forwarded byte for
+      // byte, so the signature over it still verifies at the API.
+      {
+        source: "/api/v1/revenue/sources/scalar/events",
+        destination: `${api}/api/v1/revenue/sources/scalar/events`,
+      },
+      // Admetos Accounts membership changes (member.removed, role_changed).
+      {
+        source: "/api/v1/admetos/events",
+        destination: `${api}/api/v1/admetos/events`,
+      },
+      // The hosted MCP endpoint the manifest declares (mcp.url), which the
+      // Admetos MCP gateway federates. Stateless JSON, bearer auth.
+      {
+        source: "/api/mcp",
+        destination: `${api}/api/mcp`,
       },
     ];
   },

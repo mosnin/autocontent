@@ -25,6 +25,7 @@ import * as React from "react";
 
 import { SlotFrame, SlotPlaceholder } from "./placeholder";
 import type { ShowcaseAspect, ShowcaseKind } from "./showcase.config";
+import { Pause, Play } from "@/components/jiggicons";
 
 type Intent = "auto" | "play" | "pause";
 
@@ -166,17 +167,12 @@ export function ShowcaseVideo({
 
 function PlayIcon() {
   return (
-    <svg aria-hidden fill="currentColor" height="11" viewBox="0 0 12 12" width="11">
-      <path d="M3 1.6v8.8L10 6z" />
-    </svg>
+    <Play size={11} aria-hidden />
   );
 }
 
 function PauseIcon() {
   return (
-    <svg aria-hidden fill="currentColor" height="11" viewBox="0 0 12 12" width="11">
-      <rect height="9" rx="0.5" width="3" x="2.5" y="1.5" />
-      <rect height="9" rx="0.5" width="3" x="6.5" y="1.5" />
-    </svg>
+    <Pause size={11} aria-hidden />
   );
 }

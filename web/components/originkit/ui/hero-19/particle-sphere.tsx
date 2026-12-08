@@ -19,6 +19,7 @@ import {
   SphereGeometry,
   MeshBasicMaterial,
   InstancedMesh,
+  InstancedBufferAttribute,
   Mesh,
   Matrix4,
   Group,
@@ -69,11 +70,16 @@ function extractDefaultValue(cssVar: string): string {
   return fallback || cssVar;
 }
 
-function resolveTokenColor(input: any): any {
+function resolveTokenColor<T>(input: T): T | string {
   if (typeof input !== "string") return input;
   if (!input.startsWith("var(")) return input;
   return extractDefaultValue(input);
 }
+
+// Round particles are one instanced sphere mesh; square ones are points.
+type Particles =
+  | InstancedMesh<SphereGeometry, MeshBasicMaterial>
+  | Points<BufferGeometry, PointsMaterial>;
 
 // Parse color string to RGBA values (0-1 range)
 function parseColorToRgba(input: string | undefined): {
@@ -228,19 +234,19 @@ export default function ParticleSphereRefactor(
   const strengthN = cursorConfig.strength / 10;
   const containerRef = useRef<HTMLDivElement>(null);
   const zoomProbeRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<any>(null);
-  const cameraRef = useRef<any>(null);
-  const rendererRef = useRef<any>(null);
-  const particlesRef = useRef<any>(null);
-  const particlesGroupRef = useRef<any>(null);
+  const sceneRef = useRef<Scene | null>(null);
+  const cameraRef = useRef<PerspectiveCamera | null>(null);
+  const rendererRef = useRef<WebGLRenderer | null>(null);
+  const particlesRef = useRef<Particles | null>(null);
+  const particlesGroupRef = useRef<Group | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const animateFnRef = useRef<(() => void) | null>(null);
   const startAnimationRef = useRef<(() => void) | null>(null);
   const lastResizeRef = useRef({ ts: 0, zoom: 0, w: 0, h: 0, aspect: 0 });
   const mouseRef = useRef<{ x: number; y: number } | null>(null);
-  const baseParticlePositionsRef = useRef<any[]>([]);
-  const particleDisplacementsRef = useRef<any[]>([]);
-  const particleScatterVelocitiesRef = useRef<any[]>([]);
+  const baseParticlePositionsRef = useRef<Vector3[]>([]);
+  const particleDisplacementsRef = useRef<Vector3[]>([]);
+  const particleScatterVelocitiesRef = useRef<Vector3[]>([]);
 
   // Check canvas mode ONCE at component mount and cache it
   const isCanvasRef = useRef<boolean | null>(null);
@@ -398,7 +404,7 @@ export default function ParticleSphereRefactor(
 
     // Create particles based on shape
     const particleShape = particlesConfig.shape || "sphere";
-    let particles: any;
+    let particles: Particles;
 
     if (particleShape === "sphere") {
       // Round particles using actual sphere geometries with InstancedMesh
@@ -436,7 +442,7 @@ export default function ParticleSphereRefactor(
         instanceColors[idx + 1] = baseColorObj.g;
         instanceColors[idx + 2] = baseColorObj.b;
       }
-      particles.instanceColor = new Float32BufferAttribute(instanceColors, 3);
+      particles.instanceColor = new InstancedBufferAttribute(instanceColors, 3);
       sphereMaterial.vertexColors = false;
       particles.instanceColor.needsUpdate = true;
     } else {
@@ -482,7 +488,7 @@ export default function ParticleSphereRefactor(
     // Solid core: a real sphere just inside the particle shell. Because it
     // lives in the same group it rotates with the particles, and depth testing
     // means a scattered particle reveals curved surface rather than a flat disc.
-    let coreMesh: any = null;
+    let coreMesh: Mesh<SphereGeometry, MeshBasicMaterial> | null = null;
     if (coreColor) {
       const coreGeometry = new SphereGeometry(sphereRadius * coreScale, 64, 48);
       const coreMaterial = new MeshBasicMaterial({
@@ -596,7 +602,7 @@ export default function ParticleSphereRefactor(
         currentContainerWidth * canvasOverflowMultiplier;
       const currentCanvasHeight =
         currentContainerHeight * canvasOverflowMultiplier;
-      const currentCamera = cameraRef.current;
+      const currentCamera = camera;
       const cursorRadiusSquared = cursorRadius * cursorRadius;
 
       // Apply cursor repulsion to particles (only if enabled)
@@ -707,7 +713,7 @@ export default function ParticleSphereRefactor(
       // Update particle positions and colors (ALWAYS, not just when cursor is enabled)
       const particleShape = particlesConfig.shape || "sphere";
 
-      if (particleShape === "sphere" && particlesRef.current) {
+      if (particleShape === "sphere" && particlesRef.current instanceof InstancedMesh) {
         // Update InstancedMesh positions
         const matrix = new Matrix4();
 
@@ -945,7 +951,7 @@ export default function ParticleSphereRefactor(
       const clickContainerHeight = containerRef.current?.clientHeight || 400;
       const clickCanvasWidth = clickContainerWidth * canvasOverflowMultiplier;
       const clickCanvasHeight = clickContainerHeight * canvasOverflowMultiplier;
-      const currentCamera = cameraRef.current;
+      const currentCamera = camera;
 
       // Convert click point from screen space to 3D world space
       // Normalize click coordinates to NDC (Normalized Device Coordinates) using canvas dimensions
@@ -1059,7 +1065,7 @@ export default function ParticleSphereRefactor(
       const touchContainerHeight = containerRef.current?.clientHeight || 400;
       const touchCanvasWidth = touchContainerWidth * canvasOverflowMultiplier;
       const touchCanvasHeight = touchContainerHeight * canvasOverflowMultiplier;
-      const currentCamera = cameraRef.current;
+      const currentCamera = camera;
 
       // Convert touch point from screen space to 3D world space
       // Normalize touch coordinates to NDC (Normalized Device Coordinates) using canvas dimensions
@@ -1292,7 +1298,7 @@ export default function ParticleSphereRefactor(
           }
           if (particlesRef.current.material) {
             if (Array.isArray(particlesRef.current.material)) {
-              particlesRef.current.material.forEach((mat: any) =>
+              particlesRef.current.material.forEach((mat) =>
                 mat.dispose(),
               );
             } else {
@@ -1350,7 +1356,7 @@ export default function ParticleSphereRefactor(
         }
         if (particlesRef.current.material) {
           if (Array.isArray(particlesRef.current.material)) {
-            particlesRef.current.material.forEach((mat: any) => mat.dispose());
+            particlesRef.current.material.forEach((mat) => mat.dispose());
           } else {
             particlesRef.current.material.dispose();
           }

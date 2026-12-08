@@ -75,7 +75,23 @@ jobs:
         run: npm ci
 
       - name: Type-check
-        run: npx tsc --noEmit
+        # Rebuilds components/jiggicons from jiggicons.icons.json first. Without
+        # a JIGGICONS_LICENSE_KEY secret, paid icons are placeholders.
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: ESLint
+        # Next's core-web-vitals and TypeScript rules (eslint.config.mjs).
+        # Errors fail; the warnings that predate the config are reported.
+        run: npm run lint
+
+      - name: Design-system lint
+        # outtrue's rules through Oxlint. oxlint.config.mts applies the
+        # baseline of violations that predate the rules, so only new ones
+        # fail; it needs Node 22.18 or later, which setup-node's "22" gives.
+        run: npm run lint:ds
 
       - name: Next build (compile-only gate)
         # Clerk's static prerender hard-requires a valid publishable key,
@@ -86,7 +102,7 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuY2xlcmsuZGV2JA
         run: |
           set +e
-          out=$(npx next build --no-lint 2>&1)
+          out=$(node scripts/sync-jiggicons.mjs && npx next build --no-lint 2>&1)
           rc=$?
           echo "$out"
           if echo "$out" | grep -q "Compiled successfully"; then

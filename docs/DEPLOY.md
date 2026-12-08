@@ -234,7 +234,7 @@ Modal secret, make sure that secret is in `modal_app.py`, and redeploy.
 | Stock b-roll | — | `MARKETER_PEXELS_API_KEY` |
 | Email | — | `MARKETER_RESEND_API_KEY`, `MARKETER_EMAIL_FROM` |
 | Media storage | `MARKETER_WASABI_ENABLED=true` | bucket, access key, secret key |
-| Paid ads | `MARKETER_ADS_ENABLED=true` | `MARKETER_COMPOSIO_API_KEY` + the two auth config IDs |
+| Paid ads | `MARKETER_ADS_ENABLED=true` | `MARKETER_COMPOSIO_API_KEY` + the two auth config IDs, or `ADMETOS_CONNECTIONS_URL` with Sign in with Admetos (connections live in Admetos Accounts) |
 
 Stripe and MuAPI webhooks point back at the Modal URL:
 

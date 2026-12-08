@@ -26,6 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DashHeading } from "@/components/hub/dashboard-kit";
+import { chime } from "@/lib/sounds";
+import { Copy } from "@/components/jiggicons";
 
 export interface Template {
   id: string;
@@ -158,7 +160,10 @@ function TemplateCard({ template }: { template: Template }) {
               onClick={() => {
                 void navigator.clipboard
                   .writeText(template.prompt)
-                  .then(() => toast.success("Prompt copied"))
+                  .then(() => {
+                    chime(Copy);
+                    toast.success("Prompt copied");
+                  })
                   .catch(() => toast.error("Couldn't copy"));
               }}
             >

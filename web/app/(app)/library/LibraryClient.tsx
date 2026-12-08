@@ -48,6 +48,8 @@ import { cn } from "@/lib/utils";
 import { clientFetch } from "@/lib/client-fetcher";
 import type { Composition, ImagePost, MediaAsset, Niche } from "@/lib/types";
 import { humanizeStatus } from "@/lib/labels";
+import { chime } from "@/lib/sounds";
+import { Checkmark } from "@/components/jiggicons";
 
 const POLL_MS = 5000;
 
@@ -70,6 +72,7 @@ function ImagePostsPanel({ nicheTitle }: { nicheTitle: (id: string) => string })
     setBusy(post.id);
     try {
       await clientPost(`/api/v1/image-posts/${post.id}/${verb}`, {});
+      if (verb === "approve") chime(Checkmark);
       toast.success(verb === "approve" ? "Post approved" : "Retry queued");
       await mutate();
     } catch (e) {
@@ -431,11 +434,11 @@ function CompositionList({ compositions }: { compositions: Composition[] }) {
           {compositions.map((c) => (
             <TableRow key={c.id} className="border-b last:border-0 hover:bg-muted/30">
               <TableCell className="py-3">
-                <p className="line-clamp-1 text-sm font-medium max-w-[220px]">
+                <p className="line-clamp-1 text-sm font-medium max-w-55">
                   {c.title || `Remix ${c.id.slice(0, 8)}`}
                 </p>
                 {c.error && (
-                  <p className="pt-1 text-xs text-destructive line-clamp-1 max-w-[220px]">{c.error}</p>
+                  <p className="pt-1 text-xs text-destructive line-clamp-1 max-w-55">{c.error}</p>
                 )}
               </TableCell>
               <TableCell className="py-3 text-sm text-muted-foreground">

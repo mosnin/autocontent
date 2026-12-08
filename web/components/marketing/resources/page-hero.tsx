@@ -56,7 +56,7 @@ export function PageHero({
     <section
       aria-label="Introduction"
       className={cn(
-        "mx-auto max-w-[1440px] px-5 pt-28 sm:px-8 sm:pt-32 lg:px-10",
+        "mx-auto max-w-360 px-5 pt-28 sm:px-8 sm:pt-32 lg:px-10",
         className,
       )}
     >

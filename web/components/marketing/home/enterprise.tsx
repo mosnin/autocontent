@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import { Reveal, Stagger, TextReveal } from "@/components/marketing/system";
+import { ArrowRight } from "@/components/jiggicons";
 
 const PILLARS = [
   {
@@ -43,18 +44,7 @@ export function Enterprise() {
             href="/features/analytics"
           >
             See the controls
-            <svg
-              aria-hidden
-              className="size-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
+            <ArrowRight className="size-3.5" aria-hidden />
           </Link>
         </Reveal>
 

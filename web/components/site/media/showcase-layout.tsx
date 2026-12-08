@@ -21,6 +21,7 @@ import {
 } from "./showcase.config";
 
 import "./showcase.css";
+import { ArrowRight } from "@/components/jiggicons";
 
 /* ------------------------------------------------------------------ */
 /* Registry -> component                                               */
@@ -183,20 +184,7 @@ export function ShowcaseRail({
           </p>
           <span className="ms-hint">
             {hint}
-            <svg
-              aria-hidden
-              fill="none"
-              height="11"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.6"
-              viewBox="0 0 24 24"
-              width="11"
-            >
-              <path d="M5 12h14" />
-              <path d="m13 6 6 6-6 6" />
-            </svg>
+            <ArrowRight size={11} aria-hidden />
           </span>
         </div>
       ) : null}

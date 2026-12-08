@@ -16,7 +16,7 @@ export default function Page() {
         headline="Find a workflow that fits your work."
         sub="Explore practical starting points for your audience, product, and publishing routine."
       />
-      <section className="mx-auto grid max-w-[1440px] gap-5 px-5 pb-24 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-10">
+      <section className="mx-auto grid max-w-360 gap-5 px-5 pb-24 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:px-10">
         {Object.entries(stories)
           .filter(([route]) => route.startsWith("/use-cases/"))
           .map(([route, s]) => (

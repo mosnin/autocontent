@@ -206,7 +206,7 @@ export function MotionDetailClient({
                 {beats.map((b) => (
                   <span
                     className={cn(
-                      "h-full min-w-[2px]",
+                      "h-full min-w-0.5",
                       b.broll?.sourcing === "stock"
                         ? "bg-muted-foreground/60"
                         : b.broll

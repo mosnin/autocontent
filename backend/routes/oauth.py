@@ -10,7 +10,8 @@ two things in the same process: the human session that gates the consent
 screen, and the user table the grant hangs off. This app has both. The Next
 frontend only forwards ``/oauth/*`` and the two ``/.well-known`` documents
 to this app (``web/next.config.js`` rewrites), so the browser stays on
-marketer.sh and Clerk's ``__session`` cookie arrives with the request.
+marketer.sh and the session cookie (Clerk's ``__session``, or the Admetos one)
+arrives with the request.
 
 Endpoints
 ---------

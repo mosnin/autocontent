@@ -7,7 +7,7 @@
 // only - the switcher, product tabs, and /home hub all consume this one
 // registry.
 
-export type ProductId = "studio" | "press" | "ads" | "campaigns" | "suite";
+export type ProductId = "studio" | "press" | "ads" | "revenue" | "campaigns" | "suite";
 
 export interface NavItem {
   href: string;
@@ -127,6 +127,31 @@ const ADS: Product = {
   ],
 };
 
+const REVENUE: Product = {
+  id: "revenue",
+  label: "Revenue",
+  tagline: "Prove which campaigns closed revenue",
+  home: "/revenue",
+  match: ["/revenue"],
+  groups: [
+    {
+      label: "Proof",
+      items: [
+        { href: "/revenue", label: "Overview" },
+        { href: "/revenue/runs", label: "Runs" },
+        { href: "/revenue/conversions", label: "Conversions" },
+      ],
+    },
+    {
+      label: "Setup",
+      items: [
+        { href: "/revenue/policy", label: "Policy and sources" },
+        { href: "/revenue/audit", label: "Audit log" },
+      ],
+    },
+  ],
+};
+
 const CAMPAIGNS: Product = {
   id: "campaigns",
   label: "Campaigns",
@@ -175,8 +200,8 @@ const SUITE: Product = {
 };
 
 /** Ordered for the launcher + switcher: Campaigns, Studio, Press, Ads,
- *  then Suite intentionally last. */
-export const PRODUCTS: Product[] = [CAMPAIGNS, STUDIO, PRESS, ADS, SUITE];
+ *  Revenue, then Suite intentionally last. */
+export const PRODUCTS: Product[] = [CAMPAIGNS, STUDIO, PRESS, ADS, REVENUE, SUITE];
 
 /** Paid Ads stay out of the switcher until the backend flag is on.
  *  The governance UI still exists at /ads; we just do not sell it as a

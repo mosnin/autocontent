@@ -87,12 +87,12 @@ function StepCard({
               src={designStepImageUrl(project.id, step.id, nonce)}
               alt={step.label || step.id}
               loading="lazy"
-              className="h-full w-full object-cover"
+              className="size-full object-cover"
             />
           ) : step.status === "running" ? (
-            <Skeleton className="h-full w-full rounded-none" />
+            <Skeleton className="size-full rounded-none" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center">
+            <div className="flex size-full items-center justify-center">
               <span className="font-mono text-[11px] text-muted-foreground">
                 {step.status === "failed" ? "no output" : "not run yet"}
               </span>
@@ -334,7 +334,7 @@ export function DesignProjectClient({ initial }: { initial: DesignProject }) {
                     src={designStepImageUrl(project.id, obj.step_id, nonce)}
                     alt={obj.label || obj.step_id}
                     loading="lazy"
-                    className="h-full w-full object-cover"
+                    className="size-full object-cover"
                   />
                 </div>
                 <CardContent className="space-y-1 p-3">

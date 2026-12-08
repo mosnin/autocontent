@@ -38,12 +38,12 @@ export const Section26Hero = () => (
     />
 
     {/* 402x874 stage - every layer is positioned against these coordinates */}
-    <div className="relative h-[874px] overflow-hidden ipad:h-[1133px] desktop-sm:h-dvh desktop-sm:min-h-[840px] ultrawide:mx-auto ultrawide:h-[1080px] ultrawide:max-w-[1920px]">
+    <div className="relative h-218.5 overflow-hidden ipad:h-283.25 desktop-sm:h-dvh desktop-sm:min-h-210 ultrawide:mx-auto ultrawide:h-270 ultrawide:max-w-480">
       {/* Nav */}
-      <nav className="absolute top-0 left-0 z-20 flex w-full items-center justify-between p-4 ipad:px-12 ipad:py-8 desktop-sm:px-25 desktop-sm:py-[52px]">
+      <nav className="absolute top-0 left-0 z-20 flex w-full items-center justify-between p-4 ipad:px-12 ipad:py-8 desktop-sm:px-25 desktop-sm:py-13">
         <a href="#home" className="flex items-center gap-2">
           <span
-            className="block size-[22px] shrink-0 overflow-hidden"
+            className="block size-5.5 shrink-0 overflow-hidden"
             style={{
               maskImage: `url(${asset("logo-mask.svg")})`,
               WebkitMaskImage: `url(${asset("logo-mask.svg")})`,
@@ -117,14 +117,14 @@ export const Section26Hero = () => (
           top: the stage is h-dvh (1080 on ultrawide), so a fixed top left the
           copy floating higher as the viewport grew. 134px reproduces the
           Figma standoff at the 900px reference height. */}
-      <div className="absolute top-[155px] left-[calc(50%+0.5px)] z-20 flex -translate-x-1/2 flex-col items-center gap-8 ipad:top-[245px] desktop-sm:top-auto desktop-sm:bottom-33.5 desktop-sm:left-25 desktop-sm:translate-x-0 desktop-sm:items-start desktop-sm:gap-[52px]">
-        <div className="flex flex-col items-center gap-3 text-center text-white desktop-sm:w-[491px] desktop-sm:items-start desktop-sm:text-left">
+      <div className="absolute top-38.75 left-[calc(50%+0.5px)] z-20 flex -translate-x-1/2 flex-col items-center gap-8 ipad:top-61.25 desktop-sm:top-auto desktop-sm:bottom-33.5 desktop-sm:left-25 desktop-sm:translate-x-0 desktop-sm:items-start desktop-sm:gap-13">
+        <div className="flex flex-col items-center gap-3 text-center text-white desktop-sm:w-122.75 desktop-sm:items-start desktop-sm:text-left">
           <h1 className="font-instrument-serif text-[56px] leading-[1.1] tracking-[-1.68px] whitespace-nowrap ipad:text-[66px] ipad:tracking-[-1.98px] desktop-sm:text-[88px] desktop-sm:leading-[104px] desktop-sm:tracking-[-1.76px]">
             Your Everyday
             <br />
             Wellness Partner
           </h1>
-          <p className="w-[399px] max-w-[350px] font-sans text-[16px] leading-[1.4] tracking-[-0.32px] opacity-60 ipad:max-w-none ipad:w-[617px] ipad:text-[18px] ipad:tracking-[-0.36px] desktop-sm:w-[491px] desktop-sm:font-tight desktop-sm:leading-normal desktop-sm:opacity-70">
+          <p className="w-99.75 max-w-87.5 font-sans text-[16px] leading-[1.4] tracking-[-0.32px] opacity-60 ipad:max-w-none ipad:w-154.25 ipad:text-[18px] ipad:tracking-[-0.36px] desktop-sm:w-122.75 desktop-sm:font-tight desktop-sm:leading-normal desktop-sm:opacity-70">
             Stay on top of your health with a trusted partner by your side-track
             habits, monitor progress, and{" "}
             <br className="block ipad:hidden" />
@@ -156,7 +156,7 @@ export const Section26Hero = () => (
         aria-hidden
         src={asset("hand.png")}
         alt=""
-        className="pointer-events-none absolute top-[calc(50%+255px)] left-[calc(50%-4px)] z-10 h-[410px] w-[738px] max-w-none -translate-x-1/2 -translate-y-1/2 object-cover ipad:top-[894px] ipad:left-1/2 ipad:h-[502px] ipad:w-[902px] desktop-sm:top-auto desktop-sm:bottom-0 desktop-sm:h-auto desktop-sm:w-[86vw] desktop-sm:min-w-[1239px] desktop-sm:origin-bottom desktop-sm:scale-115 desktop-sm:translate-y-0 ultrawide:top-[384px] ultrawide:bottom-auto ultrawide:w-[1180px] ultrawide:min-w-0 ultrawide:scale-100"
+        className="pointer-events-none absolute top-[calc(50%+255px)] left-[calc(50%-4px)] z-10 h-102.5 w-184.5 max-w-none -translate-x-1/2 -translate-y-1/2 object-cover ipad:top-223.5 ipad:left-1/2 ipad:h-125.5 ipad:w-225.5 desktop-sm:top-auto desktop-sm:bottom-0 desktop-sm:h-auto desktop-sm:w-[86vw] desktop-sm:min-w-309.75 desktop-sm:origin-bottom desktop-sm:scale-115 desktop-sm:translate-y-0 ultrawide:top-96 ultrawide:bottom-auto ultrawide:w-295 ultrawide:min-w-0 ultrawide:scale-100"
         style={{
           // The export has a hard top edge, and once it is lifted off the floor
           // a hard base too. Feather both so it dissolves into the backdrop.
@@ -171,7 +171,7 @@ export const Section26Hero = () => (
           2280:5881 at (307, 770) 663 x 99. Sits under the hand, as in the frame. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute bottom-[-35.15px] left-[68.62px] z-0 h-[51.15px] w-[342.55px] blur-[18.083px] ipad:bottom-[-20.15px] ipad:left-[188.62px] desktop-sm:bottom-[-29px] desktop-sm:left-[calc(50%-81.5px)] desktop-sm:h-[99px] desktop-sm:w-[663px] desktop-sm:-translate-x-1/2 desktop-sm:blur-[35px]"
+        className="pointer-events-none absolute bottom-[-35.15px] left-[68.62px] z-0 h-[51.15px] w-[342.55px] blur-[18.083px] ipad:bottom-[-20.15px] ipad:left-[188.62px] desktop-sm:bottom-[-29px] desktop-sm:left-[calc(50%-81.5px)] desktop-sm:h-24.75 desktop-sm:w-165.75 desktop-sm:-translate-x-1/2 desktop-sm:blur-[35px]"
       >
         <div className="absolute inset-0 bg-[rgba(180,52,26,0.1)] backdrop-blur-[25.833px] desktop-sm:backdrop-blur-[50px]" />
       </div>
@@ -180,7 +180,7 @@ export const Section26Hero = () => (
           the twin of the bloom that Figma paints *after* the hand. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute bottom-[-29px] left-[calc(50%-51.5px)] z-20 hidden h-[99px] w-[663px] -translate-x-1/2 blur-[35px] desktop-sm:block"
+        className="pointer-events-none absolute bottom-[-29px] left-[calc(50%-51.5px)] z-20 hidden h-24.75 w-165.75 -translate-x-1/2 blur-[35px] desktop-sm:block"
       >
         <div
           className="absolute inset-0 backdrop-blur-[53.5px]"

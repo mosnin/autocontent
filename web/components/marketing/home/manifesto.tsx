@@ -44,7 +44,7 @@ export function Manifesto(): ReactNode {
   return (
     <section
       aria-label="The marketer.sh standard"
-      className="mx-auto max-w-[1440px] px-5 py-28 sm:px-8 sm:py-40 lg:px-10"
+      className="mx-auto max-w-360 px-5 py-28 sm:px-8 sm:py-40 lg:px-10"
     >
       <p
         ref={textRef}

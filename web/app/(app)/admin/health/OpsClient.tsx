@@ -264,7 +264,7 @@ export function OpsClient({
                         <TableHead className="text-right">Touched</TableHead>
                         <TableHead className="text-right">Failed</TableHead>
                         <TableHead className="text-right">Error rate</TableHead>
-                        <TableHead className="w-[90px]" />
+                        <TableHead className="w-22.5" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Backdrop } from "@/components/originkit/ui/hero-19/backdrop";
 
 import { HeroOrb } from "./orb";
@@ -81,34 +83,18 @@ export function SiteHero() {
             </p>
 
             <div className="mkt-hero__actions">
-              <a className="mkt-hero__cta" href="/sign-up">
+              <Link className="mkt-hero__cta" href="/sign-up" prefetch={false}>
                 <span className="mkt-hero__cta-face">Start free</span>
-              </a>
+              </Link>
               <span className="mkt-hero__cta-note">No subscription</span>
             </div>
           </div>
 
           <aside className="mkt-hero__card">
-            <span className="mkt-hero__card-badge">
-              <svg
-                aria-hidden
-                fill="none"
-                height="16"
-                viewBox="0 0 16 16"
-                width="16"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M8 1.5 9.5 6.5 14.5 8 9.5 9.5 8 14.5 6.5 9.5 1.5 8 6.5 6.5 8 1.5Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </span>
             <p className="mkt-hero__card-title">What it does</p>
             <ul className="mkt-hero__card-list">
               {CARD_ITEMS.map((item) => (
                 <li key={item}>
-                  <span aria-hidden className="mkt-hero__card-dot" />
                   {item}
                 </li>
               ))}

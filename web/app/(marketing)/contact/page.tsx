@@ -41,7 +41,7 @@ const CHANNELS = [
 export default function ContactPage() {
   return (
     <main>
-      <section className="mx-auto grid max-w-[1440px] gap-12 px-5 pt-28 pb-16 sm:px-8 sm:pt-36 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16 lg:px-10 lg:pb-24">
+      <section className="mx-auto grid max-w-360 gap-12 px-5 pt-28 pb-16 sm:px-8 sm:pt-36 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16 lg:px-10 lg:pb-24">
         <div>
           <p className="text-muted-foreground text-[11px] font-medium tracking-wider uppercase">
             Contact

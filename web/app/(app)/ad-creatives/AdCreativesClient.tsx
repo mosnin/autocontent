@@ -72,7 +72,6 @@ export function RunStatusBadge({ status }: { status: AdRunStatus }) {
   const live = status === "planning" || status === "rendering";
   return (
     <Badge variant="outline" className={cn("gap-1.5 font-mono text-xs", RUN_TONE[status])}>
-      {live && <span aria-hidden className="size-2 animate-pulse rounded-full bg-brand" />}
       {status}
     </Badge>
   );
@@ -118,19 +117,19 @@ export function AdSlotCard({
         // eslint-disable-next-line @next/next/no-img-element
         <img
           alt={slot.headline || slot.direction_label}
-          className="h-full w-full object-cover"
+          className="size-full object-cover"
           loading="lazy"
           src={adSlotImageUrl(runId, slot.id, nonce)}
         />
       ) : isSlotPending(slot) ? (
-        <div className="flex h-full w-full items-center justify-center">
-          <Skeleton className="h-full w-full rounded-none" />
+        <div className="flex size-full items-center justify-center">
+          <Skeleton className="size-full rounded-none" />
           <span className="absolute font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
             {slot.status === "rendering" ? "Rendering" : "Queued"}
           </span>
         </div>
       ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-5 text-center">
+        <div className="flex size-full flex-col items-center justify-center gap-2 p-5 text-center">
           <p className="font-editorial text-lg text-destructive">Render failed</p>
           {slot.error ? (
             <p className="line-clamp-4 text-[11px] text-muted-foreground" title={slot.error}>

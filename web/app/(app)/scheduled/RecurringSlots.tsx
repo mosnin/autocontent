@@ -11,7 +11,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Add, Delete, SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -153,9 +153,9 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
                   onClick={() => void handleDelete(slot.id)}
                 >
                   {removing === slot.id ? (
-                    <Loader2 className="animate-spin" aria-hidden />
+                    <SpinnerArc animate="none" className="animate-spin" aria-hidden />
                   ) : (
-                    <Trash2 aria-hidden />
+                    <Delete aria-hidden />
                   )}
                 </Button>
               </li>
@@ -172,7 +172,7 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
                   id="slot-weekday"
                   value={weekday}
                   onChange={(e) => setWeekday(Number(e.target.value))}
-                  className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {WEEKDAYS.map((day, i) => (
                     <option key={day} value={i}>
@@ -196,7 +196,7 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
                   id="slot-tz"
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
-                  className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  className="border-input dark:bg-input/30 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {zones.map((z) => (
                     <option key={z} value={z}>
@@ -248,7 +248,7 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
             </div>
             <div className="flex gap-2">
               <Button type="submit" size="sm" disabled={saving}>
-                {saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                {saving ? <SpinnerArc animate="none" className="animate-spin" aria-hidden /> : null}
                 Create slot
               </Button>
               <Button
@@ -264,7 +264,7 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
           </form>
         ) : (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            <Plus aria-hidden />
+            <Add aria-hidden />
             Add slot
           </Button>
         )}

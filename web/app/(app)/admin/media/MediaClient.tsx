@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Trash2 } from "lucide-react";
+import { Delete } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { MediaSlot, useMediaManifest } from "@/components/media-slot";
@@ -126,7 +126,7 @@ export function MediaClient() {
                           size="sm"
                           variant="outline"
                         >
-                          <Trash2 aria-hidden className="size-3.5" />
+                          <Delete aria-hidden className="size-3.5" />
                         </Button>
                       )}
                     </div>

@@ -139,7 +139,7 @@ terminal, metrics) staged inside a soft gradient vignette frame
 then (bottom) a plain text block: title (text-lg/xl, ink) + 1-2 line
 zinc-600 description. Reference: Expo's use-case grid and feature
 cards, rendered in light mode. Use the shared `<VignetteCard>` +
-vignette library; never a lucide icon as card decoration. (Functional
+vignette library; never an icon as card decoration. (Functional
 glyphs in real UI vignettes - play, check, arrows inside the mock UI -
 are fine; that's product, not decoration.)
 
@@ -181,3 +181,24 @@ light cards, `HoverLift` spring hovers, `VignetteFrame` mini previews.
 The shell header carries the center pill `DashboardSwitcher` whose active
 pill glides via shared-layout spring. All motion honors
 `useReducedMotion`.
+
+## Icons (binding, every surface)
+- Every icon is a Jiggicon, imported from `@/components/jiggicons`. That
+  folder is rebuilt from `web/jiggicons.icons.json` by
+  `scripts/sync-jiggicons.mjs` before dev, build, typecheck and test, and is
+  never committed: the paid drawings are licensed to the key holder. Add an
+  icon by adding its id to the manifest. Hosts need `JIGGICONS_LICENSE_KEY`
+  at build time; without it paid icons render as a neutral square.
+- Platform and vendor logos are not icons: they live in
+  `components/vendor-logo.tsx` (`BrandLogo`), the one file allowed to draw
+  them. Marketer's own mark is `components/brand-logo.tsx`.
+- Sparkle, magic, wand and lightning icons are banned, and so are the emoji
+  ✨ ⚡ 🪄 🌟 💫. An AI or agent moment uses `agents` or `bot`.
+- Motion: controls keep the default hover motion; dense rows, chips, badges
+  and decoration use `animate="none"`; spinners are `spinner-arc` with
+  `animate-spin`.
+- Sound only for what the person just did: publishing or scheduling a post,
+  approving, copying (`chime()` in `lib/sounds.ts`). Settings has the one
+  Sounds switch.
+- `tests/icon-guard.test.ts` fails on another icon library, a banned icon or
+  a banned emoji.

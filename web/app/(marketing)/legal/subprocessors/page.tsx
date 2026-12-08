@@ -29,7 +29,7 @@ export default function SubprocessorsPage() {
     >
       <h2>Current subprocessors</h2>
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[520px] border-collapse text-sm">
+        <table className="w-full min-w-130 border-collapse text-sm">
           <thead>
             <tr className="border-b border-border/60 text-left text-muted-foreground">
               <th className="py-2 pr-4 font-medium">Category</th>
