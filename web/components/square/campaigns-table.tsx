@@ -148,7 +148,7 @@ export function CampaignsTable({
           </Button>
         ),
         cell: ({ row }) => (
-          <div className="flex min-w-40 max-w-96 items-center gap-2">
+          <div className="flex min-w-0 max-w-52 items-center gap-2 sm:max-w-96">
             <Avatar className="size-6 shrink-0">
               <AvatarImage src={`https://api.dicebear.com/9.x/glass/svg?seed=${row.original.id}`} />
               <AvatarFallback className="text-xs">{row.original.name[0]}</AvatarFallback>
@@ -249,9 +249,9 @@ export function CampaignsTable({
   const to = Math.min((pageIndex + 1) * pageSize, totalRows);
 
   return (
-    <div className="rounded-lg border bg-card flex flex-col">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
-        <div className="relative flex-1 w-full sm:max-w-xs">
+    <div className="flex min-w-0 flex-col rounded-lg border bg-card">
+      <div className="flex items-center gap-2 border-b p-4 sm:gap-3">
+        <div className="relative min-w-0 flex-1 sm:max-w-xs">
           <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
           <Input
             placeholder="Search campaigns..."
@@ -260,7 +260,7 @@ export function CampaignsTable({
             className="pl-9 h-8 text-sm"
           />
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex shrink-0 items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
@@ -294,7 +294,7 @@ export function CampaignsTable({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <Button size="sm" className="h-8 gap-1.5 ml-auto" onClick={onNewCampaign}>
+        <Button size="sm" className="ml-auto h-8 shrink-0 gap-1.5" onClick={onNewCampaign} aria-label="New campaign">
           <Add className="size-3.5" />
           <span className="hidden sm:inline">New campaign</span>
         </Button>
