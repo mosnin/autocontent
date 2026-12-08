@@ -208,6 +208,18 @@ before. Apply migration 0042 first.
   0046) refuses any later sign-in, session or token. The work in the
   account is kept, and so is the Admetos link (ids only), so the person's
   other orgs' events still find it.
+- Org and agent lifecycle (migration 0047, one exact-type subscription
+  each, same endpoint): `installation.removed` for `marketer` ends the
+  org's Admetos sessions and refuses its person and agent tokens until a
+  sign-in through the org shows Marketer is installed again;
+  `organization.deleted` does that for good, refuses sign-in through the
+  org, and maps no account to it. `agent.revoked` (Accounts) and Govern's
+  `agent.deleted` refuse that agent's tokens for the org for good; Govern's
+  `agent.status_changed` refuses them for any status but `active`, and
+  `active` lifts only an older Govern status block. Admetos's events spec
+  says the two org events cannot reach the app being removed or a deleted
+  workspace's apps; Marketer handles them anyway. Audited as
+  `admetos:accounts` or `admetos:govern`.
 - Hosted MCP: `POST /api/mcp` (public URL `https://marketer.sh/api/mcp`,
   forwarded by a `next.config.js` rewrite) serves the same tools as
   `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP

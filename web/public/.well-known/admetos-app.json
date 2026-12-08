@@ -52,6 +52,26 @@
       {
         "filter": "com.admetos.accounts.person.*",
         "endpoint": "https://marketer.sh/api/v1/admetos/events"
+      },
+      {
+        "filter": "com.admetos.accounts.installation.removed",
+        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+      },
+      {
+        "filter": "com.admetos.accounts.organization.deleted",
+        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+      },
+      {
+        "filter": "com.admetos.accounts.agent.revoked",
+        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+      },
+      {
+        "filter": "com.admetos.govern.agent.status_changed",
+        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+      },
+      {
+        "filter": "com.admetos.govern.agent.deleted",
+        "endpoint": "https://marketer.sh/api/v1/admetos/events"
       }
     ]
   },

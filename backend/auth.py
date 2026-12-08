@@ -239,6 +239,10 @@ async def _ctx_for_principal(principal: admetos.Principal, request: Request) -> 
     account its org maps to, never as an admin."""
     cfg = admetos.config()
     assert cfg is not None  # verified above, so Admetos is on
+    # The org uninstalled Marketer or was deleted (marketer.admetos_lifecycle).
+    if await admetos_repo.org_end(principal.org.id) is not None:
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     if principal.kind == "person":
         user_id = await admetos_repo.user_for_subject(cfg.issuer, principal.subject)
         user = await users_repo.get(user_id) if user_id else None
@@ -255,6 +259,10 @@ async def _ctx_for_principal(principal: admetos.Principal, request: Request) -> 
         _reject_if_suspended(user)
         return AuthCtx(user_id=user.id, email=user.email, role=user.role)
 
+    # Accounts revoked this agent, or Govern stopped or deleted it.
+    if principal.agent_id and await admetos_repo.agent_blocked(principal.org.id, principal.agent_id):
+        _consume_failure_token(request)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     users = await admetos_repo.users_for_org(principal.org.id)
     if len(users) != 1:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace is not mapped to one Marketer account")

@@ -114,6 +114,16 @@ async def sign_in(issuer: str, ident: Identity, *, now: datetime | None = None) 
                 user_id,
             )
 
+        # Admetos issues a token naming this org and Marketer only while
+        # Marketer is installed there: a sign-in after an uninstall means it
+        # is back. Nothing signs in through a deleted org.
+        ended = await conn.fetchval(
+            "select reason from admetos_org_ends where org_id = $1 for update", ident.org.id)
+        if ended == "organization_deleted":
+            raise AdmetosError("org_deleted")
+        if ended == "installation_removed":
+            await conn.execute("delete from admetos_org_ends where org_id = $1", ident.org.id)
+
         # Marketer has no workspaces: the token's org is recorded on the user
         # and kept current on every sign-in. users.role (platform admin) is
         # never derived from it.
@@ -302,13 +312,16 @@ async def _claim_event(conn, org_id: str, event_id: str, event_type: str) -> boo
     ))
 
 
-async def _audit(conn, action: str, user_id: str | None, metadata: dict) -> None:
+async def _audit(
+    conn, action: str, user_id: str | None, metadata: dict, *,
+    target_type: str = "user", actor: str = AUDIT_ACTOR,
+) -> None:
     import json  # noqa: PLC0415
 
     await conn.execute(
         """insert into admin_audit_log (actor_id, actor_email, action, target_type, target_id, metadata)
-           values ($1, '', $2, 'user', $3, $4::jsonb)""",
-        AUDIT_ACTOR, action, user_id, json.dumps(metadata),
+           values ($1, '', $2, $3, $4, $5::jsonb)""",
+        actor, action, target_type, user_id, json.dumps(metadata),
     )
 
 
@@ -489,3 +502,118 @@ async def apply_person_erased(
             **{k: v for k, v in outcome.items() if k != "user_id"},
         })
     return outcome
+
+
+# ------------------------------------------------------- org and agent lifecycle
+#
+# marketer.admetos_lifecycle verifies and parses these: the org uninstalling
+# Marketer or being deleted, an agent revoked at Accounts, and Govern
+# stopping, deleting or reactivating one. Each is applied once, in one
+# transaction with its (org, event id) record, and audited.
+
+PERMANENT_BLOCKS = ("revoked", "govern_deleted")
+
+
+async def org_end(org_id: str) -> str | None:
+    """Why this org's Admetos tokens are refused, or None when they are not:
+    ``installation_removed`` or ``organization_deleted``."""
+    pool = await get_pool()
+    return await pool.fetchval("select reason from admetos_org_ends where org_id = $1", org_id)
+
+
+async def agent_blocked(org_id: str, agent_id: str) -> bool:
+    """True when Accounts revoked this agent, or Govern stopped or deleted it, for this org."""
+    pool = await get_pool()
+    return bool(await pool.fetchval(
+        "select true from admetos_agent_blocks where org_id = $1 and agent_id = $2",
+        org_id, agent_id,
+    ))
+
+
+async def apply_org_ended(
+    issuer: str, *, org_id: str, event_id: str, event_type: str, reason: str, detail: dict,
+) -> dict | None:
+    """The org uninstalled Marketer or was deleted. None when the event was
+    already applied.
+
+    Every Admetos session opened in the org ends and its tokens are refused
+    (``org_end``). An uninstall keeps the accounts mapped to the org, so a
+    sign-in after a reinstall picks up where it was. A deletion is never
+    downgraded to an uninstall, and no account stays mapped to the org, so
+    its agents and its deal events reach none. Accounts and their work stay."""
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        if not await _claim_event(conn, org_id, event_id, event_type):
+            return None
+        await conn.execute(
+            """insert into admetos_org_ends (org_id, reason, ended_at) values ($1, $2, now())
+               on conflict (org_id) do update
+                   set reason = case when admetos_org_ends.reason = 'organization_deleted'
+                                     then admetos_org_ends.reason else excluded.reason end,
+                       ended_at = now()""",
+            org_id, reason,
+        )
+        result = await conn.execute(
+            """update admetos_sessions s set revoked_at = now()
+                where s.issuer = $1 and s.revoked_at is null
+                  and (s.org_id = $2 or (s.org_id is null and exists (
+                       select 1 from users u where u.id = s.user_id and u.admetos_org_id = $2)))""",
+            issuer, org_id,
+        )
+        sessions = int(result.rsplit(" ", 1)[-1])
+        unmapped = 0
+        if reason == "organization_deleted":
+            unmapped = int((await conn.execute(
+                """update users set admetos_org_id = null, admetos_org_slug = null,
+                                    admetos_org_name = null, admetos_org_role = null
+                    where admetos_org_id = $1""",
+                org_id,
+            )).rsplit(" ", 1)[-1])
+        outcome = {"sessions_ended": sessions, "accounts_unmapped": unmapped}
+        await _audit(conn, f"admetos.org.{reason}", org_id, {**detail, "event_id": event_id, **outcome},
+                     target_type="admetos_org")
+    return outcome
+
+
+async def apply_agent_change(
+    *, org_id: str, event_id: str, event_type: str, kind: str, agent_id: str,
+    block: str | None, at: datetime, detail: dict,
+) -> dict | None:
+    """Block or unblock an agent's tokens for this org. None when the event
+    was already applied.
+
+    Revoked and govern_deleted are for good. A Govern status replaces a
+    Govern status only when it is newer, and ``agent_active`` lifts only a
+    Govern status block older than itself, so an event arriving late cannot
+    undo a newer one."""
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        if not await _claim_event(conn, org_id, event_id, event_type):
+            return None
+        row = await conn.fetchrow(
+            "select reason, at from admetos_agent_blocks where org_id = $1 and agent_id = $2 for update",
+            org_id, agent_id,
+        )
+        applied = False
+        if kind == "agent_active":
+            if row is not None and row["reason"] == "govern_status" and row["at"] <= at:
+                await conn.execute(
+                    "delete from admetos_agent_blocks where org_id = $1 and agent_id = $2",
+                    org_id, agent_id,
+                )
+                applied = True
+        elif row is None or (row["reason"] not in PERMANENT_BLOCKS
+                             and (block != "govern_status" or row["at"] <= at)):
+            await conn.execute(
+                """insert into admetos_agent_blocks (org_id, agent_id, reason, at)
+                   values ($1, $2, $3, $4)
+                   on conflict (org_id, agent_id) do update
+                       set reason = excluded.reason, at = excluded.at""",
+                org_id, agent_id, block, at,
+            )
+            applied = True
+        action = "admetos.agent.unblocked" if kind == "agent_active" else "admetos.agent.blocked"
+        actor = "admetos:govern" if event_type.startswith("com.admetos.govern.") else AUDIT_ACTOR
+        await _audit(conn, action, agent_id, {**detail, "event_id": event_id, "applied": applied},
+                     target_type="admetos_agent", actor=actor)
+    return {"applied": applied}

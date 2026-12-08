@@ -291,8 +291,11 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     origin = "https://marketer.test"
     endpoint = f"{origin}/api/v1/revenue/sources/scalar/events"
     first = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
-    # Deal won, deal lost, and the Accounts member and person wildcards.
-    assert first.ok and len(first.created) == 4 and not first.kept
+    # Deal won, deal lost, the Accounts member and person wildcards, and one
+    # per org and agent lifecycle type.
+    count = len(admetos_bus.SUBSCRIPTIONS)
+    assert count == 4 + len(admetos_bus.LIFECYCLE_TYPES)
+    assert first.ok and len(first.created) == count and not first.kept
     assert {s["endpoint"] for s in bus.subs.values()} == {endpoint, f"{origin}/api/v1/admetos/events"}
     again = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
     assert again.ok and sorted(again.kept) == sorted(first.created) and not again.created
@@ -300,10 +303,10 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     bus.subs["sub_x"] = {"id": "sub_x", "filter": admetos_bus.CONSUMED_EVENT_TYPES[0],
                          "endpoint": endpoint, "status": "active"}
     third = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
-    assert third.ok and third.removed == ["sub_x"] and len(third.kept) == 4
+    assert third.ok and third.removed == ["sub_x"] and len(third.kept) == count
     # Secrets are sealed at rest and bound to their row.
     rows = await pool.fetch("select subscription_id, sealed_secret from admetos_subscriptions where org_id = $1", org)
-    assert len(rows) == 4 and all(x["sealed_secret"].startswith("v1:") for x in rows)
+    assert len(rows) == count and all(x["sealed_secret"].startswith("v1:") for x in rows)
     assert all("whsec_" not in x["sealed_secret"] for x in rows)
     assert admetos_bus.open_secret(cfg.secret_key, rows[0]["sealed_secret"],
                                    admetos_bus.secret_aad("org_other", rows[0]["subscription_id"])) is None

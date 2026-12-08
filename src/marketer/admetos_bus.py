@@ -74,12 +74,24 @@ ACCOUNTS_PERSON_TYPES: tuple[str, ...] = (
     "com.admetos.accounts.person.erased",
 )
 
+# The org and agent lifecycle (marketer.admetos_lifecycle), one exact-type
+# subscription each: Accounts' uninstall, org deletion and agent revocation,
+# and Govern's own agent events. No wildcard covers them.
+LIFECYCLE_TYPES: tuple[str, ...] = (
+    "com.admetos.accounts.installation.removed",
+    "com.admetos.accounts.organization.deleted",
+    "com.admetos.accounts.agent.revoked",
+    "com.admetos.govern.agent.status_changed",
+    "com.admetos.govern.agent.deleted",
+)
+
 # Every subscription Marketer keeps per org: filter, then the path the bus
 # delivers it to. The manifest's events.subscribes must declare exactly these.
 SUBSCRIPTIONS: tuple[tuple[str, str], ...] = (
     *((t, WEBHOOK_PATH) for t in CONSUMED_EVENT_TYPES),
     (ACCOUNTS_MEMBER_FILTER, ACCOUNTS_WEBHOOK_PATH),
     (ACCOUNTS_PERSON_FILTER, ACCOUNTS_WEBHOOK_PATH),
+    *((t, ACCOUNTS_WEBHOOK_PATH) for t in LIFECYCLE_TYPES),
 )
 
 
