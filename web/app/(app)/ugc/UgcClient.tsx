@@ -83,7 +83,7 @@ function StatusBadge({ status }: { status: UgcStatus }) {
   }
   return (
     <Badge className="gap-1.5 font-mono" variant="outline">
-      <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-primary" />
+
       {status === "queued" ? "Queued" : "Rendering"}
     </Badge>
   );

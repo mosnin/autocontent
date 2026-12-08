@@ -1293,14 +1293,6 @@
   gap: 10px;
 }
 
-.marketing-site .os-dot {
-  display: block;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background-color: var(--os-accent);
-}
-
 .marketing-site .os-qa { padding: 26px 30px; }
 
 /* ------------------------------------------------------------------ */

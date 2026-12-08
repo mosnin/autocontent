@@ -245,12 +245,11 @@
     "components/originkit/ui/hero-19/orb.tsx": 9,
     "components/originkit/ui/hero-19/recommendation-card.tsx": 7,
     "components/originkit/ui/hero-19/section-26-hero.tsx": 37,
-    "components/revenue/deal-evidence.tsx": 1,
     "components/square/header.tsx": 1,
     "components/square/recent-uploads.tsx": 1,
     "components/square/sidebar.tsx": 2,
     "components/style-preset-picker.tsx": 1,
-    "components/ui/chart.tsx": 3,
+    "components/ui/chart.tsx": 1,
     "components/ui/sidebar.tsx": 2
   },
   "no-reach-in-selectors": {

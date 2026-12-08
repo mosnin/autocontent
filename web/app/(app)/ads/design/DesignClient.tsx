@@ -70,7 +70,6 @@ export function ProjectStatusBadge({ status }: { status: DesignProjectStatus }) 
       variant="outline"
       className={cn("gap-1.5 font-mono text-xs", PROJECT_TONE[status])}
     >
-      {live && <span aria-hidden className="size-2 animate-pulse rounded-full bg-brand" />}
       {status}
     </Badge>
   );
@@ -91,9 +90,6 @@ export function StepStatusBadge({ status }: { status: DesignStepStatus }) {
       variant="outline"
       className={cn("gap-1.5 font-mono text-[10px]", STEP_TONE[status])}
     >
-      {status === "running" && (
-        <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-brand" />
-      )}
       {status}
     </Badge>
   );

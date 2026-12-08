@@ -595,14 +595,6 @@
   letter-spacing: -0.01em;
 }
 
-.mkt-hero__card-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--hero-accent);
-}
-
 /* --- floor -----------------------------------------------------------
    Lands the whole composition back on the exact page ground, so the
    hero's last pixel row and the "Trusted By" band that follows are the

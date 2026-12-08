@@ -308,11 +308,11 @@ export function PerformanceCard({ performance }: Props) {
             </ChartContainer>
             <div className="mt-1 flex gap-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
-                <span className="inline-block size-2 rounded-full bg-green-600" />
+
                 Done
               </span>
               <span className="flex items-center gap-1">
-                <span className="inline-block size-2 rounded-full bg-red-500" />
+
                 Failed
               </span>
             </div>

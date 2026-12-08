@@ -31,3 +31,9 @@ Alternative considered: an all-in-one autonomous marketing-department promise. R
 0 scope pass; 1 opportunity conditional (user diagnosis plus source); 2 audience conditional (hypothesis); 3 value conditional (mechanism evidence, no measured outcome); 4 positioning resolved for implementation; 5 scope pass; 6 journey planned; 7 IA resolved; 8 interactions preserve and repair; 9 copy inventory in source; 10 persuasion use demonstration, useful guides and voluntary next step; 11 visual plan resolved with supplied-theme constraint; 12 existing system retained; 13 accessibility pending runtime; 14 unsupported claims removed; 15 existing auth/application states retained; 16 local verification pending; 17 customer and production acceptance pending. No numerical premium rating claimed.
 
 Final responsive correction: expanded desktop links and separate auth actions begin at 1280px. At intermediate widths the original expandable pill handles navigation. At wide widths the pill participates in flex layout so it cannot cover Product/Solutions/Resources/Company. This small layout adaptation preserves the supplied controls and removes an observed 1024px collision.
+
+## No dots
+
+The only acceptable dot shows whether a human is online, plus when they were last online. No status,
+unread, live, recording, bullet or decorative dots, and no ping or radar animations anywhere in the app or
+the marketing site: use a word, a count, the agent orb, or nothing. `web/tests/no-dots.test.ts` enforces it.

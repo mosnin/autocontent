@@ -118,15 +118,6 @@ const TEAMS: Team[] = [
   },
 ];
 
-function Check() {
-  return (
-    <span
-      aria-hidden
-      className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/40"
-    />
-  );
-}
-
 export function Teams() {
   const reduced = useReducedMotion();
   const [active, setActive] = React.useState(TEAMS[0].key);
@@ -184,8 +175,7 @@ export function Teams() {
                 </p>
                 <ul className="mt-6 space-y-3">
                   {team.checks.map((c) => (
-                    <li className="flex items-start gap-3 text-[15px] text-foreground" key={c}>
-                      <Check />
+                    <li className="text-[15px] text-foreground" key={c}>
                       {c}
                     </li>
                   ))}

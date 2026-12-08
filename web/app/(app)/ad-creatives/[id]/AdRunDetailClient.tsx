@@ -135,11 +135,7 @@ export function AdRunDetailClient({ initial }: { initial: AdRunDetail }) {
                     key={`${c.hex}-${c.name ?? ""}`}
                     className="flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px]"
                   >
-                    <span
-                      aria-hidden
-                      className="size-3 rounded-full border border-border"
-                      style={{ backgroundColor: c.hex }}
-                    />
+
                     <span className="font-mono text-muted-foreground">{c.hex}</span>
                     {c.name ? <span>{c.name}</span> : null}
                   </span>

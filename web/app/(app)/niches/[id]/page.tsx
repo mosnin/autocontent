@@ -159,9 +159,7 @@ export default async function NichePage({
               </p>
               {live && (
                 <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-brand">
-                  <span aria-hidden className="relative flex size-2">
-                    <span className="relative inline-flex size-2 rounded-full bg-brand" />
-                  </span>
+
                   Live
                 </span>
               )}
@@ -302,11 +300,6 @@ function StatCard({
     >
       <CardContent className="space-y-1.5 p-5">
         <div className="flex items-center gap-1.5">
-          {hot && (
-            <span aria-hidden className="relative flex size-2">
-              <span className="relative inline-flex size-2 rounded-full bg-brand" />
-            </span>
-          )}
           <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
             {label}
           </p>

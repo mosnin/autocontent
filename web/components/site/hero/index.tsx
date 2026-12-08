@@ -95,7 +95,6 @@ export function SiteHero() {
             <ul className="mkt-hero__card-list">
               {CARD_ITEMS.map((item) => (
                 <li key={item}>
-                  <span aria-hidden className="mkt-hero__card-dot" />
                   {item}
                 </li>
               ))}

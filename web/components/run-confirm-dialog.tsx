@@ -38,7 +38,6 @@ interface OpenArgs {
   platform: Platform;
 }
 
-
 interface Ctx {
   openRunConfirm: (args: OpenArgs) => void;
 }
@@ -73,13 +72,6 @@ export function RunConfirmProvider({ children }: { children: React.ReactNode }) 
 }
 
 // Verbatim recording indicator - a brand dot with a slow ping halo.
-function RecordingDot() {
-  return (
-    <span aria-hidden className="relative flex size-2">
-      <span className="relative inline-flex size-2 rounded-full bg-brand" />
-    </span>
-  );
-}
 
 function RunConfirmDialog({
   open,
@@ -325,7 +317,6 @@ function RunConfirmDialog({
           <Button onClick={onConfirm} disabled={!niche || submitting}>
             {submitting ? (
               <>
-                <RecordingDot />
                 Working…
               </>
             ) : breakdown ? (

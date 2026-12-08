@@ -157,7 +157,7 @@ export function PainBand({
             className="border-border bg-background h-full rounded-2xl border p-6"
             key={p.title}
           >
-            <span aria-hidden className="block size-2 rounded-full bg-muted-foreground/40" />
+
             <h3 className="mt-4 font-display text-lg font-medium tracking-tight text-foreground">
               {p.title}
             </h3>
@@ -260,10 +260,7 @@ export function MockBand({
                     className="flex items-start gap-3 text-[15px] leading-relaxed text-muted-foreground"
                     key={b}
                   >
-                    <span
-                      aria-hidden
-                      className="bg-foreground mt-2.5 block size-1.5 shrink-0 rounded-full"
-                    />
+
                     {b}
                   </li>
                 ))}

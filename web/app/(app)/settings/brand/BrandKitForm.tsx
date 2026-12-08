@@ -253,11 +253,7 @@ export function BrandKitForm({ initial }: { initial: BrandKit }) {
                   : undefined
               }
             >
-              <span
-                aria-hidden="true"
-                className="size-2.5 rounded-full border border-white/40"
-                style={{ backgroundColor: swatchValue }}
-              />
+
               {brandName.trim() || "Brand preview"}
             </span>
           </div>

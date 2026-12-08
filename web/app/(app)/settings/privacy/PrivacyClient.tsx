@@ -143,10 +143,7 @@ export function PrivacyClient({ email }: Props) {
             <ul className="space-y-1 text-sm text-muted-foreground">
               {DATA_ITEMS.map((item) => (
                 <li key={item} className="flex items-start gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 size-1 shrink-0 rounded-full bg-muted-foreground/60"
-                  />
+
                   <span>{item}</span>
                 </li>
               ))}
@@ -216,10 +213,7 @@ export function PrivacyClient({ email }: Props) {
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {DATA_ITEMS.map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="mt-2 size-1 shrink-0 rounded-full bg-destructive/60"
-                    />
+
                     <span>{item}</span>
                   </li>
                 ))}
