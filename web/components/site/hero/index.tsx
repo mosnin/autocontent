@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Backdrop } from "@/components/originkit/ui/hero-19/backdrop";
 
 import { HeroOrb } from "./orb";
@@ -81,9 +83,9 @@ export function SiteHero() {
             </p>
 
             <div className="mkt-hero__actions">
-              <a className="mkt-hero__cta" href="/sign-up">
+              <Link className="mkt-hero__cta" href="/sign-up" prefetch={false}>
                 <span className="mkt-hero__cta-face">Start free</span>
-              </a>
+              </Link>
               <span className="mkt-hero__cta-note">No subscription</span>
             </div>
           </div>

@@ -36,8 +36,8 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
     } else if (token.startsWith("![")) {
       const alt = token.slice(2, token.indexOf("]"));
       const src = token.slice(token.indexOf("](") + 2, -1);
-      // eslint-disable-next-line @next/next/no-img-element
       nodes.push(
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           key={key}
           alt={alt}
