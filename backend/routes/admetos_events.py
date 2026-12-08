@@ -73,7 +73,8 @@ async def accounts_events(
         return {"accepted": False, "ignored": str(e)}
 
     common = {"org_id": event.org_id, "subject": event.subject,
-              "event_id": event.event_id, "event_type": event.type, "detail": event.detail()}
+              "event_id": event.event_id, "event_type": event.type, "detail": event.detail(),
+              "membership_version": event.membership_version}
     if event.type == admetos_members.ERASED:
         outcome = await admetos_repo.apply_person_erased(auth.issuer, **common)
     elif event.type == admetos_members.REMOVED:
@@ -84,6 +85,9 @@ async def accounts_events(
             auth.issuer, role=event.role, **common)
     if outcome is None:
         return {"accepted": True, "duplicate": True}
+    if outcome.get("stale"):
+        # Older than a membership change already applied for this person.
+        return {"accepted": True, "duplicate": False, "stale": True}
     return {"accepted": True, "duplicate": False}
 
 

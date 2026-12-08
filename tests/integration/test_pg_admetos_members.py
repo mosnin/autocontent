@@ -47,6 +47,7 @@ async def pool():
         await conn.execute("delete from admetos_subscriptions where org_id like 'morg_%'")
         await conn.execute("delete from admetos_inbound_events where org_id like 'morg_%'")
         await conn.execute("delete from admetos_member_removals where org_id like 'morg_%'")
+        await conn.execute("delete from admetos_membership_marks where org_id like 'morg_%'")
 
 
 class FakeBus:
@@ -381,3 +382,109 @@ async def test_person_erased_end_to_end(pool, monkeypatch):
             await pool.execute("delete from ad_actions_log where user_id = $1", uid)
             await pool.execute("delete from admin_audit_log where actor_id = $1", uid)
             await pool.execute("delete from users where id = $1", uid)
+
+
+async def test_membership_changes_apply_newest_first(pool, monkeypatch):
+    """Accounts stamps membershipVersion; Marketer keeps the newest it applied
+    per (org, person) and refuses anything older, events and tokens alike."""
+    from backend.main import create_app
+    from backend.rate_limit import limiter
+
+    issuer = FakeIssuer()
+    enable(monkeypatch, issuer)
+    cfg = _cfg()
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
+    admetos_bus.reset_token_cache()
+    limiter._storage.reset()
+    from backend.routes import admetos as admetos_routes
+
+    async def _no_subscribe(org_id):
+        return None
+    monkeypatch.setattr(admetos_routes, "_subscribe_org", _no_subscribe)
+    bus = FakeBus()
+    org = f"morg_{uuid4().hex[:8]}"
+    result = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=ORIGIN)
+    assert result.ok, result.reason
+    secret = _secret_for(org, bus, result.created, admetos_bus.ACCOUNTS_MEMBER_FILTER)
+    person_secret = _secret_for(org, bus, result.created, admetos_bus.ACCOUNTS_PERSON_FILTER)
+    ada, stranger = f"usr_{uuid4().hex[:6]}", f"usr_{uuid4().hex[:6]}"
+
+    def org_claim(version: int | None = None) -> dict:
+        claim = {"id": org, "slug": "acme", "name": "Acme", "role": "admin"}
+        return claim if version is None else {**claim, "membershipVersion": version}
+
+    async def sign_in(client, version: int | None):
+        return await client.post(
+            "/api/v1/auth/admetos/session",
+            json={"id_token": issuer.id_token(sub=ada, email=f"{ada}@members-it.test", org=org_claim(version)),
+                  "access_token": issuer.access_token(sub=ada, org=org_claim(version), iat=int(time.time()) + 2),
+                  "nonce": NONCE},
+            headers={"authorization": basic_auth()},
+        )
+
+    def token(version: int | None) -> str:
+        iat = int(time.time()) + 2
+        return issuer.access_token(sub=ada, iat=iat, exp=iat + 300,
+                                   scope="openid context:read context:write", org=org_claim(version))
+
+    async def role() -> str | None:
+        return await pool.fetchval(
+            "select u.admetos_org_role from users u join admetos_identities i on i.user_id = u.id "
+            "where i.subject = $1", ada)
+
+    async def mark(subject: str) -> int | None:
+        return await pool.fetchval(
+            "select version from admetos_membership_marks where org_id = $1 and subject = $2", org, subject)
+
+    transport = httpx.ASGITransport(app=create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        assert (await sign_in(client, 2)).status_code == 200
+        assert await mark(ada) == 2
+
+        # Two role changes delivered out of order: the newer stands.
+        res = await _post(client, _event(org, ada, kind="role_changed", role="owner", membershipVersion=8), secret)
+        assert res.json() == {"accepted": True, "duplicate": False}
+        res = await _post(client, _event(org, ada, kind="role_changed", role="member", membershipVersion=7), secret)
+        assert res.json() == {"accepted": True, "duplicate": False, "stale": True}
+        assert await role() == "owner"
+        # Once a stamped change applied, an unstamped one is older.
+        res = await _post(client, _event(org, ada, kind="role_changed", role="member"), secret)
+        assert res.json()["stale"] is True
+        assert await role() == "owner"
+
+        # A person token from before the newest change reaches nothing; a current one does.
+        h = {"authorization": f"Bearer {token(7)}"}
+        assert (await client.get("/api/v1/users/me", headers=h)).status_code == 401
+        h = {"authorization": f"Bearer {token(None)}"}
+        assert (await client.get("/api/v1/users/me", headers=h)).status_code == 401
+        h = {"authorization": f"Bearer {token(8)}"}
+        assert (await client.get("/api/v1/users/me", headers=h)).status_code == 200
+        assert await mark(ada) == 8
+
+        # Removed at version 9: a token stamped before it cannot sign Ada back
+        # in (even one issued later), nor can an unstamped one; version 10 can.
+        await _post(client, _event(org, ada, membershipVersion=9), secret)
+        assert (await sign_in(client, 8)).status_code == 403
+        assert (await sign_in(client, None)).status_code == 403
+        assert await role() is None
+        assert await mark(ada) == 9
+        assert (await sign_in(client, 10)).status_code == 200
+        assert await role() == "admin"
+        assert await mark(ada) == 10
+
+        # A removal of someone Marketer has not seen still sets their mark.
+        res = await _post(client, _event(org, stranger, membershipVersion=5), secret)
+        assert res.json() == {"accepted": True, "duplicate": False}
+        assert await mark(stranger) == 5
+        res = await _post(client, _event(org, stranger, kind="role_changed", role="owner", membershipVersion=4), secret)
+        assert res.json()["stale"] is True
+
+        # An erasure applies whatever its version, and never moves the mark back.
+        erased = _erased(org, ada)
+        erased["data"]["membershipVersion"] = 3
+        res = await _post(client, erased, person_secret)
+        assert res.json() == {"accepted": True, "duplicate": False}
+        assert await pool.fetchval(
+            "select u.erased_at is not null from users u join admetos_identities i on i.user_id = u.id "
+            "where i.subject = $1", ada)
+        assert await mark(ada) == 10

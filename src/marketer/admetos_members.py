@@ -34,6 +34,29 @@ REASONS = ("removed", "left")
 PERSON_URN = re.compile(r"^urn:admetos:accounts:person:(.+)$")
 
 
+# A sign-in whose token predates the newest membership change applied.
+MEMBERSHIP_STALE = "membership_stale"
+
+
+def read_membership_version(value: object) -> int | None:
+    """``membershipVersion`` as the contracts define it: an integer of at
+    least 1 that is safe in JavaScript. Anything else reads as absent."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if 1 <= value <= 2**53 - 1 else None
+
+
+def membership_change_applies(mark: int | None, version: int | None) -> bool:
+    """Membership changes apply newest first, whatever order they arrive in.
+    Marketer keeps the newest version it admitted per (org, person) as a mark
+    that outlives the membership; a change, a sign-in or a person token
+    applies only when its version is not older than the mark. Once a stamped
+    change applied, an unstamped one is older."""
+    if version is None:
+        return mark is None
+    return mark is None or version >= mark
+
+
 class EventRefused(Exception):
     """A delivery that must not be applied. ``status`` is the HTTP answer."""
 
@@ -55,10 +78,14 @@ class MemberEvent:
     reason: str | None
     by: str
     time: datetime
+    # Orders this change against others for the same person (membership_change_applies).
+    membership_version: int | None = None
 
     def detail(self) -> dict:
-        """What the audit row keeps: ids and roles, nothing else."""
+        """What the audit row keeps: ids, roles and the version, nothing else."""
         out: dict = {"org": self.org_id, "by": self.by}
+        if self.membership_version is not None:
+            out["membership_version"] = self.membership_version
         if self.member_id is not None:
             out["member_id"] = self.member_id
         if self.role is not None:
@@ -154,4 +181,5 @@ def parse(
     return MemberEvent(
         type=etype, event_id=event_id, org_id=org_id, subject=user_id, member_id=member_id,
         role=role, previous_role=previous_role, reason=reason, by=by, time=_time(env.get("time")),
+        membership_version=read_membership_version(data.get("membershipVersion")),
     )
