@@ -21,7 +21,7 @@
 // See docs/ORB.md for the full source and usage guidance.
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type HTMLAttributes } from "react";
 
 const DEFAULTS = {
     size: 320,
@@ -57,7 +57,8 @@ interface Palette {
     colorC: string;
 }
 
-interface OrbProps {
+// Any other prop goes to the wrapping div.
+interface OrbProps extends HTMLAttributes<HTMLDivElement> {
     size?: number;
     archetype?: "auto" | "spiral" | "nebula" | "core" | "deep";
     background?: string;
@@ -66,8 +67,23 @@ interface OrbProps {
     spin?: number;
     lens?: boolean;
     lensAmount?: number;
-    style?: CSSProperties;
-    [key: string]: any;
+}
+
+type RGB = [number, number, number];
+
+// What the render loop reads each frame, refreshed on every render.
+interface OrbConfig {
+    bg: RGB;
+    anchor: RGB;
+    c0: RGB;
+    c1: RGB;
+    c2: RGB;
+    speed: number;
+    spin: number;
+    audio: number;
+    arch: number;
+    lens: number;
+    phase: number;
 }
 
 function toRGB(color: string): [number, number, number] {
@@ -364,7 +380,7 @@ const UNIFORM_NAMES = [
     "uLens",
 ];
 
-function __OriginkitBase_Orb(props: OrbProps) {
+function OriginkitBaseOrb(props: OrbProps) {
     const {
         size = DEFAULTS.size,
         archetype = DEFAULTS.archetype,
@@ -383,8 +399,7 @@ function __OriginkitBase_Orb(props: OrbProps) {
     // lost for good, fall back to a static gradient rather than a hole.
     const [fallback, setFallback] = useState(false);
 
-    const cfgRef = useRef<any>(null);
-    cfgRef.current = {
+    const cfg: OrbConfig = {
         bg: toRGB(background),
         anchor: toRGB(palette?.anchor ?? DEFAULTS.palette.anchor),
         c0: toRGB(palette?.colorA ?? DEFAULTS.palette.colorA),
@@ -397,6 +412,8 @@ function __OriginkitBase_Orb(props: OrbProps) {
         lens: lens ? (Math.max(0, lensAmount) / 100) * 0.2 : 0,
         phase: PHASE,
     };
+    const cfgRef = useRef(cfg);
+    cfgRef.current = cfg;
 
     useEffect(() => {
         const wrap = wrapRef.current;
@@ -511,7 +528,7 @@ function __OriginkitBase_Orb(props: OrbProps) {
             lastT: null as number | null,
         };
 
-        const advance = (tNow: number, cfg: any) => {
+        const advance = (tNow: number, cfg: OrbConfig) => {
             const dt =
                 body.lastT === null
                     ? 0
@@ -689,7 +706,7 @@ const __originkitPresetProps = {
 
 export default function Orb(props: Record<string, unknown>) {
     return (
-        <__OriginkitBase_Orb
+        <OriginkitBaseOrb
             {...(__originkitPresetProps as Record<string, unknown>)}
             {...props}
         />

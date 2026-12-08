@@ -69,7 +69,7 @@ interface ImageBoxProps {
     tunnelSize?: number;
 }
 
-const srcOf = (image: any): string =>
+const srcOf = (image: string | ImageBoxImage): string =>
     typeof image === "string" ? image : (image?.src ?? "");
 
 export default function ImageBox(props: Partial<ImageBoxProps>) {

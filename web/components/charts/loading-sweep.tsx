@@ -1,7 +1,7 @@
 "use client";
 
 import { scaleLinear } from "@visx/scale";
-import { AreaClosed, LinePath } from "@visx/shape";
+import { type AreaPathConfig, AreaClosed, LinePath } from "@visx/shape";
 import { motion, useReducedMotion } from "motion/react";
 import {
   useCallback,
@@ -17,6 +17,10 @@ import {
   LOADING_LABEL_EXIT_S,
 } from "./line-loading-timing";
 
+// A d3 curve factory, as visx accepts it. Area-capable, because the
+// loading sweep draws the same curve as an area.
+type CurveFactory = NonNullable<AreaPathConfig<unknown>["curve"]>;
+
 /**
  * Shared "sweep" loading visuals. A soft diagonal shimmer band travels across a
  * self-contained skeleton silhouette on a loop, painted via an SVG mask. The
@@ -26,10 +30,6 @@ import {
  * the traveling pulse on `<Line>` and `<Area>`, and as the skeleton for
  * `<BarChart status="loading">`.
  */
-
-// CurveFactory type - simplified version compatible with visx
-// biome-ignore lint/suspicious/noExplicitAny: d3 curve factory type
-type CurveFactory = any;
 
 /** One shimmer sweep, in seconds. */
 const DEFAULT_SWEEP_DURATION_S = 2;
