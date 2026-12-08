@@ -11,15 +11,7 @@
 // scored rules - never in the destructive register.
 
 import * as React from "react";
-import {
-  AlertTriangle,
-  Check,
-  CircleSlash,
-  Copy,
-  Download,
-  Minus,
-  X,
-} from "lucide-react";
+import { Checkmark, Copy, Dismiss, Download, Prohibited, Subtract, Warning } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Metric, Provenance, Section } from "@/components/editorial";
@@ -45,12 +37,13 @@ import {
   type AuditStatus,
   type StoredAudit,
 } from "@/lib/seo-audit-client";
+import { chime } from "@/lib/sounds";
 
 const STATUS_ICON: Record<AuditStatus, React.ComponentType<{ className?: string }>> = {
-  pass: Check,
-  partial: Minus,
-  fail: X,
-  na: CircleSlash,
+  pass: Checkmark,
+  partial: Subtract,
+  fail: Dismiss,
+  na: Prohibited,
 };
 
 /** Order rules so the actionable ones lead and the inapplicable ones settle
@@ -60,6 +53,7 @@ const STATUS_RANK: Record<AuditStatus, number> = { fail: 0, partial: 1, pass: 2,
 async function copyText(text: string, what: string) {
   try {
     await navigator.clipboard.writeText(text);
+    chime(Copy);
     toast.success(`${what} copied`);
   } catch {
     toast.error("Your browser blocked the clipboard - select and copy manually.");
@@ -164,7 +158,7 @@ function CategoryCard({ category }: { category: AuditCategory }) {
           <span>{category.description}</span>
           {category.na_excluded > 0 ? (
             <span className="inline-flex items-center gap-1">
-              <CircleSlash className="size-3" aria-hidden />
+              <Prohibited className="size-3" aria-hidden />
               {category.na_excluded} rule{category.na_excluded === 1 ? "" : "s"} didn&apos;t
               apply - excluded from this category&apos;s total
             </span>
@@ -193,7 +187,7 @@ function ScrapeNotice({ audit }: { audit: StoredAudit["audit"] }) {
   return (
     <Card className="border-amber-500/30 bg-amber-500/5">
       <CardContent className="flex gap-3">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        <Warning animate="none" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <div className="space-y-1 text-sm">
           <p className="font-medium">Read this score with the fetch in mind</p>
           <p className="text-muted-foreground">

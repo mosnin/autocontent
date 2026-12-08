@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useSignOut } from "@/components/auth/sign-out";
-import { Loader2 } from "lucide-react";
+import { SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -161,7 +161,7 @@ export function PrivacyClient({ email }: Props) {
             >
               {exporting ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden="true" />
                   Preparing…
                 </>
               ) : (
@@ -294,7 +294,7 @@ export function PrivacyClient({ email }: Props) {
             >
               {deleting ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden="true" />
                   Deleting…
                 </>
               ) : (

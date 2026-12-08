@@ -4,7 +4,7 @@ import { SectionHeading } from "@/components/marketing/section-heading";
 import { InView, useReducedMotion } from "@/lib/marketing/motion";
 import { CAMPAIGN_SRCS } from "@/lib/marketing/campaign-media";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/jiggicons";
 import {
   motion,
   useMotionValue,

@@ -1,11 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  Instagram,
-  Music2,
-  Youtube,
-  type LucideIcon,
-} from "lucide-react";
+import { type MarkComponent, InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,10 +32,10 @@ import { RecentJobsTable } from "./RecentJobsTable";
 
 export const dynamic = "force-dynamic";
 
-const PLATFORM_META: Record<Platform, { label: string; icon: LucideIcon }> = {
-  tiktok: { label: "TikTok", icon: Music2 },
-  reels: { label: "Reels", icon: Instagram },
-  shorts: { label: "Shorts", icon: Youtube },
+const PLATFORM_META: Record<Platform, { label: string; icon: MarkComponent }> = {
+  tiktok: { label: "TikTok", icon: TikTokMark },
+  reels: { label: "Reels", icon: InstagramMark },
+  shorts: { label: "Shorts", icon: YouTubeMark },
 };
 
 async function fetchNiche(id: string): Promise<Niche | null> {

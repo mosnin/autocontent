@@ -14,6 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { toastActionError } from "@/lib/errors";
 import { revenueMutate, type RevenuePolicy, type RunSummary } from "@/lib/revenue-client";
+import { chime } from "@/lib/sounds";
+import { Checkmark } from "@/components/jiggicons";
 
 export function RunAttributionButton({
   variant = "default",
@@ -51,6 +53,7 @@ export function ApproveConversionButton({ id }: { id: string }) {
     setBusy(true);
     try {
       await revenueMutate(`/conversions/${id}/approve`, "POST");
+      chime(Checkmark);
       toast.success("Approved");
     } catch (e) {
       toastActionError(e instanceof Error ? e.message : undefined, "Approval refused");

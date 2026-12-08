@@ -11,7 +11,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Add, Delete, SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -153,9 +153,9 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
                   onClick={() => void handleDelete(slot.id)}
                 >
                   {removing === slot.id ? (
-                    <Loader2 className="animate-spin" aria-hidden />
+                    <SpinnerArc animate="none" className="animate-spin" aria-hidden />
                   ) : (
-                    <Trash2 aria-hidden />
+                    <Delete aria-hidden />
                   )}
                 </Button>
               </li>
@@ -248,7 +248,7 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
             </div>
             <div className="flex gap-2">
               <Button type="submit" size="sm" disabled={saving}>
-                {saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
+                {saving ? <SpinnerArc animate="none" className="animate-spin" aria-hidden /> : null}
                 Create slot
               </Button>
               <Button
@@ -264,7 +264,7 @@ export function RecurringSlots({ initial }: { initial: RecurringSlot[] }) {
           </form>
         ) : (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-            <Plus aria-hidden />
+            <Add aria-hidden />
             Add slot
           </Button>
         )}

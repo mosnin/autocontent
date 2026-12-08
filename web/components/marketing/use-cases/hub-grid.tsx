@@ -6,6 +6,7 @@ import {
   VignetteCard,
   type VignetteScene,
 } from "@/components/marketing/system";
+import { ArrowRight } from "@/components/jiggicons";
 
 /**
  * Fills the VignetteCard's padded vignette frame edge to edge: the frame
@@ -32,19 +33,7 @@ function SeeHow() {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
       See how
-      <svg
-        aria-hidden
-        className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2"
-        viewBox="0 0 24 24"
-      >
-        <path d="M5 12h14" />
-        <path d="m13 6 6 6-6 6" />
-      </svg>
+      <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
     </span>
   );
 }

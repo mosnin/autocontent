@@ -30,6 +30,8 @@ import Link from "next/link";
 import { adsKeys, decideApproval, type AdApproval } from "@/lib/ads-client";
 import { adActionLabel } from "@/lib/labels";
 import { toastActionError } from "@/lib/errors";
+import { chime } from "@/lib/sounds";
+import { Checkmark } from "@/components/jiggicons";
 
 export function ApprovalsClient({
   initial,
@@ -53,6 +55,7 @@ export function ApprovalsClient({
     setBusy(id);
     try {
       await decideApproval(id, decision);
+      if (decision === "approved") chime(Checkmark);
       toast.success(
         decision === "approved"
           ? "Approved — spend guard is applying it"

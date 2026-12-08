@@ -6,7 +6,7 @@
 // items as rows. Videos link to /queue/[id]; articles to /articles/[id].
 import * as React from "react";
 import Link from "next/link";
-import { Instagram, Music2, Youtube } from "lucide-react";
+import { InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 
 import { Card } from "@/components/ui/card";
 import {
@@ -29,9 +29,9 @@ const PLATFORM_LABEL: Record<string, string> = {
 
 function PlatformIcon({ platform }: { platform: string }) {
   const cls = "size-3.5 text-muted-foreground";
-  if (platform === "tiktok") return <Music2 className={cls} aria-hidden />;
-  if (platform === "reels") return <Instagram className={cls} aria-hidden />;
-  if (platform === "shorts") return <Youtube className={cls} aria-hidden />;
+  if (platform === "tiktok") return <TikTokMark className={cls} aria-hidden />;
+  if (platform === "reels") return <InstagramMark className={cls} aria-hidden />;
+  if (platform === "shorts") return <YouTubeMark className={cls} aria-hidden />;
   return null;
 }
 

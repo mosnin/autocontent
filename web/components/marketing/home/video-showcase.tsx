@@ -2,7 +2,7 @@
 
 import { useReducedMotion } from "@/lib/marketing/motion";
 import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowDown, Play } from "lucide-react";
+import { ArrowDown, Play } from "@/components/jiggicons";
 import {
   useEffect,
   useRef,
@@ -139,7 +139,7 @@ export function VideoShowcase(): ReactNode {
         className="flex min-h-svh flex-col items-center justify-center gap-8 px-6 py-24"
       >
         <p className="text-foreground flex items-center gap-2.5 text-sm font-medium">
-          <Play className="size-3.5 fill-current" aria-hidden="true" />
+          <Play animate="none" className="size-3.5 fill-current" aria-hidden="true" />
           {CAPTION}
         </p>
         <div
@@ -164,7 +164,7 @@ export function VideoShowcase(): ReactNode {
           style={{ x: "-50%", y: captionY, opacity: captionOpacity }}
           className="text-foreground absolute top-0 left-1/2 flex items-center gap-2.5 text-xs font-medium whitespace-nowrap"
         >
-          <Play className="size-3 fill-current" aria-hidden="true" />
+          <Play animate="none" className="size-3 fill-current" aria-hidden="true" />
           {CAPTION}
         </motion.p>
 
@@ -189,7 +189,7 @@ export function VideoShowcase(): ReactNode {
                 ease: "easeInOut",
               }}
             >
-              <ArrowDown
+              <ArrowDown animate="none"
                 className="size-3.5"
                 strokeWidth={1.5}
                 aria-hidden="true"

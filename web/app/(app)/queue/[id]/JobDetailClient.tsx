@@ -41,6 +41,8 @@ import { StatusBadge } from "@/lib/status-badge";
 import type { Job, JobStatus, PostMetrics } from "@/lib/types";
 import { MetricsTab } from "./MetricsTab";
 import { RetryButton } from "./RetryButton";
+import { chime } from "@/lib/sounds";
+import { Checkmark } from "@/components/jiggicons";
 
 const POLL_MS = 5000;
 
@@ -156,6 +158,7 @@ function ReviewBar({
     setPending(null);
     setConfirmReject(false);
     if (res.ok) {
+      if (kind === "approve") chime(Checkmark);
       toast.success(
         kind === "approve"
           ? "Approved - scheduling the post now"

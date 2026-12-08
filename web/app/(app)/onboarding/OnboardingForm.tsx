@@ -16,7 +16,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useFormContext, type Resolver } from "react-hook-form";
 
 import { StylePresetPicker } from "@/components/style-preset-picker";
-import { Loader2, Play, Square, X } from "lucide-react";
+import { Dismiss, Play, SpinnerArc, Square } from "@/components/jiggicons";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -342,7 +342,7 @@ export function OnboardingForm({
             </Button>
           ) : (
             <Button className="rounded-full px-6" type="submit" disabled={submitting}>
-              {submitting && <Loader2 className="size-4 animate-spin" />}
+              {submitting && <SpinnerArc animate="none" className="size-4 animate-spin" />}
               {form.watch("render_first")
                 ? "Create channel & render my first video"
                 : "Create channel"}
@@ -463,7 +463,7 @@ function HashtagsFieldInner({
                 className="rounded-full p-0.5 hover:bg-muted"
                 onClick={() => onChange(tags.filter((x) => x !== t))}
               >
-                <X className="size-3" />
+                <Dismiss className="size-3" />
               </button>
             </Badge>
           ))}
@@ -1016,7 +1016,7 @@ function VoicePreviewButton({ voice }: { voice: string }) {
       variant="outline"
     >
       {state === "loading" ? (
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden />
       ) : state === "playing" ? (
         <Square className="size-3.5" aria-hidden />
       ) : (

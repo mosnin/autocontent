@@ -5,17 +5,14 @@
 // Delta slots carry real derivable values passed in by the page; a stat
 // with no real delta renders "-" (never an invented percentage).
 
-import {
-  TrendingDown,
-  TrendingUp,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowTrending, ArrowTrendingDown } from "@/components/jiggicons";
+import type { JiggiconComponent } from "jiggicons-react";
 import { cn } from "@/lib/utils";
 
 export interface SquareStat {
   key: string;
   label: string;
-  icon: LucideIcon;
+  icon: JiggiconComponent;
   /** Preformatted real value (e.g. "$12,3" / "19,546,889"). */
   value: string;
   /**
@@ -50,10 +47,10 @@ export function SquareStatsCards({ stats }: { stats: SquareStat[] }) {
               </span>
               <div className="flex items-center gap-1">
                 {delta?.trend === "up" && (
-                  <TrendingUp className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <ArrowTrending animate="none" className="size-3.5 text-emerald-600 dark:text-emerald-400" />
                 )}
                 {delta?.trend === "down" && (
-                  <TrendingDown className="size-3.5 text-destructive" />
+                  <ArrowTrendingDown animate="none" className="size-3.5 text-destructive" />
                 )}
                 <span
                   className={cn(

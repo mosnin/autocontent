@@ -3,7 +3,7 @@
 import { FAQ_ITEMS } from "@/components/marketing/resources/faq-data";
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { softEase, useReducedMotion } from "@/lib/marketing/motion";
-import { Plus } from "lucide-react";
+import { Add } from "@/components/jiggicons";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 
@@ -55,7 +55,7 @@ function FaqItem({
             }
             className="text-muted-foreground shrink-0"
           >
-            <Plus className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            <Add className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </motion.span>
         </button>
       </h3>

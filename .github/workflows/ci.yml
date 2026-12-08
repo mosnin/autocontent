@@ -75,7 +75,9 @@ jobs:
         run: npm ci
 
       - name: Type-check
-        run: npx tsc --noEmit
+        # Rebuilds components/jiggicons from jiggicons.icons.json first. Without
+        # a JIGGICONS_LICENSE_KEY secret, paid icons are placeholders.
+        run: npm run typecheck
 
       - name: Unit tests
         run: npm test
@@ -100,7 +102,7 @@ jobs:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuY2xlcmsuZGV2JA
         run: |
           set +e
-          out=$(npx next build --no-lint 2>&1)
+          out=$(node scripts/sync-jiggicons.mjs && npx next build --no-lint 2>&1)
           rc=$?
           echo "$out"
           if echo "$out" | grep -q "Compiled successfully"; then

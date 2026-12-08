@@ -21,7 +21,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { MoreVertical } from "lucide-react";
+import { MoreVertical } from "@/components/jiggicons";
 import {
   ChartContainer,
   ChartTooltip,

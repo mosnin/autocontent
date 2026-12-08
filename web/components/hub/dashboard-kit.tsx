@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "@/components/jiggicons";
 import { motion, useReducedMotion } from "motion/react";
 
 import { HUB_EASE } from "@/components/hub/primitives";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * built from these pieces so the five dashboards read as one family.
  *
  * Page anatomy (top to bottom), mirroring the reference:
- *   <DashHeading>  - big sparkle greeting ("Bring any idea to life ✦")
+ *   <DashHeading>  - big greeting ("Bring any idea to life")
  *   <BannerCard>×2 - huge feature banners: bold title + inline tagline +
  *                    ↗ circle, media vignette filling the card body
  *   <DashHeading>  - second heading
@@ -87,7 +87,7 @@ function ArrowCircle({ size = "md" }: { size?: "md" | "lg" }) {
         size === "lg" ? "size-10" : "size-8",
       )}
     >
-      <ArrowUpRight
+      <ArrowUpRight animate="none"
         aria-hidden
         className={cn(
           "transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5",

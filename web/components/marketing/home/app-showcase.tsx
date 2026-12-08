@@ -3,7 +3,7 @@
 import { SectionHeading } from "@/components/marketing/section-heading";
 import { CAMPAIGN_SRCS } from "@/lib/marketing/campaign-media";
 import { useIsDesktop, useReducedMotion } from "@/lib/marketing/motion";
-import { BadgeCheck, Sparkles, X } from "lucide-react";
+import { Agents, CheckmarkStarburst, Dismiss } from "@/components/jiggicons";
 import {
   cubicBezier,
   motion,
@@ -112,7 +112,7 @@ function DescribeScreen(): ReactNode {
       </div>
       <div className="flex-1" />
       <div className="bg-foreground text-background flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-medium">
-        <Sparkles className="size-3.5" aria-hidden="true" />
+        <Agents animate="none" className="size-3.5" aria-hidden="true" />
         Generate
       </div>
     </div>
@@ -163,7 +163,7 @@ function ReviewScreen(): ReactNode {
         Take 3 of 4
       </span>
       <div className="bg-background absolute inset-x-3 bottom-3 flex items-center gap-2.5 rounded-2xl p-3">
-        <BadgeCheck
+        <CheckmarkStarburst animate="none"
           className="text-foreground size-4 shrink-0"
           aria-hidden="true"
         />
@@ -249,7 +249,7 @@ const ASIDES: ReactNode[] = [
   </>,
   <>
     <div className="border-border bg-background flex items-start gap-2.5 rounded-2xl border p-4 shadow-sm">
-      <BadgeCheck
+      <CheckmarkStarburst animate="none"
         className="text-foreground mt-0.5 size-4 shrink-0"
         aria-hidden="true"
       />
@@ -261,7 +261,7 @@ const ASIDES: ReactNode[] = [
       </div>
     </div>
     <div className="border-border bg-background flex items-center gap-2 rounded-2xl border p-3 opacity-70 shadow-sm">
-      <X
+      <Dismiss animate="none"
         className="text-muted-foreground size-3.5 shrink-0"
         aria-hidden="true"
       />

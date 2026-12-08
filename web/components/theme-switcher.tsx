@@ -4,7 +4,7 @@ import type { JSX } from "react"
 import { useSyncExternalStore } from "react"
 import { motion } from "motion/react"
 import { useTheme } from "next-themes"
-import { MonitorIcon, SunIcon, MoonIcon } from "lucide-react"
+import { Desktop, WeatherMoon, WeatherSunny } from "@/components/jiggicons";
 
 function ThemeOption({
   icon,
@@ -42,21 +42,21 @@ function ThemeOption({
 const THEME_OPTIONS = [
   {
     icon: (
-      <MonitorIcon
+      <Desktop
       />
     ),
     value: "system",
   },
   {
     icon: (
-      <SunIcon
+      <WeatherSunny
       />
     ),
     value: "light",
   },
   {
     icon: (
-      <MoonIcon
+      <WeatherMoon
       />
     ),
     value: "dark",

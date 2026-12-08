@@ -17,12 +17,18 @@ export default defineConfig(
     {
       extends: [recommended],
       categories: { correctness: "off" },
-      ignorePatterns: ["tests/**", "*.cjs"],
+      ignorePatterns: ["tests/**", "*.cjs", "components/jiggicons/**"],
       settings: {
         "design-system": {
           alias: { "@/": "" },
           primitives: "@/components/ui",
         },
+      },
+      rules: {
+        // The generated Jiggicons sit below the primitives, so a primitive may
+        // draw an icon; and an icon-only button is still found by its import.
+        "design-system/one-way-imports": ["error", { layers: ["components/jiggicons", "components/ui", "components", "app"] }],
+        "design-system/icon-button-label": ["error", { libraries: ["@/components/jiggicons", "jiggicons-react"] }],
       },
     },
     baseline,

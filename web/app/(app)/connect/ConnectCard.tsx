@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2 } from "lucide-react";
+import { CheckmarkCircle } from "@/components/jiggicons";
 
 import { DotGridSpotlight } from "@/components/dot-grid-spotlight";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export function ConnectCard({
       {connected && maskedKey && (
         <CardContent className="text-center">
           <div className="inline-flex items-center gap-2 rounded-md border border-border/60 bg-background/60 px-3 py-1.5 text-sm backdrop-blur">
-            <CheckCircle2 className="size-4 text-success" />
+            <CheckmarkCircle animate="none" className="size-4 text-success" />
             <span className="text-muted-foreground">Posting profile</span>
             <code className="font-mono text-xs">{maskedKey}</code>
           </div>

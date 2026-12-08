@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useActionState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { Copy, More } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,7 @@ import {
 import { createTokenAction, revokeTokenAction } from "@/lib/actions";
 import { EMPTY_STATE, type ActionState } from "@/lib/action-state";
 import type { PersonalAccessToken } from "@/lib/types";
+import { chime } from "@/lib/sounds";
 
 interface Props {
   tokens: PersonalAccessToken[];
@@ -60,6 +61,7 @@ export function TokensClient({ tokens }: Props) {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
+      chime(Copy);
       toast.success("Copied to clipboard");
     } catch {
       toast.error("Copy failed");
@@ -228,7 +230,7 @@ function TokenRow({ token }: { token: PersonalAccessToken }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="size-8" aria-label={`More options for token ${token.name}`}>
-              <MoreHorizontal className="size-4" aria-hidden="true" />
+              <More className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

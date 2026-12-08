@@ -11,7 +11,7 @@
 // which would silently shift a post authored for another region.
 
 import * as React from "react";
-import { Loader2 } from "lucide-react";
+import { CalendarClock, SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import {
   type ScheduledPost,
   type VariantOverride,
 } from "@/lib/scheduled-client";
+import { chime } from "@/lib/sounds";
 
 /** `datetime-local` value for "an hour from now", rounded to the next 15
  *  minutes, in the given zone. */
@@ -146,6 +147,7 @@ export function PostComposer({
       const saved = post
         ? await updateScheduledPost(post.id, body)
         : await createScheduledPost(body);
+      if (!editing) chime(CalendarClock);
       toast.success(editing ? "Post updated" : "Post scheduled");
       if (!editing) {
         setContent("");
@@ -306,7 +308,7 @@ export function PostComposer({
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={saving}>
-          {saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
+          {saving ? <SpinnerArc animate="none" className="animate-spin" aria-hidden /> : null}
           {editing ? "Save changes" : "Schedule post"}
         </Button>
         {onCancel ? (

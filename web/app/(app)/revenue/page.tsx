@@ -3,7 +3,7 @@
 // ledgers; with nothing recorded the page says so and shows how records
 // arrive. It never shows sample data.
 
-import { BadgeCheck, CircleDollarSign, Footprints, Hourglass } from "lucide-react";
+import { CheckmarkStarburst, CurrencyDollar, Footprints, Hourglass } from "@/components/jiggicons";
 
 import { DashHeading, DashPanel } from "@/components/hub/dashboard-kit";
 import { RunAttributionButton } from "@/components/revenue/actions";
@@ -40,7 +40,7 @@ export default async function RevenuePage() {
             {
               key: "attributed",
               label: "Attributed revenue",
-              icon: CircleDollarSign,
+              icon: CurrencyDollar,
               value: run ? formatByCurrency(run.revenue, "attributed_minor") : formatMinor(0),
               delta: run
                 ? { text: `of ${formatByCurrency(run.revenue, "won_minor")} won` }
@@ -49,7 +49,7 @@ export default async function RevenuePage() {
             {
               key: "proven",
               label: "Campaigns proven",
-              icon: BadgeCheck,
+              icon: CheckmarkStarburst,
               value: String(proven),
               delta: run ? { text: `of ${ov.campaigns.length} credited` } : null,
             },

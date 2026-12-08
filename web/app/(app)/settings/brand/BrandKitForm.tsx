@@ -9,7 +9,7 @@
 import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Loader2, X } from "lucide-react";
+import { Dismiss, SpinnerArc } from "@/components/jiggicons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -278,7 +278,7 @@ export function BrandKitForm({ initial }: { initial: BrandKit }) {
         <Button type="submit" disabled={saving} className="min-w-36">
           {saving ? (
             <>
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              <SpinnerArc animate="none" className="size-4 animate-spin" aria-hidden="true" />
               Saving…
             </>
           ) : (
@@ -336,7 +336,7 @@ function ChipInput({
               className="rounded-full p-0.5 hover:bg-muted"
               onClick={() => onChange(values.filter((x) => x !== t))}
             >
-              <X className="size-3" />
+              <Dismiss className="size-3" />
             </button>
           </Badge>
         ))}

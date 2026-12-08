@@ -4,18 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountAvatar } from "@/components/user-avatar";
-import {
-  CircleDollarSign,
-  Clapperboard,
-  HelpCircle,
-  LayoutGrid,
-  Megaphone,
-  Newspaper,
-  Search,
-  Settings,
-  Target,
-  type LucideIcon,
-} from "lucide-react";
+import { CurrencyDollar, Grid, Megaphone, News, QuestionCircle, Search, Settings, Target, VideoClip } from "@/components/jiggicons";
+import type { JiggiconComponent } from "jiggicons-react";
 import {
   Sidebar,
   SidebarContent,
@@ -37,19 +27,19 @@ import useSWR from "swr";
 import { clientFetch } from "@/lib/client-fetcher";
 import { formatUsd } from "@/lib/format";
 
-export const PRODUCT_ICONS: Record<ProductId, LucideIcon> = {
+export const PRODUCT_ICONS: Record<ProductId, JiggiconComponent> = {
   campaigns: Megaphone,
-  studio: Clapperboard,
-  press: Newspaper,
+  studio: VideoClip,
+  press: News,
   ads: Target,
-  revenue: CircleDollarSign,
-  suite: LayoutGrid,
+  revenue: CurrencyDollar,
+  suite: Grid,
 };
 
 const bottomNavItems = [
   // Opens in a new tab: the FAQ lives on the marketing site, and Help must
   // never eject someone out of the app they were working in.
-  { title: "Help", icon: HelpCircle, href: "/resources/faq", newTab: true },
+  { title: "Help", icon: QuestionCircle, href: "/resources/faq", newTab: true },
   { title: "Settings", icon: Settings, href: "/settings" },
 ];
 

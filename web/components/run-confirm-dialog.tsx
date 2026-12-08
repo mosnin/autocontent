@@ -9,7 +9,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import { Loader2 } from "lucide-react";
+import { SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -305,7 +305,7 @@ function RunConfirmDialog({
           </div>
         ) : (
           <div className="flex h-24 items-center justify-center text-muted-foreground">
-            <Loader2 className="size-5 animate-spin" />
+            <SpinnerArc animate="none" className="size-5 animate-spin" />
           </div>
         )}
 

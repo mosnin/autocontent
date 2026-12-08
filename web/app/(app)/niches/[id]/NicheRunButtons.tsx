@@ -1,15 +1,15 @@
 "use client";
 
-import { Instagram, Music2, Youtube, type LucideIcon } from "lucide-react";
+import { type MarkComponent, InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 
 import { Button } from "@/components/ui/button";
 import { useRunConfirm } from "@/components/run-confirm-dialog";
 import type { Niche, Platform } from "@/lib/types";
 
-const PLATFORM_META: Record<Platform, { label: string; icon: LucideIcon }> = {
-  tiktok: { label: "TikTok", icon: Music2 },
-  reels: { label: "Reels", icon: Instagram },
-  shorts: { label: "Shorts", icon: Youtube },
+const PLATFORM_META: Record<Platform, { label: string; icon: MarkComponent }> = {
+  tiktok: { label: "TikTok", icon: TikTokMark },
+  reels: { label: "Reels", icon: InstagramMark },
+  shorts: { label: "Shorts", icon: YouTubeMark },
 };
 
 export function NicheRunButtons({ niche }: { niche: Niche }) {

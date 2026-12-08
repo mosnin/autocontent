@@ -30,16 +30,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  Plus,
-  Search,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ChevronsUpDown,
-} from "lucide-react";
+import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -136,7 +127,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         accessorKey: "title",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Channel <ChevronsUpDown className="ml-1 size-3" />
+            Channel <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -159,7 +150,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         accessorFn: (n) => nicheStatus(n),
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Status <ChevronsUpDown className="ml-1 size-3" />
+            Status <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => <StatusBadge status={nicheStatus(row.original)} />,
@@ -188,7 +179,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         accessorKey: "daily_spend_cap_usd",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Daily cap <ChevronsUpDown className="ml-1 size-3" />
+            Daily cap <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -201,7 +192,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         accessorKey: "created_at",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Created <ChevronsUpDown className="ml-1 size-3" />
+            Created <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -216,7 +207,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         accessorKey: "character_description",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Character <ChevronsUpDown className="ml-1 size-3" />
+            Character <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -265,7 +256,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
     <div className="rounded-lg border bg-card flex flex-col">
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
         <div className="relative flex-1 w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+          <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
           <Input
             placeholder="Search channels..."
             value={searchQuery}
@@ -303,7 +294,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         </div>
         <Button size="sm" className="h-8 gap-1.5 ml-auto" asChild>
           <Link href="/onboarding">
-            <Plus className="size-3.5" />
+            <Add className="size-3.5" />
             <span className="hidden sm:inline">Create channel</span>
           </Link>
         </Button>
@@ -368,7 +359,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         </div>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
-            <ChevronsLeft className="size-4" />
+            <ChevronDoubleLeft className="size-4" />
           </Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
             <ChevronLeft className="size-4" />
@@ -380,7 +371,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
             <ChevronRight className="size-4" />
           </Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
-            <ChevronsRight className="size-4" />
+            <ChevronDoubleRight className="size-4" />
           </Button>
         </div>
       </div>

@@ -3,7 +3,7 @@
 import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import { Copy, Delete } from "@/components/jiggicons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,12 +41,14 @@ import {
   type WebhookEndpoint,
   type WebhookEvent,
 } from "@/lib/webhooks-client";
+import { chime } from "@/lib/sounds";
 
 // --- helpers -----------------------------------------------------------
 
 async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
+    chime(Copy);
     toast.success("Copied to clipboard");
   } catch {
     toast.error("Copy failed");
@@ -591,7 +593,7 @@ function EndpointCard({
             onClick={() => onDelete(endpoint)}
             aria-label={`Delete endpoint ${endpoint.url}`}
           >
-            <Trash2 className="size-4" aria-hidden="true" />
+            <Delete className="size-4" aria-hidden="true" />
           </Button>
         </div>
       </div>

@@ -48,6 +48,8 @@ import { cn } from "@/lib/utils";
 import { clientFetch } from "@/lib/client-fetcher";
 import type { Composition, ImagePost, MediaAsset, Niche } from "@/lib/types";
 import { humanizeStatus } from "@/lib/labels";
+import { chime } from "@/lib/sounds";
+import { Checkmark } from "@/components/jiggicons";
 
 const POLL_MS = 5000;
 
@@ -70,6 +72,7 @@ function ImagePostsPanel({ nicheTitle }: { nicheTitle: (id: string) => string })
     setBusy(post.id);
     try {
       await clientPost(`/api/v1/image-posts/${post.id}/${verb}`, {});
+      if (verb === "approve") chime(Checkmark);
       toast.success(verb === "approve" ? "Post approved" : "Retry queued");
       await mutate();
     } catch (e) {

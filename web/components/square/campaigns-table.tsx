@@ -29,16 +29,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  Plus,
-  Search,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ChevronsUpDown,
-} from "lucide-react";
+import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -146,7 +137,7 @@ export function CampaignsTable({
         accessorKey: "name",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Campaign name <ChevronsUpDown className="ml-1 size-3" />
+            Campaign name <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -168,7 +159,7 @@ export function CampaignsTable({
         accessorKey: "status",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Status <ChevronsUpDown className="ml-1 size-3" />
+            Status <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
@@ -177,7 +168,7 @@ export function CampaignsTable({
         accessorKey: "budget_usd",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Budget <ChevronsUpDown className="ml-1 size-3" />
+            Budget <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -190,7 +181,7 @@ export function CampaignsTable({
         accessorKey: "ends_at",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Ends <ChevronsUpDown className="ml-1 size-3" />
+            Ends <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -205,7 +196,7 @@ export function CampaignsTable({
         accessorKey: "objective",
         header: ({ column }) => (
           <Button variant="ghost" className="h-auto p-0 font-medium text-xs hover:bg-transparent" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
-            Objective <ChevronsUpDown className="ml-1 size-3" />
+            Objective <ChevronUpDown className="ml-1 size-3" />
           </Button>
         ),
         cell: ({ row }) => (
@@ -254,7 +245,7 @@ export function CampaignsTable({
     <div className="rounded-lg border bg-card flex flex-col">
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
         <div className="relative flex-1 w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+          <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
           <Input
             placeholder="Search campaigns..."
             value={searchQuery}
@@ -297,7 +288,7 @@ export function CampaignsTable({
           </DropdownMenu>
         </div>
         <Button size="sm" className="h-8 gap-1.5 ml-auto" onClick={onNewCampaign}>
-          <Plus className="size-3.5" />
+          <Add className="size-3.5" />
           <span className="hidden sm:inline">New campaign</span>
         </Button>
       </div>
@@ -361,7 +352,7 @@ export function CampaignsTable({
         </div>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
-            <ChevronsLeft className="size-4" />
+            <ChevronDoubleLeft className="size-4" />
           </Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
             <ChevronLeft className="size-4" />
@@ -373,7 +364,7 @@ export function CampaignsTable({
             <ChevronRight className="size-4" />
           </Button>
           <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
-            <ChevronsRight className="size-4" />
+            <ChevronDoubleRight className="size-4" />
           </Button>
         </div>
       </div>

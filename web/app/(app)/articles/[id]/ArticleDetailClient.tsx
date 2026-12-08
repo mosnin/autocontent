@@ -21,6 +21,8 @@ import { clientFetch } from "@/lib/client-fetcher";
 import { ARTICLE_IN_PROGRESS, ArticleStatusBadge, articleStatusLabel } from "@/lib/status-badge";
 import { cn } from "@/lib/utils";
 import type { Article } from "@/lib/types";
+import { chime } from "@/lib/sounds";
+import { Copy } from "@/components/jiggicons";
 
 const POLL_MS = 10_000;
 
@@ -548,6 +550,7 @@ function RepurposeCard({ articleId }: { articleId: string }) {
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
+      chime(Copy);
       toast.success("Copied");
     } catch {
       toast.error("Couldn't copy");

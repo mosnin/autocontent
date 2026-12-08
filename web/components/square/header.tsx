@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House } from "lucide-react";
+import { Home } from "@/components/jiggicons";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/square/theme-toggle";
 import { openCommandPalette } from "@/components/command-palette";
@@ -14,7 +14,7 @@ export function SquareHeader() {
   const active = productForPath(pathname);
 
   const isHome = pathname === "/home";
-  const Icon = isHome ? House : PRODUCT_ICONS[active.id];
+  const Icon = isHome ? Home : PRODUCT_ICONS[active.id];
 
   const page = active.groups
     .flatMap((g) => g.items)

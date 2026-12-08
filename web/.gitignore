@@ -6,3 +6,7 @@ out/
 next-env.d.ts
 data/media/
 .originkit/
+
+# Jiggicons components, rebuilt by scripts/sync-jiggicons.mjs from jiggicons.icons.json.
+# The paid drawings are licensed to the key holder and never committed.
+/components/jiggicons/

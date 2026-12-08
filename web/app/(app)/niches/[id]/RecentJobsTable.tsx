@@ -1,13 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  ChevronRight,
-  Instagram,
-  Music2,
-  Youtube,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight } from "@/components/jiggicons";
+import { type MarkComponent, InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 
 import {
   Table,
@@ -20,10 +15,10 @@ import {
 import { StatusBadge } from "@/lib/status-badge";
 import type { Job, Platform } from "@/lib/types";
 
-const PLATFORM_META: Record<Platform, { label: string; icon: LucideIcon }> = {
-  tiktok: { label: "TikTok", icon: Music2 },
-  reels: { label: "Reels", icon: Instagram },
-  shorts: { label: "Shorts", icon: Youtube },
+const PLATFORM_META: Record<Platform, { label: string; icon: MarkComponent }> = {
+  tiktok: { label: "TikTok", icon: TikTokMark },
+  reels: { label: "Reels", icon: InstagramMark },
+  shorts: { label: "Shorts", icon: YouTubeMark },
 };
 
 function relative(iso: string): string {

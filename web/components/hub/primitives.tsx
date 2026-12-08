@@ -13,7 +13,7 @@ export const HUB_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
  * composes these so the whole app breathes at one rhythm:
  *
  * - `<Rise>` - entrance: fade + 20px rise, optional delay for stagger.
- * - `<HubSection>` - section wrapper with a sparkle heading and staggered
+ * - `<HubSection>` - section wrapper with a heading and staggered
  *   children entrances.
  * - `<HubPanel>` - the rounded-3xl light card chrome (non-link).
  * - `hubCardClass` - same chrome as a className, for Link/Card call sites.
@@ -67,7 +67,7 @@ export function HubHeading({
 }
 
 /**
- * Section wrapper: sparkle heading + optional side actions, children rise
+ * Section wrapper: heading + optional side actions, children rise
  * in with a small stagger. `index` offsets the whole section so stacked
  * sections cascade down the page.
  */

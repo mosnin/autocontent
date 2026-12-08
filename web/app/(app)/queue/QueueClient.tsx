@@ -31,7 +31,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { toast } from "sonner";
-import { Instagram, Music2, Youtube } from "lucide-react";
+import { ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
+import { InstagramMark, TikTokMark, YouTubeMark } from "@/components/vendor-logo";
 import {
   ColumnDef,
   flexRender,
@@ -42,15 +43,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  Search,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  ChevronsUpDown,
-} from "lucide-react";
+
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -146,9 +139,9 @@ const PLATFORM_LABEL: Record<string, string> = {
 
 function PlatformIcon({ platform }: { platform: string }) {
   const cls = "size-3.5 text-muted-foreground";
-  if (platform === "tiktok") return <Music2 className={cls} />;
-  if (platform === "reels") return <Instagram className={cls} />;
-  if (platform === "shorts") return <Youtube className={cls} />;
+  if (platform === "tiktok") return <TikTokMark className={cls} />;
+  if (platform === "reels") return <InstagramMark className={cls} />;
+  if (platform === "shorts") return <YouTubeMark className={cls} />;
   return null;
 }
 
@@ -218,7 +211,7 @@ function SortableHeader({
       className="h-auto p-0 font-medium text-xs hover:bg-transparent"
       onClick={onClick}
     >
-      {label} <ChevronsUpDown className="ml-1 size-3" />
+      {label} <ChevronUpDown className="ml-1 size-3" />
     </Button>
   );
 }
@@ -476,7 +469,7 @@ export function QueueClient({
       <div className="rounded-lg border bg-card flex flex-col">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 p-4 border-b">
           <div className="relative flex-1 w-full sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+            <Search animate="none" className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
             <Input
               placeholder="Search jobs..."
               value={searchQuery}
@@ -607,7 +600,7 @@ export function QueueClient({
           </div>
           <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
-              <ChevronsLeft className="size-4" />
+              <ChevronDoubleLeft className="size-4" />
             </Button>
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
               <ChevronLeft className="size-4" />
@@ -619,7 +612,7 @@ export function QueueClient({
               <ChevronRight className="size-4" />
             </Button>
             <Button variant="outline" size="icon" className="size-8" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
-              <ChevronsRight className="size-4" />
+              <ChevronDoubleRight className="size-4" />
             </Button>
           </div>
         </div>

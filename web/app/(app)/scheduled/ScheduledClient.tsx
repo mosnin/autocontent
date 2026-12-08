@@ -13,17 +13,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import {
-  AlertCircle,
-  CalendarClock,
-  Check,
-  Clock,
-  Loader2,
-  Pencil,
-  Send,
-  Trash2,
-  X,
-} from "lucide-react";
+import { CalendarClock, Checkmark, Clock, Delete, Dismiss, Edit, ErrorCircle, Send, SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +52,7 @@ import {
 import { CsvImport } from "./CsvImport";
 import { PostComposer } from "./PostComposer";
 import { RecurringSlots } from "./RecurringSlots";
+import { chime } from "@/lib/sounds";
 
 const POLL_MS = 5_000;
 
@@ -108,11 +99,11 @@ const VARIANT_STATUS_LABELS: Record<VariantStatus, string> = {
 function VariantRow({ variant }: { variant: PlatformVariant }) {
   const Icon =
     variant.status === "posted"
-      ? Check
+      ? Checkmark
       : variant.status === "failed"
-        ? X
+        ? Dismiss
         : variant.status === "dispatching"
-          ? Loader2
+          ? SpinnerArc
           : Clock;
   return (
     <li className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-sm">
@@ -199,6 +190,7 @@ function PostCard({
       // `dispatching` right now - reflect that immediately and let the poll
       // carry it to its terminal state.
       onChanged({ ...post, status: "dispatching" });
+      chime(Send);
       toast.success("Publishing now");
     } catch (err) {
       toast.error(
@@ -240,7 +232,7 @@ function PostCard({
             )}
           >
             {post.status === "dispatching" ? (
-              <Loader2 className="size-3 animate-spin" aria-hidden />
+              <SpinnerArc animate="none" className="size-3 animate-spin" aria-hidden />
             ) : null}
             {POST_STATUS_LABELS[post.status]}
           </span>
@@ -260,7 +252,7 @@ function PostCard({
 
         {post.status === "partial" ? (
           <p className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <ErrorCircle animate="none" className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             This post went live on {posted} platform{posted === 1 ? "" : "s"} and
             failed on {failed}. Editing and re-arming only retries the platforms
             that failed - the ones that posted are never sent twice.
@@ -328,7 +320,7 @@ function PostCard({
               }
               onClick={() => void reschedule()}
             >
-              {busy === "move" ? <Loader2 className="animate-spin" aria-hidden /> : (
+              {busy === "move" ? <SpinnerArc animate="none" className="animate-spin" aria-hidden /> : (
                 <CalendarClock aria-hidden />
               )}
               Move
@@ -339,7 +331,7 @@ function PostCard({
               disabled={busy !== null}
               onClick={() => setEditing((v) => !v)}
             >
-              <Pencil aria-hidden />
+              <Edit aria-hidden />
               {editing ? "Close editor" : "Edit"}
             </Button>
           </>
@@ -353,7 +345,7 @@ function PostCard({
         <span className="ml-auto flex gap-2">
           {canPublishNow(post) ? (
             <Button size="sm" disabled={busy !== null} onClick={() => void handlePublishNow()}>
-              {busy === "publish" ? <Loader2 className="animate-spin" aria-hidden /> : (
+              {busy === "publish" ? <SpinnerArc animate="none" className="animate-spin" aria-hidden /> : (
                 <Send aria-hidden />
               )}
               Publish now
@@ -367,8 +359,8 @@ function PostCard({
               disabled={busy !== null}
               onClick={() => void handleDelete()}
             >
-              {busy === "delete" ? <Loader2 className="animate-spin" aria-hidden /> : (
-                <Trash2 aria-hidden />
+              {busy === "delete" ? <SpinnerArc animate="none" className="animate-spin" aria-hidden /> : (
+                <Delete aria-hidden />
               )}
               Delete
             </Button>

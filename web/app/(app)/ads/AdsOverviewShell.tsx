@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { DollarSign, Megaphone, ShieldCheck, Users } from "lucide-react";
+import { CurrencyDollar, Megaphone, People, ShieldCheckmark } from "@/components/jiggicons";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -87,21 +87,21 @@ function buildStats(ov: AdsOverview): SquareStat[] {
     {
       key: "spend_today",
       label: "Spend today",
-      icon: DollarSign,
+      icon: CurrencyDollar,
       value: formatUsd(ov.spend_today_usd),
       delta: spendDelta,
     },
     {
       key: "active_accounts",
       label: "Connected accounts",
-      icon: Users,
+      icon: People,
       value: String(ov.active_accounts),
       delta: { text: `${ov.accounts} total` },
     },
     {
       key: "pending_approvals",
       label: "Pending approvals",
-      icon: ShieldCheck,
+      icon: ShieldCheckmark,
       value: String(ov.pending_approvals),
       delta:
         ov.pending_approvals > 0

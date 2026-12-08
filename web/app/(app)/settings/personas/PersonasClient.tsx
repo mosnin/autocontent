@@ -14,7 +14,7 @@
 
 import * as React from "react";
 import useSWR from "swr";
-import { Loader2, Lock, Plus, Send, Trash2, X } from "lucide-react";
+import { Add, Delete, Dismiss, Lock, Send, SpinnerArc } from "@/components/jiggicons";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -112,7 +112,7 @@ function CreatePersona({
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-medium">New persona</h3>
             <Button aria-label="Close" onClick={onCancel} size="sm" type="button" variant="ghost">
-              <X aria-hidden className="size-4" />
+              <Dismiss aria-hidden className="size-4" />
             </Button>
           </div>
 
@@ -185,7 +185,7 @@ function CreatePersona({
 
           <div className="flex justify-end">
             <Button disabled={saving || !form.name.trim()} size="sm" type="submit">
-              {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+              {saving ? <SpinnerArc animate="none" className="size-4 animate-spin" /> : <Add className="size-4" />}
               Create
             </Button>
           </div>
@@ -267,7 +267,7 @@ function Conversation({ persona }: { persona: Persona }) {
         <h3 className="text-sm font-medium">Conversation</h3>
         {messages.length > 0 ? (
           <Button onClick={clear} size="sm" variant="ghost">
-            <Trash2 className="size-4" /> Clear
+            <Delete className="size-4" /> Clear
           </Button>
         ) : null}
       </div>
@@ -291,7 +291,7 @@ function Conversation({ persona }: { persona: Persona }) {
           value={draft}
         />
         <Button disabled={sending || !draft.trim()} size="sm" type="submit">
-          {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+          {sending ? <SpinnerArc animate="none" className="size-4 animate-spin" /> : <Send className="size-4" />}
           Send
         </Button>
       </form>
@@ -391,7 +391,7 @@ export function PersonasClient({
           </p>
         </div>
         <Button onClick={() => setCreating((c) => !c)} size="sm">
-          <Plus className="size-4" /> New persona
+          <Add className="size-4" /> New persona
         </Button>
       </header>
 
@@ -478,7 +478,7 @@ export function PersonasClient({
                         variant="outline"
                       >
                         {locking ? (
-                          <Loader2 className="size-4 animate-spin" />
+                          <SpinnerArc animate="none" className="size-4 animate-spin" />
                         ) : (
                           <Lock className="size-4" />
                         )}
@@ -486,7 +486,7 @@ export function PersonasClient({
                       </Button>
                     ) : null}
                     <Button onClick={() => remove(selected)} size="sm" variant="ghost">
-                      <Trash2 className="size-4" /> Delete
+                      <Delete className="size-4" /> Delete
                     </Button>
                   </div>
                   {!hasVisual(selected) ? (

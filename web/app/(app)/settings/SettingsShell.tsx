@@ -12,6 +12,7 @@ import {
 import { DashHeading, DashPanel } from "@/components/hub/dashboard-kit";
 import { SpendCapForm } from "./SpendCapForm";
 import { NotificationsForm } from "./NotificationsForm";
+import { SoundsSetting } from "./SoundsSetting";
 
 const SETTINGS_LINKS = [
   { href: "/settings/brand", label: "Brand kit", desc: "Voice, colors, and defaults for every draft" },
@@ -68,11 +69,12 @@ export function SettingsShell({
                   : "Email delivery is not configured on this deployment."}
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <NotificationsForm
                 initialEnabled={initialNotifications}
                 emailConfigured={emailConfigured}
               />
+              <SoundsSetting />
             </CardContent>
           </Card>
         </div>

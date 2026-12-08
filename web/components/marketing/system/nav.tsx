@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { EASE } from "./motion";
 import { Marquee } from "./gsap-fx";
+import { ChevronDown, Dismiss, Navigation } from "@/components/jiggicons";
 
 /* ------------------------------------------------------------------ */
 /* Sitemap data (URLs are canonical, see DESIGN_SPEC.md)               */
@@ -266,21 +267,10 @@ function Wordmark({ className }: { className?: string }) {
 
 function Caret({ open }: { open?: boolean }) {
   return (
-    <svg
-      aria-hidden
-      className={cn(
+    <ChevronDown className={cn(
         "size-3.5 text-muted-foreground transition-transform duration-200",
         open && "rotate-180",
-      )}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      viewBox="0 0 24 24"
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
+      )} aria-hidden />
   );
 }
 
@@ -419,17 +409,7 @@ function MobileOverlay({ onClose }: { onClose: () => void }) {
           ref={closeRef}
           type="button"
         >
-          <svg
-            aria-hidden
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeWidth="2"
-            viewBox="0 0 24 24"
-          >
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
+          <Dismiss className="size-5" aria-hidden />
         </button>
       </div>
 
@@ -653,17 +633,7 @@ export function MarketingNav() {
               onClick={() => setMobileOpen(true)}
               type="button"
             >
-              <svg
-                aria-hidden
-                className="size-5"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
+              <Navigation className="size-5" aria-hidden />
             </button>
           </nav>
 

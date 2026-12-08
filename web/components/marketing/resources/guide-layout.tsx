@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { Kicker, Reveal, TextReveal } from "@/components/marketing/system";
 import { cn } from "@/lib/utils";
+import { ArrowLeft } from "@/components/jiggicons";
 
 export type GuideSection = {
   id: string;
@@ -189,19 +190,7 @@ export function GuideLayout({
                   className="mt-8 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                   href="/resources"
                 >
-                  <svg
-                    aria-hidden
-                    className="size-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M19 12H5" />
-                    <path d="m11 18-6-6 6-6" />
-                  </svg>
+                  <ArrowLeft className="size-3.5" aria-hidden />
                   All resources
                 </Link>
               </div>

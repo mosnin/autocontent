@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { EASE, Stagger } from "@/components/marketing/system";
 import { cn } from "@/lib/utils";
 import type { FaqItem } from "./faq-data";
+import { Add } from "@/components/jiggicons";
 
 /**
  * Accessible accordion: one item open at a time, animated height, full
@@ -48,16 +49,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
                     isOpen && "rotate-45",
                   )}
                 >
-                  <svg
-                    className="size-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
+                  <Add className="size-3.5" />
                 </span>
               </button>
             </h2>

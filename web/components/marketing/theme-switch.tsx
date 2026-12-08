@@ -1,7 +1,7 @@
 "use client";
 
 import { useIntroDone } from "@/lib/marketing/intro";
-import { Moon, Sun } from "lucide-react";
+import { WeatherMoon, WeatherSunny } from "@/components/jiggicons";
 import { useTheme } from "next-themes";
 import { useSyncExternalStore, type ReactNode } from "react";
 
@@ -48,9 +48,9 @@ export function ThemeSwitch(): ReactNode {
         type="button"
       >
         {isDark ? (
-          <Sun className="size-5" aria-hidden="true" />
+          <WeatherSunny className="size-5" aria-hidden="true" />
         ) : (
-          <Moon className="size-5" aria-hidden="true" />
+          <WeatherMoon className="size-5" aria-hidden="true" />
         )}
       </button>
     </div>
