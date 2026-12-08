@@ -16,8 +16,11 @@
 //     Campaign);
 //   - campaign names link to the real campaign detail page and the
 //     New-campaign button triggers the page's real create form.
+// The body is grouped by status: each group has a sticky 36px header with a
+// fold chevron and a count, and rows are 40px. That grouped-list grammar is
+// adapted from yoji (Apache-2.0; see THIRD_PARTY_NOTICES.md).
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ColumnDef,
@@ -29,7 +32,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
+import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -64,6 +67,9 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { Campaign, CampaignStatus } from "@/lib/types";
+
+// Groups in working order: what is running first, what is finished last.
+const STATUS_ORDER: CampaignStatus[] = ["running", "paused", "draft", "completed"];
 
 const STATUS_LABEL: Record<CampaignStatus, string> = {
   draft: "Draft",
@@ -108,6 +114,7 @@ export function CampaignsTable({
   const [statusFilter, setStatusFilter] = useState<CampaignStatus | "all">(
     "all"
   );
+  const [folded, setFolded] = useState<Partial<Record<CampaignStatus, boolean>>>({});
 
   const columns = useMemo<ColumnDef<Campaign>[]>(
     () => [
@@ -259,6 +266,7 @@ export function CampaignsTable({
               <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
                 <Filter className="size-3" />
                 Filter
+                {hasActiveFilters && <span className="text-muted-foreground tabular-nums">1</span>}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
@@ -292,7 +300,7 @@ export function CampaignsTable({
         </Button>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="app-grouped-table overflow-x-auto xl:overflow-visible">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -307,15 +315,48 @@ export function CampaignsTable({
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="border-b last:border-0 hover:bg-muted/30" data-state={row.getIsSelected() && "selected"}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-3 whitespace-nowrap">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              STATUS_ORDER.map((status) => {
+                const rows = table.getRowModel().rows.filter((r) => r.original.status === status);
+                if (rows.length === 0) return null;
+                const open = !folded[status];
+                return (
+                  <Fragment key={status}>
+                    <TableRow>
+                      <TableCell colSpan={columns.length} className="sticky top-0 z-5">
+                        <div className="app-group-head">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-expanded={open}
+                            onClick={() => setFolded((f) => ({ ...f, [status]: open }))}
+                          >
+                            <ChevronDown aria-hidden />
+                            {STATUS_LABEL[status]}
+                            <span className="app-group-count">{rows.length}</span>
+                          </Button>
+                          {status === "draft" && onNewCampaign ? (
+                            <span className="app-group-actions">
+                              <Button variant="ghost" size="sm" onClick={onNewCampaign}>
+                                New campaign
+                              </Button>
+                            </span>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {open &&
+                      rows.map((row) => (
+                        <TableRow key={row.id} className="app-row-hover h-10 border-b last:border-0" data-state={row.getIsSelected() && "selected"}>
+                          {row.getVisibleCells().map((cell) => (
+                            <TableCell key={cell.id} className="py-2 whitespace-nowrap">
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                  </Fragment>
+                );
+              })
             ) : (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">

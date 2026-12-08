@@ -8,6 +8,7 @@
    anything it declares that we also own (--font-sans, --font-mono) must
    lose to us. */
 @import "./originkit-section-themes.css";
+@import "./app-shell.css";
 @plugin "tailwindcss-animate";
 
 @custom-variant dark (&:is(.dark *));

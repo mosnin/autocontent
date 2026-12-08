@@ -12,7 +12,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -69,12 +68,11 @@ export function SquareSidebar({
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
-    <Sidebar
-      className="border-border !border-r bg-background"
-      collapsible="offcanvas"
-      {...props}
-    >
-      <SidebarHeader className="px-3 py-3">
+    // On the window canvas beside the inset card: no rule, 30px rows, 12px
+    // section labels. Layout adapted from yoji (Apache-2.0; see
+    // THIRD_PARTY_NOTICES.md).
+    <Sidebar collapsible="offcanvas" variant="inset" {...props}>
+      <SidebarHeader className="px-2 pb-2 pt-1">
         <div className="flex w-full items-center justify-between">
           <Logo href="/home" />
           <button
@@ -88,10 +86,10 @@ export function SquareSidebar({
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-3">
+      <SidebarContent className="px-0">
         <SidebarGroup className="p-0">
           <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
+            <SidebarMenu className="gap-0.5">
               {products.map((product) => {
                 const Icon = PRODUCT_ICONS[product.id];
                 const isActive = !onHub && product.id === active.id;
@@ -100,15 +98,15 @@ export function SquareSidebar({
                     <SidebarMenuButton
                       asChild
                       className={cn(
-                        "h-10 rounded-full px-3",
+                        "app-nav-row",
                         isActive &&
                           "bg-foreground text-background hover:bg-foreground hover:text-background",
                       )}
                       isActive={isActive}
                     >
                       <Link href={product.home}>
-                        <Icon className="size-4 shrink-0" />
-                        <span className="text-sm font-medium">{product.label}</span>
+                        <Icon aria-hidden />
+                        <span className="truncate">{product.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -118,10 +116,8 @@ export function SquareSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup className="mt-4 p-0">
-          <SidebarGroupLabel className="text-muted-foreground px-3 text-[11px] font-medium tracking-wider uppercase">
-            {active.label}
-          </SidebarGroupLabel>
+        <SidebarGroup className="p-0">
+          <p className="app-side-label">{active.label}</p>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {activePages.map((item) => {
@@ -135,7 +131,7 @@ export function SquareSidebar({
                     <SidebarMenuItem key={item.href}>
                       <div
                         aria-disabled
-                        className="flex h-8 items-center justify-between rounded-md px-2 text-sm text-muted-foreground/60"
+                        className="app-nav-soon flex items-center justify-between rounded-sm px-2 text-muted-foreground/60"
                       >
                         {item.label}
                         <span className="rounded-full border px-1.5 text-[10px] uppercase tracking-wide">
@@ -150,13 +146,13 @@ export function SquareSidebar({
                     <SidebarMenuButton
                       asChild
                       className={cn(
-                        "h-9 rounded-full px-3",
-                        current && "bg-muted text-foreground",
+                        "app-nav-row font-normal",
+                        current && "bg-background text-foreground shadow-xs",
                       )}
                       isActive={current}
                     >
                       <Link href={item.href}>
-                        <span className="text-sm">{item.label}</span>
+                        <span className="truncate">{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -167,25 +163,25 @@ export function SquareSidebar({
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="px-3 pb-4">
+      <SidebarFooter className="px-0 pb-1">
         <SidebarMenu>
           {bottomNavItems.map((item) => (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton asChild className="h-9 rounded-full px-3">
+              <SidebarMenuButton asChild className="app-nav-row font-normal">
                 <Link
                   href={item.href}
                   rel={"newTab" in item && item.newTab ? "noreferrer" : undefined}
                   target={"newTab" in item && item.newTab ? "_blank" : undefined}
                 >
-                  <item.icon className="text-muted-foreground size-4 shrink-0" />
-                  <span className="text-sm">{item.title}</span>
+                  <item.icon aria-hidden className="text-muted-foreground" />
+                  <span className="truncate">{item.title}</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
 
-        <div className="border-border mt-2 flex w-full items-center justify-between gap-2 rounded-3xl border p-3 text-sm group-data-[collapsible=icon]:hidden">
+        <div className="app-account group-data-[collapsible=icon]:hidden">
           {account ?? <AccountAvatar />}
           <CreditFooterLink />
         </div>

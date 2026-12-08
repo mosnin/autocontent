@@ -38,12 +38,17 @@ export function SquareHeader() {
             : { label: "New campaign", href: "/campaigns" };
 
   return (
-    <header className="border-border bg-background sticky top-0 z-10 flex w-full shrink-0 items-center justify-between gap-4 border-b px-4 py-3 sm:px-6">
-      <div className="flex items-center gap-3">
+    // The view header: one 52px row, the title and the product it sits in,
+    // then the actions (app/app-shell.css).
+    <header className="app-view-header w-full shrink-0">
+      <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger className="-ml-2 rounded-full" />
-        <div className="flex items-center gap-2">
-          <Icon className="text-muted-foreground size-4" />
-          <span className="text-sm font-medium tracking-tight">{label}</span>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <Icon className="text-muted-foreground size-4 shrink-0 self-center" />
+          <span className="truncate text-sm font-medium tracking-tight">{label}</span>
+          {!isHome && label !== active.label ? (
+            <span className="app-view-sub hidden truncate sm:inline">{active.label}</span>
+          ) : null}
         </div>
       </div>
 
