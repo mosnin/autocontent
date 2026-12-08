@@ -128,7 +128,7 @@
     "components/site-shell.tsx": 1,
     "components/square/campaigns-table.tsx": 14,
     "components/square/header.tsx": 1,
-    "components/square/sidebar.tsx": 10,
+    "components/square/sidebar.tsx": 8,
     "components/square/theme-toggle.tsx": 1,
     "components/ui/command.tsx": 1,
     "components/ui/form.tsx": 1,
@@ -141,7 +141,6 @@
   },
   "no-important": {
     "components/dot-grid-spotlight.tsx": 1,
-    "components/square/sidebar.tsx": 1,
     "components/ui/field.tsx": 1,
     "components/ui/progress.tsx": 3,
     "components/ui/sidebar.tsx": 10,
@@ -248,7 +247,7 @@
     "components/revenue/deal-evidence.tsx": 1,
     "components/square/header.tsx": 1,
     "components/square/recent-uploads.tsx": 1,
-    "components/square/sidebar.tsx": 2,
+    "components/square/sidebar.tsx": 1,
     "components/style-preset-picker.tsx": 1,
     "components/ui/chart.tsx": 3,
     "components/ui/sidebar.tsx": 2
