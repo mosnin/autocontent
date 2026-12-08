@@ -56,7 +56,7 @@ export function SiteShell({
         style={{ "--sidebar-width": "var(--app-side-w)" } as React.CSSProperties}
       >
         <SquareSidebar account={account} />
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <SquareHeader />
           <main className="min-h-0 w-full flex-1 overflow-auto" id="main-content">
             <div className="mx-auto w-full max-w-360 px-5 pb-16 pt-8 sm:px-8 lg:px-10">
