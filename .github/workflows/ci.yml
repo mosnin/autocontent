@@ -80,6 +80,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: ESLint
+        # Next's core-web-vitals and TypeScript rules (eslint.config.mjs).
+        # Errors fail; the warnings that predate the config are reported.
+        run: npm run lint
+
       - name: Design-system lint
         # outtrue's rules through Oxlint. oxlint.config.mts applies the
         # baseline of violations that predate the rules, so only new ones
