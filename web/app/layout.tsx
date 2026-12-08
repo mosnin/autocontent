@@ -5,6 +5,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SquircleRoot } from "@/components/squircle-root";
 
 // The editorial triad, each face doing one job:
 //   Instrument Serif - the APP's display face (`font-editorial`). The
@@ -59,6 +60,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable}`}
       >
         <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+          <SquircleRoot />
           <ThemeProvider
             attribute="class"
             defaultTheme="light"
