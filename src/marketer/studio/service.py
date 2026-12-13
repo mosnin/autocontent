@@ -4,8 +4,15 @@
 before any provider is called; the API then hands the row to a worker, which
 calls ``run``. ``run`` builds the job's ``SpendContext`` against the asset
 (so the provider's ledger entries carry ``studio_asset_id`` and roll up to
-the campaign), generates through the adapter, and finishes the row with the
-measured cost in integer minor units, or fails it with the spend so far.
+the campaign), generates through the adapter, files a media output in the
+media library (so the library's owner-scoped route serves its bytes), and
+finishes the row with the measured cost in integer minor units, or fails it
+with the spend so far.
+
+A campaign's generation reserves its estimated cost at admission (under a
+lock on the campaign row), so concurrent generations cannot together
+overspend the budget; finishing or failing the row settles the reservation
+and the actual cost stands in the ledger.
 
 Nothing here invents output. With no adapter configured for the kind,
 ``submit`` raises ``NotConfigured`` and writes nothing.
@@ -13,6 +20,7 @@ Nothing here invents output. With no adapter configured for the kind,
 from __future__ import annotations
 
 import logging
+from decimal import ROUND_CEILING, Decimal
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -34,8 +42,17 @@ class StudioNotFound(Exception):
     """A campaign, base asset or source asset that is not this account's."""
 
 
-class BudgetSpent(Exception):
-    """The campaign has spent its budget. Safe to show."""
+# The campaign has no room left in its budget for this generation. Safe to
+# show. Raised by the repository's admission, under the campaign row's lock.
+BudgetSpent = repo.BudgetSpent
+
+
+def reserve_minor(estimate_usd: Decimal) -> int:
+    """An estimate in integer minor units, rounded up: a hold never under-reserves."""
+    if isinstance(estimate_usd, float):
+        raise TypeError("money is never a float; pass a Decimal")
+    return int(max(Decimal(estimate_usd), Decimal(0)).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+               * 100)
 
 
 SpendFactory = Callable[[str, UUID], Awaitable[Any]]
@@ -66,9 +83,6 @@ async def submit(
             raise StudioNotFound("campaign not found")
         if campaign.status == "completed":
             raise GenerationRefused("a completed campaign takes no new creative")
-        spent = await campaigns_repo.spent_usd(campaign_id, user_id=user_id)
-        if to_minor(spent) >= to_minor(campaign.budget_usd):
-            raise BudgetSpent("this campaign has spent its budget")
     params: dict[str, Any] = {}
     if kind == "video":
         if source_asset_id is None:
@@ -84,6 +98,7 @@ async def submit(
     row = await repo.start(
         user_id=user_id, kind=kind, provider=adapter.provider, model=adapter.model(),
         prompt=prompt, campaign_id=campaign_id, variant_of=variant_of, params=params,
+        reserve_minor=reserve_minor(adapter.estimate_usd(prompt)) if campaign_id is not None else 0,
     )
     if row is None:
         raise StudioNotFound("campaign or base asset not found")
@@ -129,10 +144,18 @@ async def run(
         await repo.fail(asset_id, user_id=user_id, error=reason, cost_minor=to_minor(meter.total_usd))
         log.warning("studio: asset %s failed: %s", asset_id, type(e).__name__)
         return await repo.get(asset_id, user_id=user_id)
+    media = None
+    if made.path is not None:
+        from ..services import media_archive
+
+        media = await media_archive.archive_studio_output(
+            user_id=user_id, asset_id=asset_id, kind=row["kind"], path=made.path,
+            title=row["prompt"][:120])
     return await repo.finish(
         asset_id, user_id=user_id, cost_minor=to_minor(made.cost_usd),
         output_path=str(made.path) if made.path else None, output_text=made.text,
+        media_asset_id=media.id if media else None,
     )
 
 
-__all__ = ["MAX_PROMPT_CHARS", "BudgetSpent", "StudioNotFound", "run", "submit"]
+__all__ = ["MAX_PROMPT_CHARS", "BudgetSpent", "StudioNotFound", "reserve_minor", "run", "submit"]

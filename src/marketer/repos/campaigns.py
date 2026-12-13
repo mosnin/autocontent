@@ -223,11 +223,12 @@ async def remove_item(item_id: UUID, *, user_id: str) -> bool:
 
 # --------------------------------------------------------------------------- rollups
 
-async def spent_usd(campaign_id: UUID, *, user_id: str) -> Decimal:
+async def spent_usd(campaign_id: UUID, *, user_id: str, conn=None) -> Decimal:
     """Content-credit spend attributed to this campaign (video jobs,
-    articles and image posts it spawned, and its Studio assets)."""
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    articles and image posts it spawned, and its Studio assets). ``conn``
+    reads inside a caller's transaction (the Studio's budget admission)."""
+    db = conn or await get_pool()
+    row = await db.fetchrow(
         """
         select coalesce(sum(sl.cost_usd), 0) as total from spend_ledger sl
         where sl.user_id = $2
@@ -299,11 +300,11 @@ async def work_counts(campaign_id: UUID, *, user_id: str) -> dict:
     }
 
 
-async def pending_work_count(campaign_id: UUID, *, user_id: str) -> int:
+async def pending_work_count(campaign_id: UUID, *, user_id: str, conn=None) -> int:
     """In-flight (non-terminal) work attributed to the campaign — used to
     project unlanded spend before spawning more."""
-    pool = await get_pool()
-    row = await pool.fetchrow(
+    db = conn or await get_pool()
+    row = await db.fetchrow(
         """
         select
           (select count(*) from jobs
@@ -319,3 +320,31 @@ async def pending_work_count(campaign_id: UUID, *, user_id: str) -> int:
         campaign_id, user_id,
     )
     return int(row["pending"])
+
+
+# A generating Studio asset's reservation stops counting after this long:
+# the worker that runs it is killed at 15 minutes, so a row still generating
+# after 30 is a crashed worker, and its hold must not freeze the budget.
+STUDIO_RESERVATION_TTL_MINUTES = 30
+
+
+async def studio_reserved_minor(campaign_id: UUID, *, user_id: str, conn=None) -> int:
+    """What the campaign's generating Studio assets still hold against its
+    budget, in integer minor units: each one's reservation less the spend
+    it has already landed in the ledger (that part is in ``spent_usd``)."""
+    db = conn or await get_pool()
+    row = await db.fetchrow(
+        f"""
+        select coalesce(sum(greatest(
+                 s.reserved_minor - floor(coalesce(
+                     (select sum(cost_usd) from spend_ledger
+                       where studio_asset_id = s.id and user_id = s.user_id), 0) * 100)::bigint,
+                 0)), 0) as held
+          from studio_assets s
+         where s.campaign_id = $1 and s.user_id = $2
+           and s.status = 'generating' and s.reserved_minor > 0
+           and s.created_at > now() - interval '{STUDIO_RESERVATION_TTL_MINUTES} minutes'
+        """,
+        campaign_id, user_id,
+    )
+    return int(row["held"])

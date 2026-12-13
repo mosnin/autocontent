@@ -263,3 +263,127 @@ async def test_variants_are_graded_from_post_metrics(pool, tmp_path):
     await studio_assets.set_verdicts(uid, graded)
     assert (await studio_assets.get(base, user_id=uid))["verdict"] == "winning"
     assert variants.MIN_EXPOSURES == 1000
+
+
+async def test_a_media_output_downloads_through_the_library_for_its_owner_only(pool, tmp_path,
+                                                                             monkeypatch):
+    """A ready image is filed in the media library; the library's media route
+    serves its bytes to the owner and answers 404 to any other account."""
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+
+    from backend.auth import AuthCtx
+    from backend.routes import library
+    from backend.routes.studio import _out
+    from marketer.repos import studio_assets
+    from marketer.services import object_storage
+    from marketer.studio import service
+
+    monkeypatch.setattr(object_storage, "enabled", lambda: False)
+    owner, other = await _user(pool), await _user(pool)
+    fake = FakeAdapter("image")
+    row = await service.submit(user_id=owner, kind="image", prompt="a lighthouse", adapters=(fake,))
+    done = await service.run(user_id=owner, asset_id=row["id"], adapters=(fake,),
+                             spend_factory=_spend, out_dir=tmp_path)
+    media_id = done["media_asset_id"]
+    assert done["status"] == "ready" and media_id is not None
+    out = _out(done)
+    assert out.has_file and out.media_url == f"/api/v1/library/{media_id}/media"
+    lib = await pool.fetchrow("select user_id, kind, content_type from media_assets where id = $1",
+                              media_id)
+    assert (lib["user_id"], lib["kind"], lib["content_type"]) == (owner, "keyframe", "image/png")
+
+    resp = await library.get_asset_media(media_id, ctx=AuthCtx(user_id=owner, email="o@x"))
+    assert isinstance(resp, FileResponse) and Path(resp.path).read_bytes() == b"fake"
+    with pytest.raises(HTTPException) as e:
+        await library.get_asset_media(media_id, ctx=AuthCtx(user_id=other, email="x@x"))
+    assert e.value.status_code == 404
+    # The other account cannot read the asset either, so it never learns the id.
+    assert await studio_assets.get(row["id"], user_id=other) is None
+
+    # Copy has no file: nothing is filed and there is no media_url.
+    copy = FakeAdapter("copy")
+    c = await service.submit(user_id=owner, kind="copy", prompt="x", adapters=(copy,))
+    c = await service.run(user_id=owner, asset_id=c["id"], adapters=(copy,), spend_factory=_spend,
+                          out_dir=tmp_path)
+    assert c["media_asset_id"] is None and _out(c).media_url is None
+
+
+async def test_concurrent_generations_cannot_overspend_a_campaign(pool, tmp_path):
+    """Ten generations at once against a campaign with room for three: the
+    reservation admits exactly three, a failure releases its hold, and a
+    finished one settles to its actual cost."""
+    import asyncio
+
+    from marketer.repos import campaigns
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Nearly spent", budget_usd=Decimal("1.00"))
+    # $0.85 already landed: $0.15 of room.
+    spent = FakeAdapter("copy", cost="0.85")
+    first = await service.submit(user_id=uid, kind="copy", prompt="x", campaign_id=c.id,
+                                 adapters=(spent,))
+    await service.run(user_id=uid, asset_id=first["id"], adapters=(spent,), spend_factory=_spend,
+                      out_dir=tmp_path)
+    assert first["reserved_minor"] == 85
+
+    fake = FakeAdapter("copy", cost="0.05")
+
+    async def one(i: int):
+        try:
+            return await service.submit(user_id=uid, kind="copy", prompt=f"p{i}", campaign_id=c.id,
+                                        adapters=(fake,))
+        except service.BudgetSpent:
+            return None
+
+    results = await asyncio.gather(*(one(i) for i in range(10)))
+    admitted = [r for r in results if r is not None]
+    assert len(admitted) == 3
+    assert all(r["reserved_minor"] == 5 and isinstance(r["reserved_minor"], int) for r in admitted)
+    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 15
+    with pytest.raises(service.BudgetSpent):
+        await service.submit(user_id=uid, kind="copy", prompt="more", campaign_id=c.id,
+                             adapters=(fake,))
+
+    # A failure releases its hold: room for exactly one more.
+    from marketer.repos import studio_assets
+
+    await studio_assets.fail(admitted[0]["id"], user_id=uid, error="x", cost_minor=0)
+    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 10
+    again = await service.submit(user_id=uid, kind="copy", prompt="again", campaign_id=c.id,
+                                 adapters=(fake,))
+    with pytest.raises(service.BudgetSpent):
+        await service.submit(user_id=uid, kind="copy", prompt="more", campaign_id=c.id,
+                             adapters=(fake,))
+
+    # Finishing settles the hold to the actual cost (cheaper than estimated).
+    cheap = FakeAdapter("copy", cost="0.02")
+    done = await service.run(user_id=uid, asset_id=again["id"], adapters=(cheap,),
+                             spend_factory=_spend, out_dir=tmp_path)
+    assert done["reserved_minor"] == 0 and done["cost_minor"] == 2
+    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 10
+    # Landed 0.87 + held 0.10 = 0.97: room for 3 cents, not 5.
+    with pytest.raises(service.BudgetSpent):
+        await service.submit(user_id=uid, kind="copy", prompt="more", campaign_id=c.id,
+                             adapters=(fake,))
+    tiny = FakeAdapter("copy", cost="0.03")
+    assert (await service.submit(user_id=uid, kind="copy", prompt="last", campaign_id=c.id,
+                                 adapters=(tiny,)))["reserved_minor"] == 3
+
+
+async def test_spend_landing_mid_generation_is_not_counted_twice(pool, tmp_path):
+    """While a generation runs, the part of its estimate already in the
+    ledger is counted once, as landed spend, not again as a hold."""
+    from marketer.repos import campaigns
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Mid", budget_usd=Decimal("1.00"))
+    fake = FakeAdapter("copy", cost="0.40")
+    row = await service.submit(user_id=uid, kind="copy", prompt="x", campaign_id=c.id,
+                               adapters=(fake,))
+    spend = await _spend(uid, row["id"])
+    await spend.log(provider="fake", sku="fake", units=Decimal(1), cost_usd=Decimal("0.30"))
+    assert await campaigns.spent_usd(c.id, user_id=uid) == Decimal("0.30")
+    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 10

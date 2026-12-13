@@ -104,7 +104,8 @@ def register(mcp: Any, client_factory: ClientFactory) -> None:
 
     @mcp.tool(description=(
         "Fetch one Studio asset: status, prompt, model, provider, cost in minor units, the copy "
-        "for a copy asset, and its family's readings (each variant's exposures and responses "
+        "for a copy asset, media_url (the API path that downloads a ready image, video or "
+        "voice, for this account only), and its family's readings (each variant's exposures and responses "
         "from the posted video that used it). Read-only."
     ))
     async def get_studio_asset(asset_id: str) -> dict[str, Any]:

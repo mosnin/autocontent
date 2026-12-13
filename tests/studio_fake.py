@@ -23,6 +23,9 @@ class FakeAdapter:
     def model(self) -> str:
         return "fake-model-1"
 
+    def estimate_usd(self, prompt: str) -> Decimal:
+        return self.cost
+
     async def generate(self, req: GenerationRequest, meter: CostMeter) -> Generated:
         self.calls.append(req)
         await meter.ensure_can_spend(self.cost)

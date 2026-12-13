@@ -8,7 +8,9 @@
 - POST /api/v1/studio/assets/{id}/post        record the posted video that used it
 
 Every asset records its prompt, model, provider and cost in integer minor
-units. A kind with no configured provider answers 503 and writes nothing.
+units. A ready image, video or voice is filed in the media library, and its
+``media_url`` downloads the bytes through the library's owner-scoped route
+(``GET /api/v1/library/{media_asset_id}/media``). A kind with no configured provider answers 503 and writes nothing.
 Everything is scoped to the caller: another account's asset is not found.
 """
 from __future__ import annotations
@@ -62,6 +64,8 @@ class StudioAsset(BaseModel):
     variant_of: UUID | None = None
     output_text: str | None = None
     has_file: bool = False
+    media_asset_id: UUID | None = None
+    media_url: str | None = None
     job_id: UUID | None = None
     published_at: datetime | None = None
     verdict: str | None = None
@@ -72,8 +76,10 @@ class StudioAsset(BaseModel):
 
 def _out(row: dict[str, Any]) -> StudioAsset:
     data = {k: v for k, v in row.items() if k in StudioAsset.model_fields}
+    media = row.get("media_asset_id")
     return StudioAsset(urn=admetos_outbox.urn("asset", row["id"]),
-                       has_file=bool(row.get("output_path")), **data)
+                       has_file=bool(row.get("output_path")),
+                       media_url=f"/api/v1/library/{media}/media" if media else None, **data)
 
 
 def _dispatch(user_id: str, asset_id: str) -> None:

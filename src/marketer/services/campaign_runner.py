@@ -29,6 +29,7 @@ from uuid import UUID
 from decimal import Decimal
 
 from ..billing.gates import unbilled_generate_blocked
+from ..campaign_plan import from_minor
 from ..config import settings
 from ..logging import get_logger
 from ..models import Campaign
@@ -154,7 +155,9 @@ async def run_campaign_tick(
     # ledger catching up — overshooting the budget by lanes x cost.
     est = Decimal(str(settings.campaign_est_cost_per_piece_usd))
     pending = await campaigns_repo.pending_work_count(campaign.id, user_id=uid)
-    projected = spent + est * pending
+    # Studio generations in flight hold their estimate against the budget too.
+    studio_held = await campaigns_repo.studio_reserved_minor(campaign.id, user_id=uid)
+    projected = spent + est * pending + from_minor(studio_held)
 
     spawned: list[str] = []
     for item in items:

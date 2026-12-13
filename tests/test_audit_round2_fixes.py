@@ -34,9 +34,10 @@ def _no_active_work(monkeypatch) -> None:
 
     The runner skips a lane whose niche has active work, which it asks
     Postgres; these tests are about budget projection and lane dispatch,
-    so every niche is idle.
+    so every niche is idle and no Studio generation holds a reservation.
     """
     from marketer.repos import articles as articles_repo
+    from marketer.repos import campaigns as campaigns_repo
     from marketer.repos import image_posts as image_posts_repo
     from marketer.repos import jobs as jobs_repo
 
@@ -49,6 +50,11 @@ def _no_active_work(monkeypatch) -> None:
     monkeypatch.setattr(jobs_repo, "has_active_for_niche", idle_video)
     monkeypatch.setattr(image_posts_repo, "has_active_for_niche", idle)
     monkeypatch.setattr(articles_repo, "has_active_for_niche", idle)
+
+    async def nothing_held(cid, *, user_id):
+        return 0
+
+    monkeypatch.setattr(campaigns_repo, "studio_reserved_minor", nothing_held)
 
 
 def _make_admin_client(monkeypatch) -> TestClient:
