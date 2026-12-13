@@ -75,7 +75,7 @@ def app(monkeypatch, make_job):
     async def _get_by_provider_post_id(post_id: str) -> Job | None:
         return make_job if post_id == PROVIDER_POST_ID else None
 
-    async def _save_snapshot(job: Job) -> None:
+    async def _save_snapshot(job: Job, **_kw) -> None:
         saved.append(job)
 
     import marketer.repos.jobs as jobs_repo

@@ -657,6 +657,12 @@ async def dispatch_scheduled_posts() -> dict:
     # clock keeps a post and the article it links to from going live in
     # different minutes.
     result["published_articles"] = await publish_due()
+    # Marketer's events for Admetos ride the same tick, after the work that
+    # queues them, so an article published this minute is sent this minute.
+    # A no-op while the bus is not configured; never raises.
+    from marketer import admetos_outbox
+
+    result["admetos_outbox"] = await admetos_outbox.safe_drain()
     return result
 
 

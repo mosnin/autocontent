@@ -221,24 +221,31 @@ async def claim_for_scheduling(job_id: UUID, *, user_id: str) -> Job | None:
     return Job.model_validate(json.loads(row["payload"])) if row else None
 
 
-async def save_snapshot(job: Job) -> None:
-    """Persist the in-memory Job to the row. Called after each pipeline stage."""
+_SAVE_SNAPSHOT = """
+    update jobs
+       set status = $2,
+           scheduled_for = $3,
+           error = $4,
+           payload = $5::jsonb
+     where id = $1
+    """
+
+
+async def save_snapshot(job: Job, *, posted: bool = False) -> None:
+    """Persist the in-memory Job to the row. Called after each pipeline stage.
+
+    ``posted``: the platform confirmed the video went out, so the job's
+    Admetos ``asset.published`` event is queued in the same transaction."""
     pool = await get_pool()
-    await pool.execute(
-        """
-        update jobs
-           set status = $2,
-               scheduled_for = $3,
-               error = $4,
-               payload = $5::jsonb
-         where id = $1
-        """,
-        job.id,
-        job.status.value,
-        job.scheduled_for,
-        job.error,
-        job.model_dump_json(),
-    )
+    args = (job.id, job.status.value, job.scheduled_for, job.error, job.model_dump_json())
+    if not posted:
+        await pool.execute(_SAVE_SNAPSHOT, *args)
+        return
+    from .. import admetos_outbox  # noqa: PLC0415
+
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute(_SAVE_SNAPSHOT, *args)
+        await admetos_outbox.queue_video_published(conn, job.id)
 
 
 async def list_for_user(

@@ -21,6 +21,7 @@ test("Marketer campaigns open in the app; other apps' records through the resolv
   assert.equal(recordHref("urn:admetos:marketer:ad_campaign:abc"), "/ads/campaigns/abc");
   assert.equal(recordHref("urn:admetos:marketer:article:abc"), "/articles/abc");
   assert.equal(recordHref("urn:admetos:marketer:campaign:abc"), "/campaigns/abc");
+  assert.equal(recordHref("urn:admetos:marketer:video:abc"), "/queue/abc");
   assert.equal(
     recordHref("urn:admetos:scalar:deal:deal_1"),
     "https://accounts.admetos.org/l/urn:admetos:scalar:deal:deal_1",

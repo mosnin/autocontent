@@ -212,7 +212,7 @@ export function recordHref(urn: string): string | null {
     if (p[3] === "ad_campaign") return `/ads/campaigns/${id}`;
     if (p[3] === "article") return `/articles/${id}`;
     if (p[3] === "campaign") return `/campaigns/${id}`;
-    if (p[3] === "video") return "/library";
+    if (p[3] === "video") return `/queue/${id}`;
   }
   return `https://accounts.admetos.org/l/${urn}`;
 }
