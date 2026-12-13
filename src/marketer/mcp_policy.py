@@ -28,7 +28,8 @@ deciding a spend approval): the gateway asks a person to approve those.
 from __future__ import annotations
 
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Any
 
 META_SCOPES = "com.admetos/scopes"
 READ_SCOPE = "context:read"
@@ -44,6 +45,14 @@ class ToolPolicy:
     effect: str
     irreversible: bool = False
     areas: tuple[str, ...] = ()
+    # ADR 0031/0032 (contracts ToolPolicyDeclaration): the argument holding
+    # the URN of the record the tool acts on, how a call is taken back
+    # ("none", "manual" or an inverse call template) and the read tool that
+    # shows the record afterwards. Templates map each argument of the other
+    # tool to a JSON pointer into this call (/arguments/... or /result/...).
+    target: str | None = None
+    compensation: str | dict[str, Any] | None = None
+    observe: dict[str, Any] | None = None
 
     @property
     def scopes(self) -> list[str]:
@@ -56,6 +65,12 @@ class ToolPolicy:
             out["irreversible"] = True
         if self.areas:
             out["areas"] = list(self.areas)
+        if self.target:
+            out["target"] = {"argument": self.target}
+        if self.compensation is not None:
+            out["compensation"] = self.compensation
+        if self.observe is not None:
+            out["observe"] = self.observe
         return out
 
 
@@ -65,6 +80,10 @@ DESTRUCTIVE = ToolPolicy("destructive")
 SPEND = ToolPolicy("external")  # spends prepaid credit on a paid provider
 POSTS = ToolPolicy("external")  # publishes to the account's socials
 MONEY = ToolPolicy("external", areas=("billing",))  # commits new money
+
+def _observe(tool: str, **arguments: str) -> dict[str, Any]:
+    return {"tool": tool, "arguments": arguments}
+
 
 TOOL_POLICY: dict[str, ToolPolicy] = {
     # niches
@@ -91,6 +110,25 @@ TOOL_POLICY: dict[str, ToolPolicy] = {
     "create_campaign": WRITE,
     "start_campaign": SPEND,
     "pause_campaign": WRITE,
+    # the campaign object's plan (goal, audience, channels): an overwrite of
+    # values the call does not carry, so a person puts them back.
+    "update_campaign": replace(
+        WRITE, target="campaign_id", compensation="manual",
+        observe=_observe("get_campaign", campaign_id="/arguments/campaign_id")),
+    "campaign_audience": replace(READ, target="campaign_id"),
+    # the Studio: generating is a paid provider call, so external.
+    "studio_providers": READ,
+    "studio_generate": replace(
+        SPEND, compensation="none",
+        observe=_observe("get_studio_asset", asset_id="/result/id")),
+    "list_studio_assets": READ,
+    "get_studio_asset": replace(READ, target="asset_id"),
+    "grade_variants": replace(
+        WRITE, target="asset_id", compensation="manual",
+        observe=_observe("get_studio_asset", asset_id="/arguments/asset_id")),
+    "link_asset_post": replace(
+        WRITE, target="asset_id", compensation="manual",
+        observe=_observe("get_studio_asset", asset_id="/arguments/asset_id")),
     # library, failures
     "list_library": READ,
     "list_failures": READ,

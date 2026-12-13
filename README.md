@@ -106,6 +106,29 @@ user's payment method on the ad platform — so it is engineered around a strict
   (`ad_accounts`, `ad_campaigns`, `ad_sets`, `ad_creatives`, `ad_metrics_daily`,
   `ad_actions_log`, `ad_approvals`).
 
+## Campaigns and the Studio
+
+A campaign (migration 0050) is one record with a goal (a metric and a whole
+number target, optionally by a date), an audience stored as an Admetos Graph
+query (`search` or `neighbours`, run only through `GET
+/api/v1/campaigns/{id}/audience` when the Admetos bus settings are set, never
+by guessing names), a budget in integer cents (`budget` and `spent` in the
+overview, USD only), channels, creative, a status and its owner.
+
+The Studio (`src/marketer/studio/`, `/api/v1/studio/*`) generates images,
+video, voice and copy through one provider-neutral port. Its adapters wrap the
+existing providers (OpenAI images, Grok Imagine, OpenAI and ElevenLabs speech,
+the article model for copy) and use the deployment's own keys; with no key an
+adapter answers "not configured" (503) and nothing is generated or stored.
+Every asset records its prompt, model, provider and cost in integer cents; the
+exact cost is in `spend_ledger` (`studio_asset_id`) and counts against its
+campaign's budget. Generation runs in the Modal function `run_studio_asset`.
+An asset can have variants; once linked to a posted video, its reading is that
+post's latest `post_metrics`, and a variant is graded winning or losing only
+when every compared variant has at least 1000 exposures and the difference is
+significant (`src/marketer/studio/variants.py`). Linking publishes
+`asset.published`, with ids and a title only, never the prompt or the copy.
+
 ## Revenue product (proof of closed revenue)
 
 Revenue answers one question: which of your campaigns (an Ads campaign, a
@@ -242,8 +265,9 @@ before. Apply migration 0042 first.
   schedule (eight attempts, 30 seconds doubling, capped at an hour), a
   refusal is a dead letter kept 30 days, listed and put back with
   `scripts/admetos_outbox.py`. Cards carry ids and titles only. The
-  manifest's `objects` name campaign, ad_campaign, article and video, each
-  opening its own page.
+  manifest's `objects` name campaign, ad_campaign, article, video and
+  asset (a Studio asset), each opening its own page. Reading a campaign's
+  audience from the Admetos Graph uses a machine token with `events:read`.
 - Hosted MCP: `POST /api/mcp` (public URL `https://marketer.sh/api/mcp`,
   forwarded by a `next.config.js` rewrite) serves the same tools as
   `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP

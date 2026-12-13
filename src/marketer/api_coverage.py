@@ -338,6 +338,15 @@ COVERAGE_MANIFEST: dict[RouteKey, Coverage] = {
     ("POST", "/api/v1/campaigns/{campaign_id}/pause"): Coverage(
         "pause_campaign", "pause_campaign"
     ),
+    ("PATCH", "/api/v1/campaigns/{campaign_id}"): Coverage("update_campaign", "update_campaign"),
+    ("GET", "/api/v1/campaigns/{campaign_id}/audience"): Coverage(
+        "campaign_audience", "campaign_audience"),
+    ("GET", "/api/v1/studio/providers"): Coverage("studio_providers", "studio_providers"),
+    ("POST", "/api/v1/studio/assets"): Coverage("studio_generate", "studio_generate"),
+    ("GET", "/api/v1/studio/assets"): Coverage("list_studio_assets", "list_studio_assets"),
+    ("GET", "/api/v1/studio/assets/{asset_id}"): Coverage("get_studio_asset", "get_studio_asset"),
+    ("POST", "/api/v1/studio/assets/{asset_id}/grade"): Coverage("grade_variants", "grade_variants"),
+    ("POST", "/api/v1/studio/assets/{asset_id}/post"): Coverage("link_asset_post", "link_asset_post"),
     ("GET", "/api/v1/library"): Coverage("list_library", "list_library"),
     ("GET", "/api/v1/failures"): Coverage("list_failures", "list_failures"),
     ("POST", "/api/v1/failures/replay/{kind}/{item_id}"): Coverage(

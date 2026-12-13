@@ -23,6 +23,7 @@
       "profile",
       "email",
       "org:read",
+      "events:read",
       "events:publish",
       "events:subscribe",
       "context:read",
@@ -52,7 +53,7 @@
       },
       {
         "type": "com.admetos.marketer.asset.published",
-        "description": "An article went live or a video was posted."
+        "description": "An article went live, a video was posted, or a Studio asset was used in a posted video."
       }
     ],
     "subscribes": [
@@ -124,6 +125,13 @@
       {
         "name": "calendar",
         "effect": "read"
+      },
+      {
+        "name": "campaign_audience",
+        "effect": "read",
+        "target": {
+          "argument": "campaign_id"
+        }
       },
       {
         "name": "campaign_revenue_proof",
@@ -235,12 +243,47 @@
         "effect": "read"
       },
       {
+        "name": "get_studio_asset",
+        "effect": "read",
+        "target": {
+          "argument": "asset_id"
+        }
+      },
+      {
         "name": "get_video_generation",
         "effect": "read"
       },
       {
+        "name": "grade_variants",
+        "effect": "write",
+        "target": {
+          "argument": "asset_id"
+        },
+        "compensation": "manual",
+        "observe": {
+          "tool": "get_studio_asset",
+          "arguments": {
+            "asset_id": "/arguments/asset_id"
+          }
+        }
+      },
+      {
         "name": "job_metrics",
         "effect": "read"
+      },
+      {
+        "name": "link_asset_post",
+        "effect": "write",
+        "target": {
+          "argument": "asset_id"
+        },
+        "compensation": "manual",
+        "observe": {
+          "tool": "get_studio_asset",
+          "arguments": {
+            "asset_id": "/arguments/asset_id"
+          }
+        }
       },
       {
         "name": "list_ad_accounts",
@@ -304,6 +347,10 @@
       },
       {
         "name": "list_revenue_touches",
+        "effect": "read"
+      },
+      {
+        "name": "list_studio_assets",
         "effect": "read"
       },
       {
@@ -387,12 +434,41 @@
         "effect": "external"
       },
       {
+        "name": "studio_generate",
+        "effect": "external",
+        "compensation": "none",
+        "observe": {
+          "tool": "get_studio_asset",
+          "arguments": {
+            "asset_id": "/result/id"
+          }
+        }
+      },
+      {
+        "name": "studio_providers",
+        "effect": "read"
+      },
+      {
         "name": "submit_video_generation",
         "effect": "external"
       },
       {
         "name": "today_spend",
         "effect": "read"
+      },
+      {
+        "name": "update_campaign",
+        "effect": "write",
+        "target": {
+          "argument": "campaign_id"
+        },
+        "compensation": "manual",
+        "observe": {
+          "tool": "get_campaign",
+          "arguments": {
+            "campaign_id": "/arguments/campaign_id"
+          }
+        }
       },
       {
         "name": "x402_buy_credits",
@@ -431,6 +507,12 @@
       "is": "file",
       "url": "https://marketer.sh/queue/{id}",
       "description": "A short-form video, from script to posted."
+    },
+    {
+      "kind": "asset",
+      "is": "file",
+      "url": "https://marketer.sh/campaigns/assets/{id}",
+      "description": "An image, video, voice or piece of copy made in the Studio, with its prompt, model and cost."
     }
   ],
   "categories": [

@@ -17,7 +17,13 @@ from ..models import Campaign, CampaignItem
 
 
 def _row_to_campaign(row) -> Campaign:
-    return Campaign(**dict(row))
+    d = dict(row)
+    for k in ("goal", "audience"):
+        if isinstance(d.get(k), str):
+            d[k] = json.loads(d[k])
+    if d.get("channels") is None:
+        d.pop("channels", None)
+    return Campaign(**d)
 
 
 def _row_to_item(row) -> CampaignItem:
@@ -35,18 +41,35 @@ async def create(
     budget_usd: Decimal,
     starts_at: datetime | None = None,
     ends_at: datetime | None = None,
+    goal: dict | None = None,
+    audience: dict | None = None,
+    channels: list[str] | None = None,
 ) -> Campaign:
     pool = await get_pool()
     # The campaign and its Admetos event commit together (admetos_outbox).
     async with pool.acquire() as conn, conn.transaction():
-        row = await conn.fetchrow(
-            """
-            insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at)
-            values ($1, $2, $3, $4, coalesce($5, now()), $6)
-            returning *
-            """,
-            user_id, name, objective, budget_usd, starts_at, ends_at,
-        )
+        if goal is None and audience is None and not channels:
+            row = await conn.fetchrow(
+                """
+                insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at)
+                values ($1, $2, $3, $4, coalesce($5, now()), $6)
+                returning *
+                """,
+                user_id, name, objective, budget_usd, starts_at, ends_at,
+            )
+        else:
+            row = await conn.fetchrow(
+                """
+                insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at,
+                                       goal, audience, channels)
+                values ($1, $2, $3, $4, coalesce($5, now()), $6, $7::jsonb, $8::jsonb,
+                        coalesce($9::text[], '{}'))
+                returning *
+                """,
+                user_id, name, objective, budget_usd, starts_at, ends_at,
+                json.dumps(goal) if goal is not None else None,
+                json.dumps(audience) if audience is not None else None, channels,
+            )
         await admetos_outbox.queue_campaign(conn, row["id"], "campaign.created")
     return _row_to_campaign(row)
 
@@ -89,6 +112,39 @@ async def set_status(
         # Only a real move is news: setting the status it already has is not.
         if row is not None and before != status:
             await admetos_outbox.queue_campaign(conn, row["id"], "campaign.updated")
+    return _row_to_campaign(row) if row else None
+
+
+_UNSET = object()
+
+
+async def update_plan(
+    campaign_id: UUID, *, user_id: str, goal: object = _UNSET, audience: object = _UNSET,
+    channels: object = _UNSET,
+) -> Campaign | None:
+    """Set the goal, audience or channels (each only when passed; None clears
+    goal or audience). Plan edits are not status moves, so they publish nothing."""
+    sets: list[str] = []
+    args: list[object] = [campaign_id, user_id]
+    if goal is not _UNSET:
+        args.append(json.dumps(goal) if goal is not None else None)
+        sets.append(f"goal = ${len(args)}::jsonb")
+    if audience is not _UNSET:
+        args.append(json.dumps(audience) if audience is not None else None)
+        sets.append(f"audience = ${len(args)}::jsonb")
+    if channels is not _UNSET:
+        args.append(list(channels or []))  # type: ignore[call-overload]
+        sets.append(f"channels = ${len(args)}::text[]")
+    pool = await get_pool()
+    if not sets:
+        row = await pool.fetchrow(
+            "select * from campaigns where id = $1 and user_id = $2", campaign_id, user_id)
+    else:
+        row = await pool.fetchrow(
+            f"""update campaigns set {", ".join(sets)}, updated_at = now()
+                 where id = $1 and user_id = $2 returning *""",
+            *args,
+        )
     return _row_to_campaign(row) if row else None
 
 
@@ -168,8 +224,8 @@ async def remove_item(item_id: UUID, *, user_id: str) -> bool:
 # --------------------------------------------------------------------------- rollups
 
 async def spent_usd(campaign_id: UUID, *, user_id: str) -> Decimal:
-    """Content-credit spend attributed to this campaign (video jobs +
-    articles it spawned)."""
+    """Content-credit spend attributed to this campaign (video jobs,
+    articles and image posts it spawned, and its Studio assets)."""
     pool = await get_pool()
     row = await pool.fetchrow(
         """
@@ -179,6 +235,7 @@ async def spent_usd(campaign_id: UUID, *, user_id: str) -> Decimal:
             sl.job_id in (select id from jobs where campaign_id = $1)
             or sl.article_id in (select id from articles where campaign_id = $1)
             or sl.image_post_id in (select id from image_posts where campaign_id = $1)
+            or sl.studio_asset_id in (select id from studio_assets where campaign_id = $1)
           )
         """,
         campaign_id, user_id,

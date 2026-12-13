@@ -202,6 +202,27 @@ async def run_image_post(user_id: str, image_post_id: str) -> dict:
 
 @app.function(
     volumes={"/artifacts": artifacts, "/assets": assets},
+    timeout=60 * 15,
+)
+async def run_studio_asset(user_id: str, asset_id: str) -> dict:
+    """Generate one Studio asset (image, video, voice or copy) to ready or failed."""
+    from uuid import UUID
+    from marketer.repos import studio_assets
+    from marketer.studio.service import run as _run
+
+    skip = _unbilled_skip()
+    if skip:
+        await studio_assets.fail(UUID(asset_id), user_id=user_id,
+                                 error="unbilled usage is disabled", cost_minor=0)
+        return skip
+
+    row = await _run(user_id=user_id, asset_id=UUID(asset_id))
+    artifacts.commit()
+    return {"status": row["status"] if row else "skipped"}
+
+
+@app.function(
+    volumes={"/artifacts": artifacts, "/assets": assets},
     timeout=60 * 10,
 )
 async def finish_image_post(user_id: str, image_post_id: str) -> dict:

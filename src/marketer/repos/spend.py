@@ -9,6 +9,21 @@ from ..models import SpendEntry, SpendHistoryRow
 
 async def record(entry: SpendEntry) -> None:
     pool = await get_pool()
+    if entry.studio_asset_id is not None:
+        # A Studio generation (migration 0050). Kept a separate statement so
+        # every other spend path writes exactly the columns it always has.
+        await pool.execute(
+            """
+            insert into spend_ledger
+                (user_id, niche_id, job_id, article_id, image_post_id, studio_asset_id,
+                 provider, sku, units, cost_usd)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            """,
+            entry.user_id, entry.niche_id, entry.job_id, entry.article_id,
+            entry.image_post_id, entry.studio_asset_id,
+            entry.provider, entry.sku, entry.units, entry.cost_usd,
+        )
+        return
     await pool.execute(
         """
         insert into spend_ledger

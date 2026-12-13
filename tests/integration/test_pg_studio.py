@@ -1,0 +1,265 @@
+"""The campaign object and the Studio against real Postgres: the plan is
+stored and read back, every read and write is scoped to the account that
+owns the record, a generation records its prompt, model, provider and cost
+in integer minor units (and its spend rolls up to the campaign), a budget
+that is spent refuses more, a failure keeps its spend, linking a posted
+video publishes asset.published with no prompt or copy in it, and variants
+are graded from post_metrics.
+
+Requires MARKETER_DATABASE_URL pointed at a real Postgres with migrations
+applied (CI's python job does both)."""
+from __future__ import annotations
+
+import json
+import os
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
+
+import jsonschema
+import pytest
+
+from marketer import admetos_bus, admetos_outbox as ob
+
+from ..studio_fake import FakeAdapter
+
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("MARKETER_DATABASE_URL"),
+    reason="no MARKETER_DATABASE_URL; integration tests need a real Postgres",
+)
+
+SCHEMA = json.loads(
+    (Path(__file__).parents[1] / "fixtures" / "admetos.event.schema.json").read_text())
+ORG = "studio_org_1"
+SECRET_PROMPT = "launch copy for the unannounced Falcon X pricing"
+
+
+def _cfg() -> admetos_bus.BusConfig:
+    return admetos_bus.BusConfig(issuer="https://accounts.test", client_id="marketer-web",
+                                 client_secret="s", events_url="https://events.test", secret_key=b"")
+
+
+@pytest.fixture
+async def pool(monkeypatch):
+    from marketer import db
+
+    monkeypatch.setattr(ob, "publish_config", _cfg)
+    db._pool = None
+    p = await db.get_pool()
+    yield p
+    async with p.acquire() as conn:
+        await conn.execute("delete from admetos_outbox where org_id = $1", ORG)
+        await conn.execute("delete from users where email like '%@studio-it.test'")
+
+
+async def _user(pool, org: str | None = ORG) -> str:
+    uid = f"user_{uuid4().hex[:12]}"
+    await pool.execute("insert into users (id, email, admetos_org_id) values ($1, $2, $3)",
+                       uid, f"{uid}@studio-it.test", org)
+    return uid
+
+
+async def _niche(pool, uid):
+    return await pool.fetchval(
+        """insert into niches (user_id, title, description, target_audience,
+               visual_style, voice, target_duration_sec, scene_count,
+               posting_windows, platforms, daily_spend_cap_usd)
+           values ($1,'t','d','a','v','onyx',30,2,'[]'::jsonb,'{tiktok}',5.0)
+           returning id""", uid)
+
+
+async def _posted_job(pool, uid, niche, post_id="ayr_studio"):
+    return await pool.fetchval(
+        """insert into jobs (user_id, niche_id, platform, status, payload)
+           values ($1, $2, 'tiktok', 'done', jsonb_build_object('provider_post_id', $3::text))
+           returning id""", uid, niche, post_id)
+
+
+async def _spend(uid, asset_id):
+    from marketer.services.spend_context import SpendContext, _default_record
+
+    return SpendContext(user_id=uid, niche_id=None, job_id=None, studio_asset_id=asset_id,
+                        record=_default_record)
+
+
+async def test_the_campaign_plan_is_stored_and_scoped(pool):
+    from marketer.repos import campaigns
+
+    owner, other = await _user(pool), await _user(pool)
+    c = await campaigns.create(
+        user_id=owner, name="Spring launch", budget_usd=Decimal("250.00"),
+        goal={"metric": "signups", "target": 500}, channels=["tiktok", "blog"],
+        audience={"search": {"q": "founders", "is": "person", "limit": 20}})
+    got = await campaigns.get(c.id, user_id=owner)
+    assert got.goal == {"metric": "signups", "target": 500}
+    assert got.audience == {"search": {"q": "founders", "is": "person", "limit": 20}}
+    assert got.channels == ["tiktok", "blog"]
+    assert await campaigns.get(c.id, user_id=other) is None
+    assert await campaigns.update_plan(c.id, user_id=other, channels=["x_ads"]) is None
+    up = await campaigns.update_plan(c.id, user_id=owner, goal=None, channels=["email"])
+    assert up.goal is None and up.channels == ["email"] and up.audience == got.audience
+    # A campaign made without a plan reads exactly as before.
+    plain = await campaigns.create(user_id=owner, name="Old", budget_usd=Decimal("5"))
+    assert (plain.goal, plain.audience, plain.channels) == (None, None, [])
+
+
+async def test_a_generation_records_prompt_model_provider_and_cost(pool, tmp_path):
+    from marketer.repos import campaigns, studio_assets
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Launch", budget_usd=Decimal("10.00"))
+    fake = FakeAdapter("copy", cost="0.0420")
+    row = await service.submit(user_id=uid, kind="copy", prompt=SECRET_PROMPT, campaign_id=c.id,
+                               adapters=(fake,))
+    assert row["status"] == "generating" and fake.calls == []
+    done = await service.run(user_id=uid, asset_id=row["id"], adapters=(fake,),
+                             spend_factory=_spend, out_dir=tmp_path)
+    assert done["status"] == "ready"
+    assert (done["prompt"], done["model"], done["provider"]) == (SECRET_PROMPT, "fake-model-1", "fake")
+    assert done["cost_minor"] == 4 and isinstance(done["cost_minor"], int)
+    assert done["currency"] == "USD" and done["output_text"] == f"copy for {SECRET_PROMPT}"
+    # The ledger keeps the exact figure, tied to the asset, and the campaign sees it.
+    ledger = await pool.fetch("select cost_usd from spend_ledger where studio_asset_id = $1", row["id"])
+    assert [r["cost_usd"] for r in ledger] == [Decimal("0.0420")]
+    assert await campaigns.spent_usd(c.id, user_id=uid) == Decimal("0.0420")
+    # Running it again does nothing: it is no longer generating.
+    assert await service.run(user_id=uid, asset_id=row["id"], adapters=(fake,),
+                             spend_factory=_spend, out_dir=tmp_path) is None
+    assert len(fake.calls) == 1
+    assert [a["id"] for a in await studio_assets.campaign_creative(c.id, user_id=uid)] == [row["id"]]
+
+
+async def test_a_failure_keeps_its_spend(pool, tmp_path):
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    fake = FakeAdapter("image", cost="1.005", fail_after_spend=True)
+    row = await service.submit(user_id=uid, kind="image", prompt="x", adapters=(fake,))
+    failed = await service.run(user_id=uid, asset_id=row["id"], adapters=(fake,),
+                               spend_factory=_spend, out_dir=tmp_path)
+    assert failed["status"] == "failed" and failed["cost_minor"] == 101
+    assert failed["error"] == "generation failed: RuntimeError"
+
+
+async def test_a_spent_budget_refuses_more(pool):
+    from marketer.repos import campaigns
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Small", budget_usd=Decimal("0.05"))
+    fake = FakeAdapter("copy", cost="0.05")
+    row = await service.submit(user_id=uid, kind="copy", prompt="x", campaign_id=c.id, adapters=(fake,))
+    await service.run(user_id=uid, asset_id=row["id"], adapters=(fake,), spend_factory=_spend,
+                      out_dir=Path("/tmp"))
+    with pytest.raises(service.BudgetSpent):
+        await service.submit(user_id=uid, kind="copy", prompt="y", campaign_id=c.id, adapters=(fake,))
+
+
+async def test_one_account_cannot_reach_anothers_campaign_or_asset(pool, tmp_path):
+    from marketer.repos import campaigns, studio_assets
+    from marketer.studio import service
+
+    owner, other = await _user(pool), await _user(pool)
+    c = await campaigns.create(user_id=owner, name="Mine", budget_usd=Decimal("10"))
+    fake = FakeAdapter("image")
+    mine = await service.submit(user_id=owner, kind="image", prompt="x", campaign_id=c.id, adapters=(fake,))
+    await service.run(user_id=owner, asset_id=mine["id"], adapters=(fake,), spend_factory=_spend,
+                      out_dir=tmp_path)
+
+    with pytest.raises(service.StudioNotFound):
+        await service.submit(user_id=other, kind="image", prompt="x", campaign_id=c.id, adapters=(fake,))
+    with pytest.raises(service.StudioNotFound):
+        await service.submit(user_id=other, kind="image", prompt="x", variant_of=mine["id"],
+                             adapters=(fake,))
+    with pytest.raises(service.StudioNotFound):
+        await service.submit(user_id=other, kind="video", prompt="x", source_asset_id=mine["id"],
+                             adapters=(FakeAdapter("video"),))
+    assert await studio_assets.get(mine["id"], user_id=other) is None
+    assert await studio_assets.list_for_user(other) == []
+    assert await studio_assets.list_for_user(other, campaign_id=c.id) == []
+    assert await studio_assets.family(mine["id"], user_id=other) == []
+    assert await studio_assets.campaign_creative(c.id, user_id=other) == []
+    assert await service.run(user_id=other, asset_id=mine["id"], adapters=(fake,),
+                             spend_factory=_spend, out_dir=tmp_path) is None
+    niche = await _niche(pool, other)
+    job = await _posted_job(pool, other, niche)
+    assert await studio_assets.link_post(mine["id"], user_id=other, job_id=job) is None
+    # The owner cannot link someone else's video either.
+    with pytest.raises(studio_assets.LinkRefused):
+        await studio_assets.link_post(mine["id"], user_id=owner, job_id=job)
+
+
+async def test_linking_a_post_publishes_the_asset_without_its_prompt(pool, tmp_path):
+    from marketer.repos import campaigns, studio_assets
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Launch", budget_usd=Decimal("10"))
+    fake = FakeAdapter("copy")
+    base = await service.submit(user_id=uid, kind="copy", prompt=SECRET_PROMPT, campaign_id=c.id,
+                                adapters=(fake,))
+    await service.run(user_id=uid, asset_id=base["id"], adapters=(fake,), spend_factory=_spend,
+                      out_dir=tmp_path)
+    var = await service.submit(user_id=uid, kind="copy", prompt=SECRET_PROMPT + " v2",
+                               campaign_id=c.id, variant_of=base["id"], adapters=(fake,))
+    await service.run(user_id=uid, asset_id=var["id"], adapters=(fake,), spend_factory=_spend,
+                      out_dir=tmp_path)
+    niche = await _niche(pool, uid)
+    job = await _posted_job(pool, uid, niche)
+    unposted = await pool.fetchval(
+        "insert into jobs (user_id, niche_id, platform) values ($1, $2, 'tiktok') returning id",
+        uid, niche)
+    with pytest.raises(studio_assets.LinkRefused):
+        await studio_assets.link_post(var["id"], user_id=uid, job_id=unposted)
+
+    await pool.execute("delete from admetos_outbox where org_id = $1", ORG)
+    linked = await studio_assets.link_post(var["id"], user_id=uid, job_id=job)
+    assert linked["job_id"] == job and linked["published_at"] is not None
+    await studio_assets.link_post(var["id"], user_id=uid, job_id=job)  # once is news
+    rows = await pool.fetch("select envelope from admetos_outbox where org_id = $1", ORG)
+    assert len(rows) == 1
+    env = json.loads(rows[0]["envelope"])
+    jsonschema.validate(env, SCHEMA)
+    assert env["type"] == "com.admetos.marketer.asset.published"
+    assert env["subject"] == f"urn:admetos:marketer:asset:{var['id']}"
+    raw = json.dumps(env)
+    assert SECRET_PROMPT not in raw and "Falcon" not in raw and "copy for" not in raw
+    assert {(link["rel"], link["urn"]) for link in env["data"]["links"]} == {
+        ("part_of", f"urn:admetos:marketer:campaign:{c.id}"),
+        ("from", f"urn:admetos:marketer:asset:{base['id']}"),
+    }
+
+
+async def test_variants_are_graded_from_post_metrics(pool, tmp_path):
+    from marketer.repos import studio_assets
+    from marketer.studio import service, variants
+
+    uid = await _user(pool)
+    niche = await _niche(pool, uid)
+    fake = FakeAdapter("image")
+    ids = []
+    base = None
+    for i, (imp, likes) in enumerate([(5000, 500), (5000, 200), (500, 400)]):
+        row = await service.submit(user_id=uid, kind="image", prompt=f"p{i}", variant_of=base,
+                                   adapters=(fake,))
+        await service.run(user_id=uid, asset_id=row["id"], adapters=(fake,), spend_factory=_spend,
+                          out_dir=tmp_path)
+        base = base or row["id"]
+        job = await _posted_job(pool, uid, niche, f"ayr_{i}")
+        await studio_assets.link_post(row["id"], user_id=uid, job_id=job)
+        await pool.execute(
+            """insert into post_metrics (user_id, job_id, provider_post_id, platform, impressions,
+                   likes, raw) values ($1, $2, $3, 'tiktok', $4, $5, '{}'::jsonb)""",
+            uid, job, f"ayr_{i}", imp, likes)
+        ids.append(str(row["id"]))
+    fam = await studio_assets.family(base, user_id=uid)
+    assert {str(r["id"]) for r in fam} == set(ids)
+    from backend.routes.studio import _family
+
+    graded = {v["id"]: v["grade"] for v in _family(fam)["variants"]}
+    # The third has too small a sample to count, so it is undecided.
+    assert graded == {ids[0]: "winning", ids[1]: "losing", ids[2]: "undecided"}
+    await studio_assets.set_verdicts(uid, graded)
+    assert (await studio_assets.get(base, user_id=uid))["verdict"] == "winning"
+    assert variants.MIN_EXPOSURES == 1000
