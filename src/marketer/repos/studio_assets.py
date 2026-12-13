@@ -7,12 +7,12 @@ account's asset to another account's campaign, asset or video.
 from __future__ import annotations
 
 import json
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from .. import admetos_outbox
 from ..db import get_pool
+from . import campaigns as campaigns_repo
 
 COLUMNS = """id, user_id, campaign_id, variant_of, kind, provider, model, prompt, params, status, error,
              cost_minor, currency, output_path, output_text, job_id, published_at, verdict,
@@ -23,8 +23,8 @@ class LinkRefused(Exception):
     """The asset cannot be linked to that video. Safe to show."""
 
 
-class BudgetSpent(Exception):
-    """The campaign has no room left in its budget for this generation. Safe to show."""
+# Raised by the shared campaign admission (repos.campaigns.admit).
+BudgetSpent = campaigns_repo.BudgetSpent
 
 
 def _row(row: Any) -> dict[str, Any] | None:
@@ -47,31 +47,19 @@ async def start(
     A campaign's generation reserves ``reserve_minor`` (its estimated cost,
     integer minor units) against the campaign's budget. Admission locks the
     campaign row, so concurrent generations for one campaign are admitted one
-    at a time, and admits only while landed spend, the runner's in-flight
-    pieces, every open Studio reservation and this one fit the budget;
-    otherwise ``BudgetSpent`` and nothing is written."""
-    if reserve_minor < 0:
-        raise ValueError("a reservation is never negative")
-    from ..campaign_plan import to_minor
-    from ..config import settings
-    from . import campaigns as campaigns_repo
-
+    at a time (``campaigns.admit``, the one admission every spend-bearing
+    campaign path uses), and admits only while landed spend, the runner's
+    in-flight pieces, every open Studio reservation and this one fit the
+    budget; otherwise ``BudgetSpent`` and nothing is written."""
     pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
         reserved = 0
         if campaign_id is not None:
-            camp = await conn.fetchrow(
-                "select budget_usd from campaigns where id = $1 and user_id = $2 for update",
-                campaign_id, user_id)
-            if camp is None:
+            try:
+                await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                           reserve_minor=reserve_minor)
+            except campaigns_repo.CampaignNotFound:
                 return None
-            # The campaign runner's projection (one statement, one snapshot).
-            est = Decimal(str(settings.campaign_est_cost_per_piece_usd))
-            proj = await campaigns_repo.budget_projection(campaign_id, user_id=user_id, conn=conn)
-            committed = proj.committed_minor(est)
-            budget = to_minor(Decimal(camp["budget_usd"]))
-            if committed + reserve_minor > budget or committed >= budget:
-                raise BudgetSpent("this campaign has spent its budget")
             reserved = reserve_minor
         row = await conn.fetchrow(
             f"""insert into studio_assets

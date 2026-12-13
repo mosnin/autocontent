@@ -13,6 +13,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from .. import admetos_outbox
+from ..config import settings
 from ..db import get_pool
 from ..models import Campaign, CampaignItem
 
@@ -307,6 +308,49 @@ async def budget_projection(campaign_id: UUID, *, user_id: str, conn=None) -> Bu
     )
     return BudgetProjection(spent_usd=Decimal(row["spent"]), pending=int(row["pending"]),
                             studio_held_minor=int(row["held"]))
+
+
+class BudgetSpent(Exception):
+    """The campaign has no room left in its budget for this work. Safe to show."""
+
+
+class CampaignNotFound(LookupError):
+    """The campaign is not this account's."""
+
+
+def piece_estimate_minor() -> int:
+    """The runner's per-piece estimate (a video, article or image post) in
+    integer minor units: what an in-flight piece holds against the budget."""
+    from ..campaign_plan import to_minor
+
+    return to_minor(Decimal(str(settings.campaign_est_cost_per_piece_usd)))
+
+
+async def admit(conn, campaign_id: UUID, *, user_id: str, reserve_minor: int) -> None:
+    """The one admission for spend-bearing campaign work: the runner's pieces,
+    their retries and the Studio's generations all come through here.
+
+    Run it inside ``conn``'s transaction, then insert (or requeue) the work in
+    that same transaction: it takes the campaign row lock (the lock
+    ``spend.record`` also takes before a charge lands), reads the projection
+    in one statement, and refuses with ``BudgetSpent`` unless what the
+    campaign has spent and holds plus ``reserve_minor`` fits the budget. The
+    lock is held until the caller commits, so two admissions can never both
+    spend the same headroom. Dispatch the work only after the commit."""
+    from ..campaign_plan import to_minor
+
+    if reserve_minor < 0:
+        raise ValueError("a reservation is never negative")
+    budget_usd = await conn.fetchval(
+        "select budget_usd from campaigns where id = $1 and user_id = $2 for update",
+        campaign_id, user_id)
+    if budget_usd is None:
+        raise CampaignNotFound("campaign not found")
+    proj = await budget_projection(campaign_id, user_id=user_id, conn=conn)
+    committed = proj.committed_minor(Decimal(str(settings.campaign_est_cost_per_piece_usd)))
+    budget = to_minor(Decimal(budget_usd))
+    if committed >= budget or committed + reserve_minor > budget:
+        raise BudgetSpent("this campaign has spent its budget")
 
 
 async def work_counts(campaign_id: UUID, *, user_id: str) -> dict:

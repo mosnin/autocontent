@@ -460,3 +460,94 @@ async def test_charges_racing_admissions_never_open_room(pool, tmp_path):
             spend.log(provider="fake", sku="fake", units=Decimal(1), cost_usd=Decimal("1.00")),
             *(admit(i) for i in range(6)))
         assert [r for r in results[1:] if r is not None] == []
+
+
+async def _article_campaign(pool, uid, budget: str):
+    from marketer.models import Campaign
+    from marketer.repos import campaigns
+
+    niche = await _niche(pool, uid)
+    c = await campaigns.create(user_id=uid, name="Mixed", budget_usd=Decimal(budget))
+    await campaigns.add_item(campaign_id=c.id, user_id=uid, kind="article", ref_id=niche,
+                             cadence_per_week=7)
+    await campaigns.set_status(c.id, user_id=uid, status="running")
+    camp = await campaigns.get(c.id, user_id=uid)
+    assert isinstance(camp, Campaign)
+    return camp
+
+
+async def _committed(campaign_id, uid) -> int:
+    from marketer.config import settings
+    from marketer.repos import campaigns
+
+    proj = await campaigns.budget_projection(campaign_id, user_id=uid)
+    return proj.committed_minor(Decimal(str(settings.campaign_est_cost_per_piece_usd)))
+
+
+@pytest.mark.parametrize("studio_first", [True, False])
+async def test_a_studio_reservation_between_the_runners_projection_and_its_insert(
+        pool, monkeypatch, studio_first):
+    """The runner projects, then a Studio generation reserves, then the runner
+    inserts its piece (or the other way round). Both go through the one
+    admission under the campaign lock, so whichever comes second is refused
+    and the total never exceeds the budget."""
+    from marketer.config import settings
+    from marketer.repos import articles as articles_repo
+    from marketer.repos import feature_flags
+    from marketer.services import campaign_runner
+    from marketer.studio import service
+
+    async def allowed(_flag):
+        return True
+
+    monkeypatch.setattr(feature_flags, "allowed", allowed)
+    monkeypatch.setattr(settings, "allow_unbilled_usage", True)
+    monkeypatch.setattr(settings, "campaign_est_cost_per_piece_usd", 2.50)
+    uid = await _user(pool)
+    camp = await _article_campaign(pool, uid, "5.00")  # room for one $2.50 piece + $2.50
+    studio = FakeAdapter("copy", cost="3.00")  # $3.00: fits alone, not beside a piece
+    outcome: dict[str, object] = {}
+
+    async def studio_submit():
+        try:
+            outcome["studio"] = await service.submit(
+                user_id=uid, kind="copy", prompt="x", campaign_id=camp.id, adapters=(studio,))
+        except service.BudgetSpent:
+            outcome["studio"] = None
+
+    async def spawn_article(user_id, niche_id, campaign_id):
+        # The runner has projected room. Now the Studio lands first, or after.
+        if studio_first:
+            await studio_submit()
+        await articles_repo.create(user_id=user_id, niche_id=niche_id, campaign_id=campaign_id)
+        if not studio_first:
+            await studio_submit()
+
+    result = await campaign_runner.run_campaign_tick(camp, spawn_article=spawn_article)
+    assert await _committed(camp.id, uid) <= 500
+    if studio_first:
+        assert outcome["studio"] is not None and result["spawned"] == []
+    else:
+        assert outcome["studio"] is None and len(result["spawned"]) == 1
+
+
+async def test_a_retry_admits_through_the_campaign_budget(pool, monkeypatch):
+    """A failed campaign piece requeued by a retry holds the budget again, so
+    a retry is refused when the campaign has no room."""
+    from marketer.config import settings
+    from marketer.repos import articles as articles_repo
+    from marketer.repos import campaigns
+    from marketer.studio import service
+
+    monkeypatch.setattr(settings, "campaign_est_cost_per_piece_usd", 2.50)
+    uid = await _user(pool)
+    camp = await _article_campaign(pool, uid, "5.00")
+    niche = (await campaigns.list_items(camp.id, user_id=uid))[0].ref_id
+    art = await articles_repo.create(user_id=uid, niche_id=niche, campaign_id=camp.id)
+    await pool.execute("update articles set status = 'failed' where id = $1", art.id)
+    await service.submit(user_id=uid, kind="copy", prompt="x", campaign_id=camp.id,
+                         adapters=(FakeAdapter("copy", cost="3.00"),))
+    with pytest.raises(campaigns.BudgetSpent):
+        await articles_repo.claim_for_retry(art.id, user_id=uid)
+    assert (await articles_repo.get(art.id, user_id=uid)).status.value == "failed"
+    assert await _committed(camp.id, uid) <= 500
