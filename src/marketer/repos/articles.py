@@ -30,15 +30,23 @@ def _row_to_model(row) -> Article:
 async def create(
     *, user_id: str, niche_id: UUID, topic: str = "", campaign_id: UUID | None = None
 ) -> Article:
+    """A new article. A campaign's article is admitted against the budget
+    (``campaigns.admit``) and inserted in the same transaction."""
+    from . import campaigns as campaigns_repo
+
     pool = await get_pool()
-    row = await pool.fetchrow(
-        f"""
-        insert into articles (user_id, niche_id, topic, campaign_id)
-        values ($1, $2, $3, $4)
-        returning {_COLS}
-        """,
-        user_id, niche_id, topic, campaign_id,
-    )
+    async with pool.acquire() as conn, conn.transaction():
+        if campaign_id is not None:
+            await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                       reserve_minor=campaigns_repo.piece_estimate_minor())
+        row = await conn.fetchrow(
+            f"""
+            insert into articles (user_id, niche_id, topic, campaign_id)
+            values ($1, $2, $3, $4)
+            returning {_COLS}
+            """,
+            user_id, niche_id, topic, campaign_id,
+        )
     return _row_to_model(row)
 
 
@@ -110,16 +118,26 @@ async def claim_for_retry(article_id: UUID, *, user_id: str) -> Article | None:
     exactly one matches a row; the other gets None. Without this, both could
     pass a read-then-write status check and both spawn run_article_pipeline —
     double generation spend on one article."""
+    from . import campaigns as campaigns_repo
+
     pool = await get_pool()
-    row = await pool.fetchrow(
-        f"""
-        update articles
-           set status = 'queued'::article_status, error = null, updated_at = now()
-         where id = $1 and user_id = $2 and status = 'failed'
-        returning {_COLS}
-        """,
-        article_id, user_id,
-    )
+    async with pool.acquire() as conn, conn.transaction():
+        # A campaign's article holds the budget again (``campaigns.admit``).
+        campaign_id = await conn.fetchval(
+            "select campaign_id from articles where id = $1 and user_id = $2 and status = 'failed'",
+            article_id, user_id)
+        if campaign_id is not None:
+            await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                       reserve_minor=campaigns_repo.piece_estimate_minor())
+        row = await conn.fetchrow(
+            f"""
+            update articles
+               set status = 'queued'::article_status, error = null, updated_at = now()
+             where id = $1 and user_id = $2 and status = 'failed'
+            returning {_COLS}
+            """,
+            article_id, user_id,
+        )
     return _row_to_model(row) if row else None
 
 

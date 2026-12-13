@@ -19,7 +19,11 @@ Ad lanes are linked for reporting; their lifecycle stays in the governed
 ads layer (nothing here can move ad money).
 
 `spawn_video` / `spawn_article` are injectable for tests; production
-defaults spawn the Modal functions.
+defaults spawn the Modal functions. The projection here only skips ticks
+with no room: each default spawn creates its row through the repo, which
+admits it under the campaign row lock (``campaigns.admit``, shared with the
+Studio and retries) in the same transaction, and dispatches only after that
+commits. A refusal there ends the tick.
 """
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ from uuid import UUID
 from decimal import Decimal
 
 from ..billing.gates import unbilled_generate_blocked
+from ..campaign_plan import from_minor
 from ..config import settings
 from ..logging import get_logger
 from ..models import Campaign
@@ -137,7 +142,9 @@ async def run_campaign_tick(
         await campaigns_repo.set_status(campaign.id, user_id=uid, status="completed")
         return {"campaign_id": str(campaign.id), "action": "completed", "reason": "window ended"}
 
-    spent = await campaigns_repo.spent_usd(campaign.id, user_id=uid)
+    # Landed spend, in-flight pieces and Studio holds from one snapshot.
+    proj = await campaigns_repo.budget_projection(campaign.id, user_id=uid)
+    spent = proj.spent_usd
     if spent >= campaign.budget_usd:
         await campaigns_repo.set_status(campaign.id, user_id=uid, status="completed")
         return {
@@ -153,8 +160,8 @@ async def run_campaign_tick(
     # Without this, every lane could spawn once per tick right up to the
     # ledger catching up — overshooting the budget by lanes x cost.
     est = Decimal(str(settings.campaign_est_cost_per_piece_usd))
-    pending = await campaigns_repo.pending_work_count(campaign.id, user_id=uid)
-    projected = spent + est * pending
+    # Studio generations in flight hold their estimate against the budget too.
+    projected = from_minor(proj.committed_minor(est))
 
     spawned: list[str] = []
     for item in items:
@@ -173,7 +180,10 @@ async def run_campaign_tick(
             # Rotate platforms across spawns so all socials get coverage.
             total = (counts["video"].get(item.ref_id) or {"total": 0})["total"]
             platform = list(niche.platforms)[total % len(niche.platforms)]
-            await spawn_video(uid, niche.id, platform, campaign.id)
+            try:
+                await spawn_video(uid, niche.id, platform, campaign.id)
+            except campaigns_repo.BudgetSpent:
+                break  # admission, under the campaign lock, found no room
             projected += est
             spawned.append(f"video:{niche.id}:{platform}")
         elif item.kind == "image":
@@ -189,7 +199,10 @@ async def run_campaign_tick(
             # re-spend while the previous carousel is still live.
             if await image_posts_repo.has_active_for_niche(niche.id):
                 continue
-            await spawn_image(uid, niche.id, campaign.id)
+            try:
+                await spawn_image(uid, niche.id, campaign.id)
+            except campaigns_repo.BudgetSpent:
+                break  # admission, under the campaign lock, found no room
             projected += est
             spawned.append(f"image:{niche.id}")
         elif item.kind == "article":
@@ -202,7 +215,10 @@ async def run_campaign_tick(
 
             if await articles_repo.has_active_for_niche(niche.id):
                 continue
-            await spawn_article(uid, niche.id, campaign.id)
+            try:
+                await spawn_article(uid, niche.id, campaign.id)
+            except campaigns_repo.BudgetSpent:
+                break  # admission, under the campaign lock, found no room
             projected += est
             spawned.append(f"article:{niche.id}")
         # kind == "ad": linked for reporting; lifecycle stays in the

@@ -233,6 +233,9 @@ class MarketerClient:
         return resp.json()
 
     async def get_studio_asset(self, asset_id: UUID | str) -> dict:
+        """One asset. A ready image, video or voice carries ``media_url``, the
+        API path that downloads its bytes (``media_asset_id`` names its
+        library row); only this account can fetch it."""
         resp = await self._request("GET", f"/api/v1/studio/assets/{asset_id}")
         return resp.json()
 

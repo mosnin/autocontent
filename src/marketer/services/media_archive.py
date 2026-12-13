@@ -249,3 +249,43 @@ async def archive_image_slides(
     except Exception as e:  # noqa: BLE001
         log.warning("image slide archive failed", extra={"error": str(e)})
     return archived
+
+
+# A Studio output is filed in the library under the kind the library
+# already has for that medium, so one media route serves every file.
+_STUDIO_LIBRARY = {
+    "image": ("keyframe", "image/png"),
+    "video": ("clip", "video/mp4"),
+    "voice": ("voiceover", "audio/wav"),
+}
+
+
+async def archive_studio_output(
+    *, user_id: str, asset_id: UUID, kind: str, path: Path, title: str = "",
+) -> MediaAsset | None:
+    """Index one Studio file in the media library (uploaded to Wasabi when
+    configured, else where it lives on the volume). Returns the library row,
+    or None for a kind with no file or when indexing fails: the asset is
+    still ready, it is just not downloadable. Never raises."""
+    if kind not in _STUDIO_LIBRARY or not path.exists():
+        return None
+    library_kind, content_type = _STUDIO_LIBRARY[kind]
+    try:
+        if object_storage.enabled():
+            storage = "wasabi"
+            key = f"users/{user_id}/studio/{asset_id}/{path.name}"
+            await object_storage.upload_file(path, key)
+        else:
+            storage, key = "volume", str(path)
+        return await media_repo.record_asset(
+            user_id=user_id,
+            kind=library_kind,
+            storage=storage,
+            object_key=key,
+            content_type=content_type,
+            size_bytes=path.stat().st_size,
+            title=title,
+        )
+    except Exception as e:  # noqa: BLE001 - indexing never fails a paid generation
+        log.warning("studio archive failed", extra={"asset_id": str(asset_id), "error": str(e)})
+        return None

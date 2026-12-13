@@ -10,15 +10,25 @@ from ..models import Job, JobStatus
 async def create(
     *, user_id: str, niche_id: UUID, platform: str, campaign_id: UUID | None = None
 ) -> Job:
+    """A new job. A campaign's job is admitted against the campaign's budget
+    (``campaigns.admit``, under the campaign row lock) and inserted in the
+    same transaction; ``BudgetSpent`` when it does not fit. Dispatch the job
+    only after this returns."""
+    from . import campaigns as campaigns_repo
+
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        insert into jobs (user_id, niche_id, platform, payload, campaign_id)
-        values ($1, $2, $3, '{}'::jsonb, $4)
-        returning id, created_at
-        """,
-        user_id, niche_id, platform, campaign_id,
-    )
+    async with pool.acquire() as conn, conn.transaction():
+        if campaign_id is not None:
+            await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                       reserve_minor=campaigns_repo.piece_estimate_minor())
+        row = await conn.fetchrow(
+            """
+            insert into jobs (user_id, niche_id, platform, payload, campaign_id)
+            values ($1, $2, $3, '{}'::jsonb, $4)
+            returning id, created_at
+            """,
+            user_id, niche_id, platform, campaign_id,
+        )
     job = Job(
         id=row["id"],
         user_id=user_id,
@@ -62,21 +72,34 @@ async def reset_for_retry(job_id: UUID, *, user_id: str) -> Job | None:
     # derive *different* idempotency keys — defeating the exactly-once guard
     # and double-spending. `prev` captures the pre-update payload so we can
     # still tell whether to wipe QA-rejected artifacts.
+    #
+    # A campaign's job is requeued only through the campaign's admission
+    # (``campaigns.admit``), in the same transaction: a retried piece holds
+    # the budget again, so retries cannot overspend it (``BudgetSpent``).
+    from . import campaigns as campaigns_repo
+
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        with prev as (
-            select id, payload from jobs
-             where id = $1 and user_id = $2 and status = 'failed'
+    async with pool.acquire() as conn, conn.transaction():
+        campaign_id = await conn.fetchval(
+            "select campaign_id from jobs where id = $1 and user_id = $2 and status = 'failed'",
+            job_id, user_id)
+        if campaign_id is not None:
+            await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                       reserve_minor=campaigns_repo.piece_estimate_minor())
+        row = await conn.fetchrow(
+            """
+            with prev as (
+                select id, payload from jobs
+                 where id = $1 and user_id = $2 and status = 'failed'
+            )
+            update jobs j
+               set status = 'queued'::job_status, updated_at = now()
+              from prev
+             where j.id = prev.id and j.status = 'failed'
+            returning prev.payload as old_payload
+            """,
+            job_id, user_id,
         )
-        update jobs j
-           set status = 'queued'::job_status, updated_at = now()
-          from prev
-         where j.id = prev.id and j.status = 'failed'
-        returning prev.payload as old_payload
-        """,
-        job_id, user_id,
-    )
     if row is None:
         return None
     job = Job.model_validate(json.loads(row["old_payload"]))
