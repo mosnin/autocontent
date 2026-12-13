@@ -51,10 +51,15 @@ def _no_active_work(monkeypatch) -> None:
     monkeypatch.setattr(image_posts_repo, "has_active_for_niche", idle)
     monkeypatch.setattr(articles_repo, "has_active_for_niche", idle)
 
-    async def nothing_held(cid, *, user_id):
-        return 0
+    async def projection(cid, *, user_id):
+        # The tests set spent_usd and pending_work_count; the projection
+        # reads them as one snapshot, with no Studio holds.
+        return campaigns_repo.BudgetProjection(
+            spent_usd=await campaigns_repo.spent_usd(cid, user_id=user_id),
+            pending=await campaigns_repo.pending_work_count(cid, user_id=user_id),
+            studio_held_minor=0)
 
-    monkeypatch.setattr(campaigns_repo, "studio_reserved_minor", nothing_held)
+    monkeypatch.setattr(campaigns_repo, "budget_projection", projection)
 
 
 def _make_admin_client(monkeypatch) -> TestClient:

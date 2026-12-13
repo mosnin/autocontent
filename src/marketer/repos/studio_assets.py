@@ -65,16 +65,12 @@ async def start(
                 campaign_id, user_id)
             if camp is None:
                 return None
-            # The campaign runner's projection, plus the Studio's own holds.
+            # The campaign runner's projection (one statement, one snapshot).
             est = Decimal(str(settings.campaign_est_cost_per_piece_usd))
-            pending = await campaigns_repo.pending_work_count(campaign_id, user_id=user_id, conn=conn)
-            committed = (
-                to_minor(await campaigns_repo.spent_usd(campaign_id, user_id=user_id, conn=conn))
-                + to_minor(est * pending)
-                + await campaigns_repo.studio_reserved_minor(campaign_id, user_id=user_id, conn=conn)
-            )
-            if committed + reserve_minor > to_minor(Decimal(camp["budget_usd"])) \
-                    or committed >= to_minor(Decimal(camp["budget_usd"])):
+            proj = await campaigns_repo.budget_projection(campaign_id, user_id=user_id, conn=conn)
+            committed = proj.committed_minor(est)
+            budget = to_minor(Decimal(camp["budget_usd"]))
+            if committed + reserve_minor > budget or committed >= budget:
                 raise BudgetSpent("this campaign has spent its budget")
             reserved = reserve_minor
         row = await conn.fetchrow(

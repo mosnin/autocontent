@@ -138,7 +138,9 @@ async def run_campaign_tick(
         await campaigns_repo.set_status(campaign.id, user_id=uid, status="completed")
         return {"campaign_id": str(campaign.id), "action": "completed", "reason": "window ended"}
 
-    spent = await campaigns_repo.spent_usd(campaign.id, user_id=uid)
+    # Landed spend, in-flight pieces and Studio holds from one snapshot.
+    proj = await campaigns_repo.budget_projection(campaign.id, user_id=uid)
+    spent = proj.spent_usd
     if spent >= campaign.budget_usd:
         await campaigns_repo.set_status(campaign.id, user_id=uid, status="completed")
         return {
@@ -154,10 +156,8 @@ async def run_campaign_tick(
     # Without this, every lane could spawn once per tick right up to the
     # ledger catching up — overshooting the budget by lanes x cost.
     est = Decimal(str(settings.campaign_est_cost_per_piece_usd))
-    pending = await campaigns_repo.pending_work_count(campaign.id, user_id=uid)
     # Studio generations in flight hold their estimate against the budget too.
-    studio_held = await campaigns_repo.studio_reserved_minor(campaign.id, user_id=uid)
-    projected = spent + est * pending + from_minor(studio_held)
+    projected = from_minor(proj.committed_minor(est))
 
     spawned: list[str] = []
     for item in items:

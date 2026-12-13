@@ -73,14 +73,16 @@ def env(monkeypatch):
     async def fake_pending(cid, *, user_id):
         return state.get("pending", 0)
 
-    async def fake_studio_held(cid, *, user_id):
-        return state.get("studio_held_minor", 0)
+    async def fake_projection(cid, *, user_id):
+        return campaigns_repo.BudgetProjection(
+            spent_usd=state["spent"], pending=state.get("pending", 0),
+            studio_held_minor=state.get("studio_held_minor", 0))
 
     monkeypatch.setattr(campaigns_repo, "spent_usd", fake_spent)
     monkeypatch.setattr(campaigns_repo, "list_items", fake_items)
     monkeypatch.setattr(campaigns_repo, "work_counts", fake_counts)
     monkeypatch.setattr(campaigns_repo, "pending_work_count", fake_pending)
-    monkeypatch.setattr(campaigns_repo, "studio_reserved_minor", fake_studio_held)
+    monkeypatch.setattr(campaigns_repo, "budget_projection", fake_projection)
     monkeypatch.setattr(campaigns_repo, "set_status", fake_status)
     monkeypatch.setattr(niches_repo, "get", fake_niche_get)
 

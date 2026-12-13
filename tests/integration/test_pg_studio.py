@@ -341,7 +341,7 @@ async def test_concurrent_generations_cannot_overspend_a_campaign(pool, tmp_path
     admitted = [r for r in results if r is not None]
     assert len(admitted) == 3
     assert all(r["reserved_minor"] == 5 and isinstance(r["reserved_minor"], int) for r in admitted)
-    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 15
+    assert (await campaigns.budget_projection(c.id, user_id=uid)).studio_held_minor == 15
     with pytest.raises(service.BudgetSpent):
         await service.submit(user_id=uid, kind="copy", prompt="more", campaign_id=c.id,
                              adapters=(fake,))
@@ -350,7 +350,7 @@ async def test_concurrent_generations_cannot_overspend_a_campaign(pool, tmp_path
     from marketer.repos import studio_assets
 
     await studio_assets.fail(admitted[0]["id"], user_id=uid, error="x", cost_minor=0)
-    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 10
+    assert (await campaigns.budget_projection(c.id, user_id=uid)).studio_held_minor == 10
     again = await service.submit(user_id=uid, kind="copy", prompt="again", campaign_id=c.id,
                                  adapters=(fake,))
     with pytest.raises(service.BudgetSpent):
@@ -362,7 +362,7 @@ async def test_concurrent_generations_cannot_overspend_a_campaign(pool, tmp_path
     done = await service.run(user_id=uid, asset_id=again["id"], adapters=(cheap,),
                              spend_factory=_spend, out_dir=tmp_path)
     assert done["reserved_minor"] == 0 and done["cost_minor"] == 2
-    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 10
+    assert (await campaigns.budget_projection(c.id, user_id=uid)).studio_held_minor == 10
     # Landed 0.87 + held 0.10 = 0.97: room for 3 cents, not 5.
     with pytest.raises(service.BudgetSpent):
         await service.submit(user_id=uid, kind="copy", prompt="more", campaign_id=c.id,
@@ -386,4 +386,77 @@ async def test_spend_landing_mid_generation_is_not_counted_twice(pool, tmp_path)
     spend = await _spend(uid, row["id"])
     await spend.log(provider="fake", sku="fake", units=Decimal(1), cost_usd=Decimal("0.30"))
     assert await campaigns.spent_usd(c.id, user_id=uid) == Decimal("0.30")
-    assert await campaigns.studio_reserved_minor(c.id, user_id=uid) == 10
+    assert (await campaigns.budget_projection(c.id, user_id=uid)).studio_held_minor == 10
+
+
+async def test_a_charge_cannot_land_between_the_reads_of_an_admission(pool, tmp_path):
+    """The old admission read landed spend and holds in two statements; a
+    charge landing between them counted as neither. Now admission reads one
+    snapshot under the campaign row lock, and a charge takes the same lock
+    before it writes, so the charge waits for the admission to finish and the
+    next admission sees it, and refuses once the budget is reached."""
+    import asyncio
+
+    from marketer.repos import campaigns
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Edge", budget_usd=Decimal("1.00"))
+    full = FakeAdapter("copy", cost="1.00")
+    a = await service.submit(user_id=uid, kind="copy", prompt="x", campaign_id=c.id,
+                             adapters=(full,))
+    assert a["reserved_minor"] == 100
+    spend = await _spend(uid, a["id"])
+
+    # An admission is mid-read: it holds the campaign row lock.
+    async with pool.acquire() as conn:
+        tx = conn.transaction()
+        await tx.start()
+        await conn.execute("select 1 from campaigns where id = $1 for update", c.id)
+        landed_first = await campaigns.spent_usd(c.id, user_id=uid)
+        charge = asyncio.create_task(spend.log(provider="fake", sku="fake", units=Decimal(1),
+                                               cost_usd=Decimal("1.00")))
+        await asyncio.sleep(0.3)
+        assert not charge.done()  # the charge waits for the lock
+        proj = await campaigns.budget_projection(c.id, user_id=uid, conn=conn)
+        # Both reads inside the lock agree: nothing landed, the whole estimate held.
+        assert landed_first == proj.spent_usd == Decimal("0")
+        assert proj.studio_held_minor == 100
+        await tx.commit()
+    await asyncio.wait_for(charge, 5)
+
+    # The charge counts once, as spend; the hold it matched is gone.
+    proj = await campaigns.budget_projection(c.id, user_id=uid)
+    assert (proj.spent_usd, proj.studio_held_minor) == (Decimal("1.00"), 0)
+    with pytest.raises(service.BudgetSpent):
+        await service.submit(user_id=uid, kind="copy", prompt="y", campaign_id=c.id,
+                             adapters=(FakeAdapter("copy", cost="0.01"),))
+
+
+async def test_charges_racing_admissions_never_open_room(pool, tmp_path):
+    """A charge landing at the same moment as a burst of admissions: whichever
+    order they run in, a budget fully held by one generation admits nothing."""
+    import asyncio
+
+    from marketer.repos import campaigns
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    small = FakeAdapter("copy", cost="0.01")
+    for _ in range(15):
+        c = await campaigns.create(user_id=uid, name="Race", budget_usd=Decimal("1.00"))
+        a = await service.submit(user_id=uid, kind="copy", prompt="x", campaign_id=c.id,
+                                 adapters=(FakeAdapter("copy", cost="1.00"),))
+        spend = await _spend(uid, a["id"])
+
+        async def admit(i: int, cid=c.id):
+            try:
+                return await service.submit(user_id=uid, kind="copy", prompt=f"p{i}",
+                                            campaign_id=cid, adapters=(small,))
+            except service.BudgetSpent:
+                return None
+
+        results = await asyncio.gather(
+            spend.log(provider="fake", sku="fake", units=Decimal(1), cost_usd=Decimal("1.00")),
+            *(admit(i) for i in range(6)))
+        assert [r for r in results[1:] if r is not None] == []

@@ -7,6 +7,7 @@ spend_ledger through those foreign keys.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
@@ -223,25 +224,89 @@ async def remove_item(item_id: UUID, *, user_id: str) -> bool:
 
 # --------------------------------------------------------------------------- rollups
 
-async def spent_usd(campaign_id: UUID, *, user_id: str, conn=None) -> Decimal:
+# One fragment per figure, so spent_usd, pending_work_count and the budget
+# projection can never disagree about what a campaign has spent or holds.
+# Each reads $1 = campaign id, $2 = user id.
+_LANDED_SQL = """
+    select coalesce(sum(sl.cost_usd), 0) from spend_ledger sl
+     where sl.user_id = $2
+       and (
+         sl.job_id in (select id from jobs where campaign_id = $1)
+         or sl.article_id in (select id from articles where campaign_id = $1)
+         or sl.image_post_id in (select id from image_posts where campaign_id = $1)
+         or sl.studio_asset_id in (select id from studio_assets where campaign_id = $1)
+       )"""
+
+_PENDING_SQL = """
+    select
+      (select count(*) from jobs
+        where campaign_id = $1 and user_id = $2
+          and status not in ('done', 'failed', 'skipped', 'rejected')) +
+      (select count(*) from articles
+        where campaign_id = $1 and user_id = $2
+          and status not in ('done', 'failed')) +
+      (select count(*) from image_posts
+        where campaign_id = $1 and user_id = $2
+          and status not in ('done', 'failed'))"""
+
+# A generating Studio asset's reservation stops counting after this long:
+# the worker that runs it is killed at 15 minutes, so a row still generating
+# after 30 is a crashed worker, and its hold must not freeze the budget.
+STUDIO_RESERVATION_TTL_MINUTES = 30
+
+# What the campaign's generating Studio assets still hold, in integer minor
+# units: each one's reservation less the spend it has already landed in the
+# ledger (that part is in the landed figure).
+_STUDIO_HELD_SQL = f"""
+    select coalesce(sum(greatest(
+             s.reserved_minor - floor(coalesce(
+                 (select sum(cost_usd) from spend_ledger
+                   where studio_asset_id = s.id and user_id = s.user_id), 0) * 100)::bigint,
+             0)), 0)
+      from studio_assets s
+     where s.campaign_id = $1 and s.user_id = $2
+       and s.status = 'generating' and s.reserved_minor > 0
+       and s.created_at > now() - interval '{STUDIO_RESERVATION_TTL_MINUTES} minutes'"""
+
+
+async def spent_usd(campaign_id: UUID, *, user_id: str) -> Decimal:
     """Content-credit spend attributed to this campaign (video jobs,
-    articles and image posts it spawned, and its Studio assets). ``conn``
-    reads inside a caller's transaction (the Studio's budget admission)."""
+    articles and image posts it spawned, and its Studio assets)."""
+    pool = await get_pool()
+    return Decimal(await pool.fetchval(_LANDED_SQL, campaign_id, user_id))
+
+
+@dataclass(frozen=True)
+class BudgetProjection:
+    """Landed spend, in-flight pieces and Studio holds, read in one statement
+    so all three come from one snapshot: a charge landing mid-read can never
+    be counted as neither spend nor hold."""
+
+    spent_usd: Decimal
+    pending: int
+    studio_held_minor: int
+
+    def committed_minor(self, est_per_piece_usd: Decimal) -> int:
+        """What the campaign has spent or holds, in integer minor units: landed
+        spend, each in-flight piece at the per-piece estimate, and Studio holds."""
+        from ..campaign_plan import to_minor
+
+        return (to_minor(self.spent_usd) + to_minor(est_per_piece_usd * self.pending)
+                + self.studio_held_minor)
+
+
+async def budget_projection(campaign_id: UUID, *, user_id: str, conn=None) -> BudgetProjection:
+    """The one budget projection: the campaign runner's and the Studio's
+    admission. ``conn`` reads inside a caller's transaction (admission holds
+    the campaign row lock, which ``spend.record`` also takes before it writes)."""
     db = conn or await get_pool()
     row = await db.fetchrow(
-        """
-        select coalesce(sum(sl.cost_usd), 0) as total from spend_ledger sl
-        where sl.user_id = $2
-          and (
-            sl.job_id in (select id from jobs where campaign_id = $1)
-            or sl.article_id in (select id from articles where campaign_id = $1)
-            or sl.image_post_id in (select id from image_posts where campaign_id = $1)
-            or sl.studio_asset_id in (select id from studio_assets where campaign_id = $1)
-          )
-        """,
+        f"select ({_LANDED_SQL}) as spent, ({_PENDING_SQL}) as pending, "
+        f"({_STUDIO_HELD_SQL}) as held",
         campaign_id, user_id,
     )
-    return Decimal(row["total"])
+    return BudgetProjection(spent_usd=Decimal(row["spent"]), pending=int(row["pending"]),
+                            studio_held_minor=int(row["held"]))
 
 
 async def work_counts(campaign_id: UUID, *, user_id: str) -> dict:
@@ -300,51 +365,7 @@ async def work_counts(campaign_id: UUID, *, user_id: str) -> dict:
     }
 
 
-async def pending_work_count(campaign_id: UUID, *, user_id: str, conn=None) -> int:
-    """In-flight (non-terminal) work attributed to the campaign — used to
-    project unlanded spend before spawning more."""
-    db = conn or await get_pool()
-    row = await db.fetchrow(
-        """
-        select
-          (select count(*) from jobs
-            where campaign_id = $1 and user_id = $2
-              and status not in ('done', 'failed', 'skipped', 'rejected')) +
-          (select count(*) from articles
-            where campaign_id = $1 and user_id = $2
-              and status not in ('done', 'failed')) +
-          (select count(*) from image_posts
-            where campaign_id = $1 and user_id = $2
-              and status not in ('done', 'failed')) as pending
-        """,
-        campaign_id, user_id,
-    )
-    return int(row["pending"])
-
-
-# A generating Studio asset's reservation stops counting after this long:
-# the worker that runs it is killed at 15 minutes, so a row still generating
-# after 30 is a crashed worker, and its hold must not freeze the budget.
-STUDIO_RESERVATION_TTL_MINUTES = 30
-
-
-async def studio_reserved_minor(campaign_id: UUID, *, user_id: str, conn=None) -> int:
-    """What the campaign's generating Studio assets still hold against its
-    budget, in integer minor units: each one's reservation less the spend
-    it has already landed in the ledger (that part is in ``spent_usd``)."""
-    db = conn or await get_pool()
-    row = await db.fetchrow(
-        f"""
-        select coalesce(sum(greatest(
-                 s.reserved_minor - floor(coalesce(
-                     (select sum(cost_usd) from spend_ledger
-                       where studio_asset_id = s.id and user_id = s.user_id), 0) * 100)::bigint,
-                 0)), 0) as held
-          from studio_assets s
-         where s.campaign_id = $1 and s.user_id = $2
-           and s.status = 'generating' and s.reserved_minor > 0
-           and s.created_at > now() - interval '{STUDIO_RESERVATION_TTL_MINUTES} minutes'
-        """,
-        campaign_id, user_id,
-    )
-    return int(row["held"])
+async def pending_work_count(campaign_id: UUID, *, user_id: str) -> int:
+    """In-flight (non-terminal) work attributed to the campaign."""
+    pool = await get_pool()
+    return int(await pool.fetchval(_PENDING_SQL, campaign_id, user_id))
