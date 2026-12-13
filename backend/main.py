@@ -15,7 +15,7 @@ from marketer.logging import configure as _configure_logging
 
 from .cors import resolve_cors_origins
 from .rate_limit import limiter
-from .routes import ad_creatives, admetos, admetos_events, admin, ads, articles, billing, brand_kit, calendar, campaigns, cinema, cms, connect, design, dramas, failures, formats, gatekeeper, headshots, healthz, image_posts, jobs, kits, library, metrics, motion, niches, oauth, ops, performance, personas, providers, research, revenue, scheduled_posts, seo_audits, spend, style_presets, templates, tokens, ugc, users, voices, webhook_endpoints, webhooks, x402
+from .routes import ad_creatives, admetos, admetos_events, admin, ads, articles, billing, brand_kit, calendar, campaigns, cinema, cms, connect, design, dramas, failures, formats, gatekeeper, headshots, healthz, image_posts, jobs, kits, library, metrics, motion, niches, oauth, ops, performance, personas, providers, research, revenue, scheduled_posts, seo_audits, spend, studio, style_presets, templates, tokens, ugc, users, voices, webhook_endpoints, webhooks, x402
 from .security_headers import SecurityHeadersMiddleware
 
 logger = logging.getLogger(__name__)
@@ -136,6 +136,7 @@ def create_app() -> FastAPI:
     app.include_router(style_presets.router, prefix="/api/v1/style-presets", tags=["style-presets"])
     app.include_router(kits.router, prefix="/api/v1/kits", tags=["kits"])
     app.include_router(campaigns.router, prefix="/api/v1/campaigns", tags=["campaigns"])
+    app.include_router(studio.router, prefix="/api/v1/studio", tags=["studio"])
     app.include_router(image_posts.router, prefix="/api/v1/image-posts", tags=["image-posts"])
     app.include_router(templates.router, prefix="/api/v1/templates", tags=["templates"])
     app.include_router(providers.router, prefix="/api/v1/providers", tags=["providers"])

@@ -7,8 +7,10 @@ product sends (``source`` adm://marketer, ``subject`` the record's URN,
   com.admetos.marketer.campaign.created   a campaign was made
   com.admetos.marketer.campaign.updated   its status moved (draft, running,
                                           paused, completed)
-  com.admetos.marketer.asset.published    an article went live, or a video
-                                          was posted (Ayrshare confirmed it)
+  com.admetos.marketer.asset.published    an article went live, a video was
+                                          posted (Ayrshare confirmed it), or a
+                                          Studio asset was first linked to a
+                                          posted video
 
 Every event row is written to ``admetos_outbox`` in the same transaction as
 the change (``queue_*`` take the caller's connection), so a crash cannot
@@ -63,6 +65,8 @@ OBJECTS: tuple[dict[str, str], ...] = (
      "description": "An SEO article, from draft to published."},
     {"kind": "video", "is": "file", "url": f"{ORIGIN}/queue/{{id}}",
      "description": "A short-form video, from script to posted."},
+    {"kind": "asset", "is": "file", "url": f"{ORIGIN}/campaigns/assets/{{id}}",
+     "description": "An image, video, voice or piece of copy made in the Studio, with its prompt, model and cost."},
 )
 
 EventName = Literal["campaign.created", "campaign.updated", "asset.published"]
@@ -77,7 +81,7 @@ EVENT_TYPES: dict[str, str] = {
 PUBLISHES: tuple[dict[str, str], ...] = (
     {"type": EVENT_TYPES["campaign.created"], "description": "A campaign was made."},
     {"type": EVENT_TYPES["campaign.updated"], "description": "A campaign started, paused, resumed or completed."},
-    {"type": EVENT_TYPES["asset.published"], "description": "An article went live or a video was posted."},
+    {"type": EVENT_TYPES["asset.published"], "description": "An article went live, a video was posted, or a Studio asset was used in a posted video."},
 )
 
 
@@ -118,6 +122,25 @@ def article_data(title: str, campaign_id: Any = None, campaign_name: str | None 
 def video_data(title: str, campaign_id: Any = None, campaign_name: str | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {"object": {"is": "file", "title": _clip(title or "Video"), "mediaType": "video/mp4"}}
     links = _part_of(campaign_id, campaign_name)
+    if links:
+        out["links"] = links
+    return out
+
+
+STUDIO_MEDIA_TYPE = {"image": "image/png", "video": "video/mp4", "voice": "audio/wav",
+                     "copy": "text/plain"}
+STUDIO_TITLE = {"image": "Image", "video": "Video", "voice": "Voice", "copy": "Copy"}
+
+
+def studio_asset_data(kind: str, campaign_id: Any = None, campaign_name: str | None = None,
+                      variant_of: Any = None) -> dict[str, Any]:
+    """A Studio asset's card: its kind as the title and its media type. Never
+    the prompt or the copy: those are what a person or an agent typed."""
+    out: dict[str, Any] = {"object": {"is": "file", "title": STUDIO_TITLE.get(kind, "Asset"),
+                                      "mediaType": STUDIO_MEDIA_TYPE.get(kind, "application/octet-stream")}}
+    links = _part_of(campaign_id, campaign_name)
+    if variant_of:
+        links.append({"rel": "from", "urn": urn("asset", variant_of), "is": "file"})
     if links:
         out["links"] = links
     return out
@@ -322,6 +345,25 @@ async def queue_video_published(conn: Any, job_id: UUID, *, at: datetime | None 
         data=video_data(title, row["campaign_id"], row["campaign_name"]))
 
 
+async def queue_studio_asset_published(conn: Any, asset_id: UUID) -> bool:
+    """asset.published for a Studio asset first used in a posted video. Its
+    published_at names the change, so linking the same post twice is one event."""
+    row = await conn.fetchrow(
+        """select s.id, s.user_id, s.kind, s.published_at, s.variant_of, s.campaign_id,
+                  c.name as campaign_name
+             from studio_assets s left join campaigns c on c.id = s.campaign_id
+            where s.id = $1""",
+        asset_id)
+    if row is None or row["published_at"] is None:
+        return False
+    at = row["published_at"]
+    return await _write(
+        conn, user_id=row["user_id"], name="asset.published", kind="asset",
+        record_id=str(row["id"]), at=at, change=f"published@{_iso(at)}",
+        data=studio_asset_data(row["kind"], row["campaign_id"], row["campaign_name"],
+                               row["variant_of"]))
+
+
 # ----------------------------------------------------------------- drain
 
 
@@ -489,5 +531,5 @@ async def redrive(event_id: str, now: datetime | None = None) -> bool:
 __all__ = [
     "DELIVERY_POLICY", "EVENT_TYPES", "OBJECTS", "PUBLISHES", "build_envelope", "dead_letters",
     "drain", "publish", "publish_config", "publish_verdict", "queue_article_published",
-    "queue_campaign", "queue_video_published", "redrive", "retry_delay_s", "safe_drain", "urn",
+    "queue_campaign", "queue_studio_asset_published", "queue_video_published", "redrive", "retry_delay_s", "safe_drain", "urn",
 ]

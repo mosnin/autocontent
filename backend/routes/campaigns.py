@@ -4,6 +4,8 @@ and a content-credit budget.
 - GET    /api/v1/campaigns                    — list
 - POST   /api/v1/campaigns                    — create (draft)
 - GET    /api/v1/campaigns/{id}               — detail + overview rollup
+- PATCH  /api/v1/campaigns/{id}               : set goal, audience, channels
+- GET    /api/v1/campaigns/{id}/audience      : run the audience on the Graph
 - POST   /api/v1/campaigns/{id}/start|pause   — lifecycle
 - POST   /api/v1/campaigns/{id}/items         — add a lane
 - PATCH  /api/v1/campaigns/{id}/items/{item}  — enable/disable a lane
@@ -20,10 +22,14 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt, field_validator, model_validator
 
+from marketer import campaign_audience, campaign_plan
+from marketer.campaign_plan import AudienceQuery, CampaignGoal, Money
 from marketer.models import Campaign, CampaignItem
+from marketer import admetos_outbox
 from marketer.repos import campaigns as campaigns_repo
+from marketer.repos import studio_assets as studio_repo
 from marketer.repos import niches as niches_repo
 
 from ..auth import AuthCtx, CurrentUser
@@ -31,12 +37,43 @@ from ..auth import AuthCtx, CurrentUser
 router = APIRouter()
 
 
+def _channels(v: list[str] | None) -> list[str] | None:
+    return None if v is None else campaign_plan.normalize_channels(v)
+
+
 class CampaignCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     objective: str = ""
-    budget_usd: Decimal = Field(gt=0)
+    # The budget, once: dollars (budget_usd) or integer minor units
+    # (budget_minor, with its currency).
+    budget_usd: Decimal | None = Field(default=None, gt=0)
+    budget_minor: StrictInt | None = Field(default=None, gt=0)
+    currency: Literal["USD"] = campaign_plan.CURRENCY
     starts_at: datetime | None = None
     ends_at: datetime | None = None
+    goal: CampaignGoal | None = None
+    audience: AudienceQuery | None = None
+    channels: list[str] | None = None
+
+    _norm_channels = field_validator("channels")(_channels)
+
+    @model_validator(mode="after")
+    def _one_budget(self) -> "CampaignCreate":
+        if (self.budget_usd is None) == (self.budget_minor is None):
+            raise ValueError("give the budget once: budget_usd or budget_minor")
+        if self.budget_usd is not None and self.budget_usd != self.budget_usd.quantize(Decimal("0.01")):
+            raise ValueError("budget_usd is whole cents")
+        return self
+
+
+class CampaignPlanPatch(BaseModel):
+    """Only the fields sent change; null clears a goal or an audience."""
+
+    goal: CampaignGoal | None = None
+    audience: AudienceQuery | None = None
+    channels: list[str] | None = None
+
+    _norm_channels = field_validator("channels")(_channels)
 
 
 class ItemCreate(BaseModel):
@@ -49,12 +86,26 @@ class ItemPatch(BaseModel):
     enabled: bool
 
 
+class CreativeRef(BaseModel):
+    id: UUID
+    urn: str
+    kind: str
+    status: str
+    verdict: str | None = None
+    variant_of: UUID | None = None
+
+
 class CampaignOverview(BaseModel):
     campaign: Campaign
     items: list[CampaignItem]
     spent_usd: Decimal
     videos_total: int
     articles_total: int
+    # The same budget and spend in integer minor units, and the creative
+    # (Studio assets) made for the campaign.
+    budget: Money | None = None
+    spent: Money | None = None
+    creative: list[CreativeRef] = Field(default_factory=list)
 
 
 @router.get("", response_model=list[Campaign])
@@ -68,7 +119,15 @@ async def create_campaign(
 ) -> Campaign:
     # Normalize naive datetimes to UTC so mixed aware/naive input can't
     # TypeError inside the comparison (a 500) or skew the runner's gates.
-    data = body.model_dump()
+    data = body.model_dump(exclude={"budget_minor", "currency", "goal", "audience", "channels"})
+    data["budget_usd"] = body.budget_usd if body.budget_usd is not None \
+        else campaign_plan.from_minor(body.budget_minor)  # type: ignore[arg-type]
+    if body.goal is not None:
+        data["goal"] = body.goal.model_dump(mode="json")
+    if body.audience is not None:
+        data["audience"] = body.audience.stored()
+    if body.channels:
+        data["channels"] = body.channels
     for key in ("starts_at", "ends_at"):
         dt = data[key]
         if dt is not None and dt.tzinfo is None:
@@ -91,13 +150,54 @@ async def get_campaign(
     items = await campaigns_repo.list_items(campaign_id, user_id=ctx.user_id)
     spent = await campaigns_repo.spent_usd(campaign_id, user_id=ctx.user_id)
     counts = await campaigns_repo.work_counts(campaign_id, user_id=ctx.user_id)
+    creative = await studio_repo.campaign_creative(campaign_id, user_id=ctx.user_id)
     return CampaignOverview(
         campaign=campaign,
         items=items,
         spent_usd=spent,
         videos_total=sum(v["total"] for v in counts["video"].values()),
         articles_total=sum(a["total"] for a in counts["article"].values()),
+        budget=campaign_plan.money(campaign.budget_usd),
+        spent=campaign_plan.money(spent),
+        creative=[CreativeRef(urn=admetos_outbox.urn("asset", c["id"]), **c) for c in creative],
     )
+
+
+@router.patch("/{campaign_id}", response_model=Campaign)
+async def update_campaign(
+    campaign_id: UUID, body: CampaignPlanPatch, ctx: AuthCtx = CurrentUser
+) -> Campaign:
+    sent = body.model_fields_set
+    kwargs: dict = {}
+    if "goal" in sent:
+        kwargs["goal"] = body.goal.model_dump(mode="json") if body.goal else None
+    if "audience" in sent:
+        kwargs["audience"] = body.audience.stored() if body.audience else None
+    if "channels" in sent:
+        kwargs["channels"] = body.channels or []
+    campaign = await campaigns_repo.update_plan(campaign_id, user_id=ctx.user_id, **kwargs)
+    if campaign is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return campaign
+
+
+@router.get("/{campaign_id}/audience")
+async def run_campaign_audience(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
+    """The campaign's audience as the Admetos Graph answers it now. 409 when
+    the campaign has no audience, 503 when the Graph cannot be asked."""
+    campaign = await campaigns_repo.get(campaign_id, user_id=ctx.user_id)
+    if campaign is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    if not campaign.audience:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="this campaign has no audience")
+    org_id = await campaign_audience.org_for(ctx.user_id)
+    try:
+        answer = await campaign_audience.run(campaign.audience, org_id=org_id)
+    except campaign_audience.AudienceUnavailable as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)) from None
+    except campaign_audience.AudienceError as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(e)) from None
+    return {"campaign_id": str(campaign_id), "query": campaign.audience, "graph": answer}
 
 
 @router.post("/{campaign_id}/start", response_model=Campaign)

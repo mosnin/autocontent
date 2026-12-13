@@ -28,7 +28,7 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from . import mcp_policy
-from .mcp_tools import media, research, revenue
+from .mcp_tools import media, research, revenue, studio
 from .models import (
     Job,
     JobStatus,
@@ -497,13 +497,21 @@ def build_server(
 
     @mcp.tool(description=(
         "Create a content campaign (video/article/image lanes). Cheap until "
-        "start_campaign is called. Confirm the budget with the user first."
+        "start_campaign is called. Confirm the budget with the user first. "
+        "Optional goal, audience and channels take the shapes update_campaign "
+        "describes."
     ))
-    async def create_campaign(name: str, budget_usd: str, objective: str = "") -> str:
+    async def create_campaign(
+        name: str, budget_usd: str, objective: str = "",
+        goal: dict | None = None, audience: dict | None = None,
+        channels: list[str] | None = None,
+    ) -> str:
+        plan = {k: v for k, v in {"goal": goal, "audience": audience,
+                                  "channels": channels}.items() if v is not None}
         async with _client() as c:
             return json.dumps(
                 await c.create_campaign(
-                    name=name, budget_usd=budget_usd, objective=objective
+                    name=name, budget_usd=budget_usd, objective=objective, **plan
                 ),
                 indent=2,
                 default=str,
@@ -562,6 +570,7 @@ def build_server(
     media.register(mcp, _client)
     revenue.register(mcp, _client)
     research.register(mcp, _client)
+    studio.register(mcp, _client)
 
     # ------------------------------------------------------------- resources
 

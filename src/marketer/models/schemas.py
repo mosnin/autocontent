@@ -199,6 +199,7 @@ class SpendEntry(BaseModel):
     job_id: UUID | None
     article_id: UUID | None = None  # set for article-pipeline spend (job_id null)
     image_post_id: UUID | None = None  # set for image-post spend
+    studio_asset_id: UUID | None = None  # set for a Studio generation
     provider: str  # "openai" | "xai" | "ayrshare"
     sku: str       # "dalle3" | "grok-imagine" | "tts-1-hd" | "whisper-1" | ...
     units: Decimal
@@ -322,6 +323,11 @@ class Campaign(BaseModel):
     # Cap on content-generation credit spend attributed to this campaign.
     # Ad platform spend is governed separately (fail-closed AdSpendGuard).
     budget_usd: Decimal
+    # The plan (migration 0050): a measurable goal, an audience stated as a
+    # Graph query, and the channels it runs on. See marketer.campaign_plan.
+    goal: dict | None = None
+    audience: dict | None = None
+    channels: list[str] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

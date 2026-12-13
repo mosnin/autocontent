@@ -202,6 +202,49 @@ class MarketerClient:
         resp = await self._request("POST", f"/api/v1/campaigns/{campaign_id}/pause")
         return resp.json()
 
+    async def update_campaign(self, campaign_id: UUID | str, **plan: object) -> dict:
+        """Set a campaign's goal, audience or channels (only the ones passed)."""
+        resp = await self._request("PATCH", f"/api/v1/campaigns/{campaign_id}", json=plan)
+        return resp.json()
+
+    async def campaign_audience(self, campaign_id: UUID | str) -> dict:
+        """Run the campaign's audience query on the Admetos Graph."""
+        resp = await self._request("GET", f"/api/v1/campaigns/{campaign_id}/audience")
+        return resp.json()
+
+    # ----------------------------------------------------------------- studio
+
+    async def studio_providers(self) -> list[dict]:
+        resp = await self._request("GET", "/api/v1/studio/providers")
+        return resp.json()
+
+    async def studio_generate(self, **request: object) -> dict:
+        """Generate an image, video, voice or copy asset. Spends credit."""
+        resp = await self._request("POST", "/api/v1/studio/assets", json=request)
+        return resp.json()
+
+    async def list_studio_assets(
+        self, *, campaign_id: UUID | str | None = None, limit: int = 50,
+    ) -> list[dict]:
+        params: dict[str, Any] = {"limit": limit}
+        if campaign_id:
+            params["campaign_id"] = str(campaign_id)
+        resp = await self._request("GET", "/api/v1/studio/assets", params=params)
+        return resp.json()
+
+    async def get_studio_asset(self, asset_id: UUID | str) -> dict:
+        resp = await self._request("GET", f"/api/v1/studio/assets/{asset_id}")
+        return resp.json()
+
+    async def grade_variants(self, asset_id: UUID | str) -> dict:
+        resp = await self._request("POST", f"/api/v1/studio/assets/{asset_id}/grade")
+        return resp.json()
+
+    async def link_asset_post(self, asset_id: UUID | str, job_id: UUID | str) -> dict:
+        resp = await self._request(
+            "POST", f"/api/v1/studio/assets/{asset_id}/post", json={"job_id": str(job_id)})
+        return resp.json()
+
     # --------------------------------------------------------------- library
 
     async def list_library(
