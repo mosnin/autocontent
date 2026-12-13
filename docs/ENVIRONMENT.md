@@ -81,6 +81,10 @@ refuses every delivery (503), the Accounts membership endpoint
 (`/api/v1/admetos/events`) answers 404, and nothing subscribes; see
 [`REVENUE.md`](REVENUE.md).
 
+Marketer's own events (campaigns, published articles and videos) need only
+`ADMETOS_EVENTS_URL` beside the three sign-in settings, not the webhook key.
+Without them nothing is queued.
+
 Admetos research (Admetos ADR 0033) reads the unprefixed `RESEARCH_URL`
 beside the same three settings. With it, the MCP tools `research_web`,
 `catalog_search`, `catalog_describe` and `catalog_call` work, and trend

@@ -321,6 +321,13 @@ def reset_token_cache() -> None:
     _tokens.clear()
 
 
+def evict_token(
+    cfg: BusConfig, org_id: str, scope: str, resource: str = EVENTS_AUDIENCE
+) -> None:
+    """Forget a cached token the bus refused (a 401), so the next attempt mints one."""
+    _tokens.pop(f"{cfg.issuer}|{cfg.client_id}|{org_id}|{resource}|{scope}", None)
+
+
 async def machine_token(
     cfg: BusConfig, org_id: str, scope: str, send: Send | None = None,
     resource: str = EVENTS_AUDIENCE,

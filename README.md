@@ -232,6 +232,18 @@ before. Apply migration 0042 first.
   says the two org events cannot reach the app being removed or a deleted
   workspace's apps; Marketer handles them anyway. Audited as
   `admetos:accounts` or `admetos:govern`.
+- Events out (migration 0049, `src/marketer/admetos_outbox.py`): for an
+  account mapped to an org, Marketer publishes
+  `com.admetos.marketer.campaign.created`, `campaign.updated` (a status
+  move) and `asset.published` (an article went live, or Ayrshare confirmed
+  a video posted). Each event is written to `admetos_outbox` in the same
+  transaction as the change and sent by the minute Modal job with a
+  machine token (`events:publish`); outages are retried on the contract's
+  schedule (eight attempts, 30 seconds doubling, capped at an hour), a
+  refusal is a dead letter kept 30 days, listed and put back with
+  `scripts/admetos_outbox.py`. Cards carry ids and titles only. The
+  manifest's `objects` name campaign, ad_campaign, article and video, each
+  opening its own page.
 - Hosted MCP: `POST /api/mcp` (public URL `https://marketer.sh/api/mcp`,
   forwarded by a `next.config.js` rewrite) serves the same tools as
   `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP

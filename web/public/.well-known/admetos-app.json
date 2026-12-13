@@ -23,6 +23,7 @@
       "profile",
       "email",
       "org:read",
+      "events:publish",
       "events:subscribe",
       "context:read",
       "context:write",
@@ -40,7 +41,20 @@
     }
   },
   "events": {
-    "publishes": [],
+    "publishes": [
+      {
+        "type": "com.admetos.marketer.campaign.created",
+        "description": "A campaign was made."
+      },
+      {
+        "type": "com.admetos.marketer.campaign.updated",
+        "description": "A campaign started, paused, resumed or completed."
+      },
+      {
+        "type": "com.admetos.marketer.asset.published",
+        "description": "An article went live or a video was posted."
+      }
+    ],
     "subscribes": [
       {
         "filter": "com.admetos.scalar.deal.won",
@@ -393,6 +407,32 @@
       }
     ]
   },
+  "objects": [
+    {
+      "kind": "campaign",
+      "is": "work",
+      "url": "https://marketer.sh/campaigns/{id}",
+      "description": "A marketing push: video, articles and ads run together over a window and a budget."
+    },
+    {
+      "kind": "ad_campaign",
+      "is": "work",
+      "url": "https://marketer.sh/ads/campaigns/{id}",
+      "description": "A paid campaign on an ad platform, governed by its spend guard."
+    },
+    {
+      "kind": "article",
+      "is": "document",
+      "url": "https://marketer.sh/articles/{id}",
+      "description": "An SEO article, from draft to published."
+    },
+    {
+      "kind": "video",
+      "is": "file",
+      "url": "https://marketer.sh/queue/{id}",
+      "description": "A short-form video, from script to posted."
+    }
+  ],
   "categories": [
     "marketing"
   ]

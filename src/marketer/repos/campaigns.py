@@ -11,6 +11,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
+from .. import admetos_outbox
 from ..db import get_pool
 from ..models import Campaign, CampaignItem
 
@@ -36,14 +37,17 @@ async def create(
     ends_at: datetime | None = None,
 ) -> Campaign:
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at)
-        values ($1, $2, $3, $4, coalesce($5, now()), $6)
-        returning *
-        """,
-        user_id, name, objective, budget_usd, starts_at, ends_at,
-    )
+    # The campaign and its Admetos event commit together (admetos_outbox).
+    async with pool.acquire() as conn, conn.transaction():
+        row = await conn.fetchrow(
+            """
+            insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at)
+            values ($1, $2, $3, $4, coalesce($5, now()), $6)
+            returning *
+            """,
+            user_id, name, objective, budget_usd, starts_at, ends_at,
+        )
+        await admetos_outbox.queue_campaign(conn, row["id"], "campaign.created")
     return _row_to_campaign(row)
 
 
@@ -69,14 +73,22 @@ async def set_status(
     campaign_id: UUID, *, user_id: str, status: str
 ) -> Campaign | None:
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        update campaigns set status = $3, updated_at = now()
-        where id = $1 and user_id = $2
-        returning *
-        """,
-        campaign_id, user_id, status,
-    )
+    async with pool.acquire() as conn, conn.transaction():
+        before = await conn.fetchval(
+            "select status from campaigns where id = $1 and user_id = $2 for update",
+            campaign_id, user_id,
+        )
+        row = await conn.fetchrow(
+            """
+            update campaigns set status = $3, updated_at = now()
+            where id = $1 and user_id = $2
+            returning *
+            """,
+            campaign_id, user_id, status,
+        )
+        # Only a real move is news: setting the status it already has is not.
+        if row is not None and before != status:
+            await admetos_outbox.queue_campaign(conn, row["id"], "campaign.updated")
     return _row_to_campaign(row) if row else None
 
 

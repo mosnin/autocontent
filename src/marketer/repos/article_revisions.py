@@ -32,6 +32,7 @@ from ..cms.schemas import (
     Revision,
     RevisionSummary,
 )
+from .. import admetos_outbox
 from ..db import get_pool
 
 # Article columns the CMS reads. Deliberately narrower than repos.articles'
@@ -458,6 +459,8 @@ async def set_publication(
                     transition.scheduled_at,
                     slug,
                 )
+                if transition.state is PublicationState.published:
+                    await admetos_outbox.queue_article_published(conn, article_id)
                 return _to_article(row)
         except asyncpg.UniqueViolationError as exc:
             # Someone else took our candidate between the SELECT and the
@@ -481,15 +484,20 @@ async def publish_due(*, now: datetime | None = None) -> int:
     scheduled_at is the live path.
     """
     pool = await get_pool()
-    result = await pool.execute(
-        """
-        update articles
-           set publication_state = 'published',
-               published_at = coalesce(published_at, scheduled_at, now()),
-               scheduled_at = null
-         where publication_state = 'scheduled'
-           and scheduled_at <= coalesce($1::timestamptz, now())
-        """,
-        now,
-    )
-    return int(result.split()[-1])
+    # Each article's Admetos event commits with its publication.
+    async with pool.acquire() as conn, conn.transaction():
+        ids = await conn.fetch(
+            """
+            update articles
+               set publication_state = 'published',
+                   published_at = coalesce(published_at, scheduled_at, now()),
+                   scheduled_at = null
+             where publication_state = 'scheduled'
+               and scheduled_at <= coalesce($1::timestamptz, now())
+            returning id
+            """,
+            now,
+        )
+        for r in ids:
+            await admetos_outbox.queue_article_published(conn, r["id"])
+    return len(ids)

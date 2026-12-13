@@ -152,7 +152,7 @@ async def ayrshare_webhook(request: Request) -> dict:
     if event_status == "success":
         job.status = JobStatus.done
         job.error = None
-        await jobs_repo.save_snapshot(job)
+        await jobs_repo.save_snapshot(job, posted=True)
         log.info("ayrshare_webhook.job_done", extra={"provider": "ayrshare"})
 
     elif event_status == "errored":

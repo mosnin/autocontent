@@ -41,10 +41,11 @@ def test_manifest_contract_refinements():
     # manifestProblems: the back-channel host matches a redirect host.
     hosts = {urlparse(u).netloc for u in auth["redirectUris"]}
     assert urlparse(auth["backchannelLogoutUri"]).netloc in hosts
-    # manifestProblems: subscribing needs events:subscribe; Marketer
-    # publishes nothing, so it does not ask for events:publish.
+    # manifestProblems: subscribing needs events:subscribe, publishing needs
+    # events:publish, and every published type is in Marketer's namespace.
     events = m["events"]
-    assert not events["publishes"] and "events:publish" not in auth["scopes"]
+    assert events["publishes"] and "events:publish" in auth["scopes"]
+    assert all(p["type"].startswith(f"com.admetos.{m['id']}.") for p in events["publishes"])
     assert events["subscribes"] and "events:subscribe" in auth["scopes"]
     # manifestProblems: agent scopes come from auth.scopes and are never a
     # person's.
@@ -52,9 +53,15 @@ def test_manifest_contract_refinements():
     for s in auth["agents"]["scopes"]:
         assert s in auth["scopes"] and s not in person
     # manifestProblems: the noun claim is a claim and only it, and claim
-    # events need it declared (ADR 0030). Marketer declares no objects.
+    # events need it declared (ADR 0030). Each object URL is an https
+    # template with exactly one {id}, on a host the app answers on.
     objects = m.get("objects", [])
     assert all((o["is"] == "claim") == (o["kind"] == "claim") for o in objects)
+    assert len({o["kind"] for o in objects}) == len(objects)
+    hosts = {urlparse(u).netloc for u in [m["homepage"], *auth["redirectUris"]]}
+    for o in objects:
+        assert o["url"].startswith("https://") and o["url"].count("{id}") == 1, o["kind"]
+        assert urlparse(o["url"].replace("{id}", "x")).netloc in hosts, o["kind"]
     if any(p["type"].endswith((".claim.made", ".claim.graded")) for p in events["publishes"]):
         assert any(o["kind"] == "claim" for o in objects)
     # toolDeclarationProblems: facts named once; a read declares no reach or
@@ -108,3 +115,24 @@ def test_member_filter_covers_exactly_the_member_types():
     prefix = admetos_bus.ACCOUNTS_PERSON_FILTER.removesuffix("*")
     assert admetos_bus.ACCOUNTS_PERSON_TYPES == ("com.admetos.accounts.person.erased",)
     assert all(t.startswith(prefix) for t in admetos_bus.ACCOUNTS_PERSON_TYPES)
+
+
+def test_manifest_publishes_exactly_what_marketer_queues():
+    from marketer import admetos_outbox
+
+    m = _manifest()
+    assert m["events"]["publishes"] == [dict(p) for p in admetos_outbox.PUBLISHES]
+    assert {p["type"] for p in m["events"]["publishes"]} == set(admetos_outbox.EVENT_TYPES.values())
+
+
+def test_manifest_objects_open_pages_the_app_serves():
+    from marketer import admetos_outbox
+
+    objects = _manifest()["objects"]
+    assert objects == [dict(o) for o in admetos_outbox.OBJECTS]
+    app = ROOT / "web" / "app" / "(app)"
+    for o in objects:
+        path = urlparse(o["url"].replace("{id}", "x")).path.strip("/").split("/")
+        assert path[-1] == "x", o["kind"]
+        page = app.joinpath(*path[:-1], "[id]", "page.tsx")
+        assert page.is_file(), f"{o['kind']}: {page}"
