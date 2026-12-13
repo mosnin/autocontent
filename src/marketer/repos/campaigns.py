@@ -250,10 +250,23 @@ _PENDING_SQL = """
         where campaign_id = $1 and user_id = $2
           and status not in ('done', 'failed'))"""
 
-# A generating Studio asset's reservation stops counting after this long:
-# the worker that runs it is killed at 15 minutes, so a row still generating
-# after 30 is a crashed worker, and its hold must not freeze the budget.
-STUDIO_RESERVATION_TTL_MINUTES = 30
+# A Studio generation's hold, and when it lapses. A worker claims its asset
+# (``studio_assets.claim``, sets started_at) before it spends:
+#   unclaimed  the hold lapses STUDIO_UNCLAIMED_TTL_MINUTES after admission;
+#              a worker arriving later finds it expired and never spends.
+#   claimed    the hold lasts until the asset ends ready or failed. Only a
+#              crashed worker's hold lapses, STUDIO_CLAIMED_TTL_MINUTES after
+#              it started: the Modal timeout (15 minutes) plus a margin.
+# clock_timestamp(), not now(): a statement that waited for the campaign lock
+# must judge expiry at the moment it runs, not when its transaction began.
+STUDIO_UNCLAIMED_TTL_MINUTES = 30
+STUDIO_CLAIMED_TTL_MINUTES = 30
+
+STUDIO_HOLD_LIVE_SQL = f"""(
+       (s.started_at is null
+        and s.created_at > clock_timestamp() - interval '{STUDIO_UNCLAIMED_TTL_MINUTES} minutes')
+    or (s.started_at is not null
+        and s.started_at > clock_timestamp() - interval '{STUDIO_CLAIMED_TTL_MINUTES} minutes'))"""
 
 # What the campaign's generating Studio assets still hold, in integer minor
 # units: each one's reservation less the spend it has already landed in the
@@ -267,7 +280,7 @@ _STUDIO_HELD_SQL = f"""
       from studio_assets s
      where s.campaign_id = $1 and s.user_id = $2
        and s.status = 'generating' and s.reserved_minor > 0
-       and s.created_at > now() - interval '{STUDIO_RESERVATION_TTL_MINUTES} minutes'"""
+       and {STUDIO_HOLD_LIVE_SQL}"""
 
 
 async def spent_usd(campaign_id: UUID, *, user_id: str) -> Decimal:

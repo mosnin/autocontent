@@ -12,7 +12,9 @@ with the spend so far.
 A campaign's generation reserves its estimated cost at admission (under a
 lock on the campaign row), so concurrent generations cannot together
 overspend the budget; finishing or failing the row settles the reservation
-and the actual cost stands in the ledger.
+and the actual cost stands in the ledger. A worker claims its asset before it
+spends (``repo.claim``): one that arrives after its unclaimed hold lapsed
+finds the asset expired and never calls the provider.
 
 Nothing here invents output. With no adapter configured for the kind,
 ``submit`` raises ``NotConfigured`` and writes nothing.
@@ -119,6 +121,14 @@ async def run(
     there is nothing to run (no such asset, or it is not generating)."""
     row = await repo.get(asset_id, user_id=user_id)
     if row is None or row["status"] != "generating":
+        return None
+    # Claim before spending: a worker whose campaign hold has lapsed never
+    # calls the provider (its room may already be someone else's).
+    claim = await repo.claim(asset_id, user_id=user_id)
+    if claim == "expired":
+        log.warning("studio: asset %s expired before a worker started", asset_id)
+        return await repo.get(asset_id, user_id=user_id)
+    if claim is None:
         return None
     meter = CostMeter()
     try:

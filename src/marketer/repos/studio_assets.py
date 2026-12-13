@@ -16,7 +16,7 @@ from . import campaigns as campaigns_repo
 
 COLUMNS = """id, user_id, campaign_id, variant_of, kind, provider, model, prompt, params, status, error,
              cost_minor, currency, output_path, output_text, job_id, published_at, verdict,
-             graded_at, media_asset_id, reserved_minor, created_at, updated_at"""
+             graded_at, media_asset_id, reserved_minor, started_at, created_at, updated_at"""
 
 
 class LinkRefused(Exception):
@@ -79,6 +79,43 @@ async def start(
             json.dumps(params or {}), reserved,
         )
     return _row(row)
+
+
+async def claim(asset_id: UUID, *, user_id: str) -> str | None:
+    """Claim a generating asset for a worker, before it spends.
+
+    Returns ``"claimed"`` when this worker may generate. A campaign asset is
+    claimed under the campaign row lock, and only while its hold is live:
+    one whose unclaimed hold has lapsed (someone else may have spent that
+    room) is failed as expired here, nothing charged, and ``"expired"`` is
+    returned. None when there is nothing to run (not this account's, no longer
+    generating, or another worker already claimed it). Once claimed, the hold
+    lasts until the asset ends ready or failed."""
+    s_live = campaigns_repo.STUDIO_HOLD_LIVE_SQL
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        campaign_id = await conn.fetchval(
+            "select campaign_id from studio_assets where id = $1 and user_id = $2",
+            asset_id, user_id)
+        if campaign_id is not None:
+            await conn.execute("select 1 from campaigns where id = $1 for update", campaign_id)
+        claimed = await conn.fetchval(
+            f"""update studio_assets s set started_at = clock_timestamp(), updated_at = now()
+                 where s.id = $1 and s.user_id = $2 and s.status = 'generating'
+                   and s.started_at is null
+                   and (s.campaign_id is null or {s_live})
+                returning s.id""",
+            asset_id, user_id)
+        if claimed is not None:
+            return "claimed"
+        expired = await conn.fetchval(
+            """update studio_assets
+                  set status = 'failed', reserved_minor = 0, cost_minor = 0, updated_at = now(),
+                      error = 'expired: its budget hold lapsed before a worker started'
+                where id = $1 and user_id = $2 and status = 'generating' and started_at is null
+               returning id""",
+            asset_id, user_id)
+    return "expired" if expired is not None else None
 
 
 async def finish(
@@ -208,5 +245,5 @@ async def campaign_creative(campaign_id: UUID, *, user_id: str) -> list[dict[str
     return [dict(r) for r in rows]
 
 
-__all__ = ["BudgetSpent", "LinkRefused", "campaign_creative", "fail", "family", "finish", "get", "link_post",
+__all__ = ["BudgetSpent", "LinkRefused", "campaign_creative", "claim", "fail", "family", "finish", "get", "link_post",
            "list_for_user", "set_verdicts", "start"]

@@ -551,3 +551,64 @@ async def test_a_retry_admits_through_the_campaign_budget(pool, monkeypatch):
         await articles_repo.claim_for_retry(art.id, user_id=uid)
     assert (await articles_repo.get(art.id, user_id=uid)).status.value == "failed"
     assert await _committed(camp.id, uid) <= 500
+
+
+async def test_a_worker_that_starts_after_its_hold_lapsed_never_spends(pool, tmp_path):
+    """Admission at 10:00, worker only at 10:31: the unclaimed hold lapsed and
+    another generation took the room. The late worker must not call the
+    provider; it finds its asset expired, with nothing charged."""
+    from marketer.repos import campaigns, studio_assets
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Late", budget_usd=Decimal("1.00"))
+    late = FakeAdapter("copy", cost="1.00")
+    a = await service.submit(user_id=uid, kind="copy", prompt="a", campaign_id=c.id,
+                             adapters=(late,))
+    await pool.execute(
+        "update studio_assets set created_at = now() - interval '31 minutes' where id = $1", a["id"])
+    other = FakeAdapter("copy", cost="1.00")
+    b = await service.submit(user_id=uid, kind="copy", prompt="b", campaign_id=c.id,
+                             adapters=(other,))
+    assert b["reserved_minor"] == 100
+
+    gone = await service.run(user_id=uid, asset_id=a["id"], adapters=(late,),
+                             spend_factory=_spend, out_dir=tmp_path)
+    assert late.calls == []
+    assert gone["status"] == "failed" and gone["error"].startswith("expired")
+    assert (gone["cost_minor"], gone["reserved_minor"]) == (0, 0)
+    assert await pool.fetchval("select count(*) from spend_ledger where studio_asset_id = $1",
+                               a["id"]) == 0
+    # The one that holds the room still runs.
+    done = await service.run(user_id=uid, asset_id=b["id"], adapters=(other,),
+                             spend_factory=_spend, out_dir=tmp_path)
+    assert done["status"] == "ready" and len(other.calls) == 1
+    assert await campaigns.spent_usd(c.id, user_id=uid) == Decimal("1.00")
+    # Running the expired one again does nothing.
+    assert await studio_assets.claim(a["id"], user_id=uid) is None
+
+
+async def test_a_claimed_hold_does_not_lapse_while_the_worker_runs(pool):
+    """Once a worker has claimed its asset, its hold lasts however long ago it
+    was admitted, so nobody else can take that room mid-generation. Only a
+    crashed worker's hold lapses, well past the worker's timeout."""
+    from marketer.repos import campaigns, studio_assets
+    from marketer.studio import service
+
+    uid = await _user(pool)
+    c = await campaigns.create(user_id=uid, name="Slow", budget_usd=Decimal("1.00"))
+    full = FakeAdapter("copy", cost="1.00")
+    a = await service.submit(user_id=uid, kind="copy", prompt="a", campaign_id=c.id,
+                             adapters=(full,))
+    assert await studio_assets.claim(a["id"], user_id=uid) == "claimed"
+    assert await studio_assets.claim(a["id"], user_id=uid) is None  # one worker only
+    await pool.execute(
+        "update studio_assets set created_at = now() - interval '2 hours' where id = $1", a["id"])
+    with pytest.raises(service.BudgetSpent):
+        await service.submit(user_id=uid, kind="copy", prompt="b", campaign_id=c.id,
+                             adapters=(full,))
+    # A worker that crashed 31 minutes after starting no longer holds the room.
+    await pool.execute(
+        "update studio_assets set started_at = now() - interval '31 minutes' where id = $1", a["id"])
+    assert (await service.submit(user_id=uid, kind="copy", prompt="c", campaign_id=c.id,
+                                 adapters=(full,)))["reserved_minor"] == 100
