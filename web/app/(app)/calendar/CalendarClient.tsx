@@ -376,12 +376,7 @@ export function CalendarClient({
 
   return (
     <div className="space-y-6">
-      <DashHeading
-        as="h1"
-        sub={`Every scheduled post, next ${range} days. Updates every ${POLL_MS / 1000}s.`}
-      >
-        Calendar
-      </DashHeading>
+      <DashHeading as="h1">Calendar</DashHeading>
 
       {error && (
         <p className="text-sm text-muted-foreground">
@@ -479,7 +474,7 @@ export function CalendarClient({
                         Nothing scheduled in the next {range} days.{" "}
                         <Link
                           className="font-medium text-brand underline-offset-2 hover:underline"
-                          href="/dashboard"
+                          href="/niches"
                         >
                           Run a video
                         </Link>

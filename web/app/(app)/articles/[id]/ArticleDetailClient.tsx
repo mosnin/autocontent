@@ -80,9 +80,6 @@ export function ArticleDetailClient({
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
-          <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-            Article
-          </p>
           <div className="flex flex-wrap items-center gap-3">
             <ArticleStatusBadge status={article.status} />
             <code className="font-mono text-sm tabular-nums text-muted-foreground">

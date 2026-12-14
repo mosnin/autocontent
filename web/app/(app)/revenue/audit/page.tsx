@@ -29,7 +29,7 @@ export default async function RevenueAuditPage() {
   const rows = await api<AuditRow[]>("/api/v1/revenue/audit");
   return (
     <div className="space-y-8">
-      <DashHeading as="h1" sub="Append-only. Every policy change, consent, deal, run and decision.">
+      <DashHeading as="h1">
         Audit log
       </DashHeading>
       <DashPanel delay={0.05}>

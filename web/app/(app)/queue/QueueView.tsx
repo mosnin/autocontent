@@ -3,9 +3,8 @@ import type { Job, Niche } from "@/lib/types";
 import { FailuresInbox } from "./FailuresInbox";
 import { QueueClient } from "./QueueClient";
 
-export const dynamic = "force-dynamic";
-
-export default async function Queue() {
+// The render queue, one view of the Calendar (calendar/page.tsx).
+export async function QueueView() {
   const [jobs, niches] = await Promise.all([
     api<Job[]>("/api/v1/jobs?limit=100"),
     api<Niche[]>("/api/v1/niches"),

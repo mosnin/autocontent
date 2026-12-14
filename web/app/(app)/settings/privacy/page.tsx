@@ -20,19 +20,9 @@ export default async function PrivacyPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          Account
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Data &amp; privacy
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Download everything we hold about you, or permanently delete your
-          account. These controls put your GDPR rights to data portability and
-          erasure in your hands.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Data &amp; privacy
+      </h1>
 
       <PrivacyClient email={email} />
     </div>

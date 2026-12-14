@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DashHeading } from "@/components/hub/dashboard-kit";
 import { api } from "@/lib/api";
 import type { Niche } from "@/lib/types";
+import { FirstRenderOutcomeToast } from "./FirstRenderOutcomeToast";
 import { NichesTable } from "./NichesTable";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,9 @@ export default async function NichesPage() {
 
   return (
     <div className="space-y-6">
+      <FirstRenderOutcomeToast />
       <div className="flex items-center justify-between gap-4">
-        <DashHeading as="h1" sub="Every channel you run, each under its own budget and schedule.">
+        <DashHeading as="h1">
           Channels
         </DashHeading>
         {niches.length === 0 && (

@@ -11,21 +11,10 @@ import { toastActionError } from "@/lib/errors";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  DashHeading,
-  DashPanel,
-  DashRise,
-} from "@/components/hub/dashboard-kit";
 import { hubCardClass } from "@/components/hub/primitives";
 import { CampaignsTable } from "@/components/square/campaigns-table";
 import type { Campaign, Niche } from "@/lib/types";
@@ -49,9 +38,12 @@ export async function campaignMutate(path: string, method: string, body?: unknow
 export function CampaignsClient({
   initial,
   niches,
+  creating,
 }: {
   initial: Campaign[];
   niches: Niche[];
+  /** The view header's "New campaign" opens the form here (?new=1). */
+  creating: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = React.useState("");
@@ -83,31 +75,14 @@ export function CampaignsClient({
   };
 
   return (
-    <div className="space-y-10">
-      <DashHeading as="h1" sub="Content, SEO, and ads in one push - set a budget, set a window, let it run.">
-        Bring your next campaign to life
-      </DashHeading>
-
-      <DashRise delay={0.08}>
+    <div className="space-y-6">
+      {creating ? (
       <Card className={hubCardClass}>
-        <CardHeader>
-          <div className="grid gap-x-8 gap-y-1.5 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <CardTitle className="text-lg font-semibold tracking-tight">
-                New campaign
-              </CardTitle>
-              <CardDescription>
-                The budget caps generation credits (videos + articles). Ad
-                spend stays governed by the Ads product&apos;s guardrails.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 pt-6">
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="cmp-name">Name</Label>
-              <Input id="cmp-name" value={name}
+              <Input id="cmp-name" value={name} autoFocus
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Q3 product launch" />
             </div>
@@ -130,7 +105,12 @@ export function CampaignsClient({
                 onChange={(e) => setEndsAt(e.target.value)} />
             </div>
           </div>
-          <Button onClick={create} disabled={busy}>Create campaign</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={create} disabled={busy}>Create campaign</Button>
+            <Button asChild variant="ghost">
+              <Link href="/campaigns">Cancel</Link>
+            </Button>
+          </div>
           {niches.length === 0 && (
             <p className="text-xs text-muted-foreground">
               Campaign lanes pull from your existing channels.{" "}
@@ -141,18 +121,9 @@ export function CampaignsClient({
           )}
         </CardContent>
       </Card>
-      </DashRise>
+      ) : null}
 
-      <DashPanel delay={0.12} title="Your campaigns">
-        <CampaignsTable
-          campaigns={initial}
-          onNewCampaign={() => {
-            const el = document.getElementById("cmp-name");
-            el?.scrollIntoView({ behavior: "smooth", block: "center" });
-            el?.focus({ preventScroll: true });
-          }}
-        />
-      </DashPanel>
+      <CampaignsTable campaigns={initial} />
     </div>
   );
 }

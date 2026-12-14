@@ -76,11 +76,17 @@ export function CommandPalette() {
       <CommandList>
         <CommandEmpty>No results.</CommandEmpty>
         <CommandGroup heading="Pages" className={KICKER}>
-          <CommandItem onSelect={() => go("/dashboard")}>
-            Dashboard
+          <CommandItem onSelect={() => go("/home")}>
+            Brief
           </CommandItem>
-          <CommandItem onSelect={() => go("/queue")}>
-            Queue
+          <CommandItem onSelect={() => go("/campaigns")}>
+            Campaigns
+          </CommandItem>
+          <CommandItem onSelect={() => go("/calendar")}>
+            Calendar
+          </CommandItem>
+          <CommandItem onSelect={() => go("/library")}>
+            Library
           </CommandItem>
           <CommandItem onSelect={() => go("/articles")}>
             Articles

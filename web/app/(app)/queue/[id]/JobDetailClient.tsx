@@ -312,7 +312,7 @@ export function JobDetailClient({
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm">
-        <Link href="/queue">
+        <Link href="/calendar?view=queue">
           Back to queue
         </Link>
       </Button>
@@ -320,9 +320,6 @@ export function JobDetailClient({
       <Reveal>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
-            <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-              Video
-            </p>
             <div className="flex flex-wrap items-center gap-3">
               <StatusBadge status={job.status} />
             </div>

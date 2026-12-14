@@ -1,41 +1,42 @@
 "use client";
 
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Home } from "@/components/jiggicons";
+import { usePathname, useSearchParams } from "next/navigation";
+import useSWR from "swr";
+import { ChevronDown } from "@/components/jiggicons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/square/theme-toggle";
 import { openCommandPalette } from "@/components/command-palette";
-import { productForPath } from "@/lib/products";
-import { PRODUCT_ICONS } from "@/components/square/sidebar";
+import { currentItem, placeForPath, visibleSections } from "@/lib/places";
+import { PLACE_ICONS } from "@/components/square/sidebar";
+import { useAdsEnabled } from "@/lib/use-ads-enabled";
+import { clientFetch } from "@/lib/client-fetcher";
+import { cn } from "@/lib/utils";
 
 export function SquareHeader() {
   const pathname = usePathname();
-  const active = productForPath(pathname);
-
-  const isHome = pathname === "/home";
-  const Icon = isHome ? Home : PRODUCT_ICONS[active.id];
-
-  const page = active.groups
-    .flatMap((g) => g.items)
-    .filter((i) => !i.soon)
-    .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0];
-  const label = isHome ? "Home" : (page?.label ?? active.label);
-
-  // The primary action follows the product you're standing in — a "New
-  // campaign" button on the privacy page helps nobody. Revenue has none:
-  // its one action (run attribution) lives on the page it changes.
-  const primary: { label: string; href: string } | null =
-    active.id === "studio"
-      ? { label: "New video", href: "/dashboard" }
-      : active.id === "press"
-        ? { label: "New article", href: "/articles?new=1" }
-        : active.id === "ads"
-          ? { label: "New ad campaign", href: "/ads/campaigns/new" }
-          : active.id === "revenue"
-            ? null
-            : { label: "New campaign", href: "/campaigns" };
+  const active = placeForPath(pathname);
+  const ads = useAdsEnabled();
+  // Admin pages are listed only for admins; everyone else never sees a
+  // door that opens onto "Not authorized".
+  const { data: me } = useSWR<{ role?: string }>("/api/v1/users/me", clientFetch, {
+    revalidateOnFocus: false,
+  });
+  const sections = visibleSections(active, { ads, admin: me?.role === "admin" });
+  const pages = sections.flatMap((s) => s.items);
+  const page = currentItem(active, pathname);
+  const label = page?.label ?? active.label;
+  const Icon = PLACE_ICONS[active.id];
 
   return (
     // The view header: one 52px row, the title and the product it sits in,
@@ -43,10 +44,41 @@ export function SquareHeader() {
     <header className="app-view-header w-full shrink-0">
       <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger className="-ml-2 rounded-full" />
-        <div className="flex min-w-0 items-baseline gap-2">
-          <Icon className="text-muted-foreground size-4 shrink-0 self-center" />
-          <span className="truncate text-sm font-medium tracking-tight">{label}</span>
-          {!isHome && label !== active.label ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <Icon className="text-muted-foreground size-4 shrink-0" />
+          {pages.length > 1 ? (
+            // The place's other pages live here, not in the sidebar.
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button className="-ml-2 min-w-0 gap-1" pill size="sm" variant="ghost">
+                  <span className="truncate">{label}</span>
+                  <ChevronDown aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-52">
+                {sections.map((section, i) => (
+                  <Fragment key={section.label ?? "pages"}>
+                    {i > 0 ? <DropdownMenuSeparator /> : null}
+                    {section.label ? <DropdownMenuLabel>{section.label}</DropdownMenuLabel> : null}
+                    {section.items.map((item) => (
+                      <DropdownMenuItem asChild key={item.href}>
+                        <Link
+                          aria-current={item.href === page?.href ? "page" : undefined}
+                          className={cn(item.href === page?.href && "font-medium")}
+                          href={item.href}
+                        >
+                          {item.label}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                  </Fragment>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <span className="truncate text-sm font-medium tracking-tight">{label}</span>
+          )}
+          {label !== active.label ? (
             <span className="app-view-sub hidden truncate sm:inline">{active.label}</span>
           ) : null}
         </div>
@@ -64,15 +96,36 @@ export function SquareHeader() {
           </kbd>
         </button>
         <ThemeToggle />
-        {primary ? (
-          <Link
-            className="bg-foreground text-background focus-ring inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
-            href={primary.href}
-          >
-            {primary.label}
-          </Link>
-        ) : null}
+        <Suspense fallback={null}>
+          <PrimaryAction pathname={pathname} />
+        </Suspense>
       </div>
     </header>
+  );
+}
+
+// The primary action follows the page you're on: "New article" on
+// Articles, "New ad campaign" on ad campaigns (the Ads view of Campaigns
+// included), "New campaign" in Campaigns. Elsewhere the page carries its
+// own actions. It is the only New button on those pages.
+function PrimaryAction({ pathname }: { pathname: string }) {
+  const params = useSearchParams();
+  const adsView = pathname === "/campaigns" && params.get("view") === "ads";
+  const primary: { label: string; href: string } | null =
+    pathname.startsWith("/articles")
+      ? { label: "New article", href: "/articles?new=1" }
+      : pathname.startsWith("/ads/campaigns") || adsView
+        ? { label: "New ad campaign", href: "/ads/campaigns/new" }
+        : pathname === "/campaigns" || pathname.startsWith("/campaigns/")
+          ? { label: "New campaign", href: "/campaigns?new=1" }
+          : null;
+  if (!primary) return null;
+  return (
+    <Link
+      className="bg-foreground text-background focus-ring inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
+      href={primary.href}
+    >
+      {primary.label}
+    </Link>
   );
 }

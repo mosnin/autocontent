@@ -20,6 +20,9 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { archiveNicheAction } from "@/lib/actions";
 import {
   ColumnDef,
   flexRender,
@@ -30,7 +33,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
+import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, More, Search } from "@/components/jiggicons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -73,6 +76,50 @@ type NicheStatus = "active" | "archived";
 
 function nicheStatus(n: Niche): NicheStatus {
   return n.archived_at ? "archived" : "active";
+}
+
+/** A channel's row menu: edit it, or archive it (stops new posts). */
+function ChannelMenu({ niche }: { niche: Niche }) {
+  const router = useRouter();
+  async function onArchive() {
+    if (!confirm(`Archive channel "${niche.title}"? This will stop new posts.`)) return;
+    const fd = new FormData();
+    fd.set("niche_id", niche.id);
+    const res = await archiveNicheAction({ ok: false }, fd);
+    if (res.ok) {
+      toast.success(`Archived ${niche.title}`);
+      router.refresh();
+    } else {
+      toast.error(res.error ?? "Archive failed");
+    }
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-8" aria-label={`More options for ${niche.title}`}>
+          <More className="size-4" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem asChild>
+          <Link href={`/niches/${niche.id}/edit`}>Edit</Link>
+        </DropdownMenuItem>
+        {niche.archived_at ? null : (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                void onArchive();
+              }}
+            >
+              Archive
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 function StatusBadge({ status }: { status: NicheStatus }) {
@@ -215,6 +262,16 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
             {row.original.character_description || "-"}
           </span>
         ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        cell: ({ row }) => (
+          <div className="flex justify-end">
+            <ChannelMenu niche={row.original} />
+          </div>
+        ),
+        enableSorting: false,
       },
     ],
     []

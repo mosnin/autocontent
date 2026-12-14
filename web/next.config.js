@@ -88,6 +88,14 @@ const nextConfig = {
         destination: "/about",
         permanent: true,
       },
+      // The app is four places: Brief, Campaigns, Calendar and Library
+      // (lib/places.ts). Pages that became views of a place keep their
+      // addresses working. Temporary (307) while the places settle.
+      { source: "/dashboard", destination: "/niches", permanent: false },
+      { source: "/queue", destination: "/calendar?view=queue", permanent: false },
+      { source: "/scheduled", destination: "/calendar?view=posts", permanent: false },
+      { source: "/ads", destination: "/campaigns?view=ads", permanent: false },
+      { source: "/ads/campaigns", destination: "/campaigns?view=ads", permanent: false },
     ];
   },
 };

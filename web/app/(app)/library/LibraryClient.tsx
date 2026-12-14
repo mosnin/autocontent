@@ -237,7 +237,7 @@ export function LibraryClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <DashHeading as="h1" sub="Every video and clip you've produced - play, sort, remix.">
+        <DashHeading as="h1">
           Library
         </DashHeading>
         <Select value={nicheFilter} onValueChange={setNicheFilter}>
@@ -267,7 +267,7 @@ export function LibraryClient({
           <AssetGrid
             assets={finals ?? []}
             nicheTitle={nicheTitle}
-            empty="No final videos yet - run a video from the dashboard and it lands here."
+            empty="No final videos yet - run a video from a channel and it lands here."
           />
         </TabsContent>
 

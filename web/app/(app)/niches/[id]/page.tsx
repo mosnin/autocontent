@@ -144,8 +144,8 @@ export default async function NichePage({
     <div className="mx-auto max-w-4xl space-y-6">
       {/* back nav */}
       <Button asChild variant="ghost" size="sm">
-        <Link href="/dashboard">
-          Back to dashboard
+        <Link href="/niches">
+          Back to channels
         </Link>
       </Button>
 
@@ -153,17 +153,11 @@ export default async function NichePage({
       <Reveal>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-                Channel
-              </p>
-              {live && (
-                <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-brand">
-
-                  Live
-                </span>
-              )}
-            </div>
+            {live && (
+              <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-brand">
+                Live
+              </span>
+            )}
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">
               {niche.title}
             </h1>

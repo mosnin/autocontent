@@ -375,7 +375,12 @@ def test_settings_ui_does_not_claim_email_when_unconfigured():
     campaigns = (
         repo / "web/app/(app)/ads/campaigns/CampaignsClient.tsx"
     ).read_text()
-    overview = (repo / "web/app/(app)/ads/AdsOverviewShell.tsx").read_text()
+    # The ads overview and its stat tiles are gone; Ads is now a view of
+    # Campaigns, so the honest vocabulary is held on the Ads view itself.
+    overview = (
+        repo / "web/app/(app)/ads/campaigns/CampaignsClient.tsx"
+    ).read_text()
+    overview_words = overview.lower().replace("-", " ")
     approvals = (
         repo / "web/app/(app)/ads/approvals/ApprovalsClient.tsx"
     ).read_text()
@@ -385,15 +390,13 @@ def test_settings_ui_does_not_claim_email_when_unconfigured():
     assert "scale campaigns" not in campaigns
     assert "activation" not in campaigns
     assert "external campaign id" in campaigns
-    assert "live on platform" in overview
-    assert "marked active" in overview
-    assert "none marked active" in overview
-    assert "none active" not in overview
-    assert "Connected accounts" in overview
-    assert "Active accounts" not in overview
-    assert "draft, launch" not in overview
-    assert "to market" not in overview
-    assert "scale paid campaigns" not in overview
+    assert "live on platform" in overview_words
+    assert "marked active" in overview_words
+    assert "none active" not in overview_words
+    assert "active accounts" not in overview_words
+    assert "draft, launch" not in overview_words
+    assert "to market" not in overview_words
+    assert "scale paid campaigns" not in overview_words
     assert "Draft and mark campaigns active" in overview
     assert "external campaign id" in overview
     assert "Approved — spend guard is applying it" in approvals
@@ -433,9 +436,12 @@ def test_settings_ui_does_not_claim_email_when_unconfigured():
     assert "queued to publish" in email
     assert "just went out" not in email
     assert "shipped a video" not in email
-    dash = (repo / "web/app/(app)/dashboard/DashboardClient.tsx").read_text()
-    assert "Videos scheduled" in dash
-    assert "Videos published" not in dash
+    # The dashboard and its "Videos scheduled" tile are gone (the four
+    # places carry no video counters). The promise stands everywhere a
+    # count could come back: a queued video is never called published.
+    for root in ("web/app/(app)", "web/components"):
+        for f in (repo / root).rglob("*.tsx"):
+            assert "Videos published" not in f.read_text(), f
 
 
 def test_inline_paid_http_routes_refuse_unbilled():

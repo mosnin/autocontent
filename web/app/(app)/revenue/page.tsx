@@ -3,12 +3,9 @@
 // ledgers; with nothing recorded the page says so and shows how records
 // arrive. It never shows sample data.
 
-import { CheckmarkStarburst, CurrencyDollar, Footprints, Hourglass } from "@/components/jiggicons";
-
 import { DashHeading, DashPanel } from "@/components/hub/dashboard-kit";
 import { RunAttributionButton } from "@/components/revenue/actions";
 import { Cell, DataTable, EmptyCard, ProofBadge, RecordLink, Row, TextLink, ToneBadge, when } from "@/components/revenue/kit";
-import { SquareStatsCards } from "@/components/square/stats-cards";
 import { api } from "@/lib/api";
 import {
   CHANNEL_LABEL,
@@ -23,67 +20,26 @@ export default async function RevenuePage() {
   const ov = await api<RevenueOverview>("/api/v1/revenue/overview");
   const run = ov.latest_run;
   const hasLedger = ov.counts.touches > 0 || ov.counts.deals > 0;
-  const proven = ov.campaigns.filter((c) => c.proof === "proven").length;
 
   return (
     <div className="space-y-10">
       <DashHeading
         as="h1"
-        sub="Closed deals traced back to consented campaign touches. Descriptive, never causal."
+        sub={
+          run
+            ? `${formatByCurrency(run.revenue, "attributed_minor")} of ${formatByCurrency(run.revenue, "won_minor")} won, as of ${when(run.as_of)}. Descriptive, never causal.`
+            : "Descriptive, never causal."
+        }
       >
-        Revenue you can prove
+        Revenue
       </DashHeading>
-
-      <DashPanel delay={0.05}>
-        <SquareStatsCards
-          stats={[
-            {
-              key: "attributed",
-              label: "Attributed revenue",
-              icon: CurrencyDollar,
-              value: run ? formatByCurrency(run.revenue, "attributed_minor") : formatMinor(0),
-              delta: run
-                ? { text: `of ${formatByCurrency(run.revenue, "won_minor")} won` }
-                : null,
-            },
-            {
-              key: "proven",
-              label: "Campaigns proven",
-              icon: CheckmarkStarburst,
-              value: String(proven),
-              delta: run ? { text: `of ${ov.campaigns.length} credited` } : null,
-            },
-            {
-              key: "touches",
-              label: "Consented touches",
-              icon: Footprints,
-              value: ov.counts.touches.toLocaleString("en-US"),
-              delta: { text: `${ov.counts.deals.toLocaleString("en-US")} deals` },
-            },
-            {
-              key: "awaiting",
-              label: "Awaiting approval",
-              icon: Hourglass,
-              value: String(ov.counts.awaiting),
-              delta: { text: ov.policy.deliveries_enabled ? "Conversions on" : "Conversions off" },
-            },
-          ]}
-        />
-      </DashPanel>
 
       <DashPanel
         delay={0.1}
         title="By campaign"
         actions={
           hasLedger ? (
-            <div className="flex items-center gap-3">
-              {run ? (
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  As of {when(run.as_of)}
-                </span>
-              ) : null}
-              <RunAttributionButton variant={run ? "outline" : "default"} />
-            </div>
+            <RunAttributionButton variant={run ? "outline" : "default"} />
           ) : null
         }
       >

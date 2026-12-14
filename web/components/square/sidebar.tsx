@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountAvatar } from "@/components/user-avatar";
-import { CurrencyDollar, Grid, Megaphone, News, QuestionCircle, Search, Settings, Target, VideoClip } from "@/components/jiggicons";
+import { CalendarClock, Home, Image, Megaphone, QuestionCircle, Search, Settings } from "@/components/jiggicons";
 import type { JiggiconComponent } from "jiggicons-react";
 import {
   Sidebar,
@@ -19,20 +19,18 @@ import {
 } from "@/components/ui/sidebar";
 import { Logo } from "@/components/marketing/nav/logo";
 import { openCommandPalette } from "@/components/command-palette";
-import { visibleProducts, productForPath, type ProductId } from "@/lib/products";
-import { useAdsEnabled } from "@/lib/use-ads-enabled";
+import { PLACES, placeForPath, type PlaceId } from "@/lib/places";
 import { cn } from "@/lib/utils";
 import useSWR from "swr";
 import { clientFetch } from "@/lib/client-fetcher";
 import { formatUsd } from "@/lib/format";
 
-export const PRODUCT_ICONS: Record<ProductId, JiggiconComponent> = {
+export const PLACE_ICONS: Record<PlaceId, JiggiconComponent> = {
+  brief: Home,
   campaigns: Megaphone,
-  studio: VideoClip,
-  press: News,
-  ads: Target,
-  revenue: CurrencyDollar,
-  suite: Grid,
+  calendar: CalendarClock,
+  library: Image,
+  settings: Settings,
 };
 
 const bottomNavItems = [
@@ -49,24 +47,7 @@ export function SquareSidebar({
   account?: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const adsEnabled = useAdsEnabled();
-  const products = visibleProducts(adsEnabled);
-  const active = productForPath(pathname);
-  // The hub is home to every product — highlighting one there is a lie.
-  const onHub = pathname === "/home";
-  // Admin destinations render only for admins; everyone else never sees a
-  // door that opens onto "Not authorized".
-  const { data: me } = useSWR<{ role?: string }>("/api/v1/users/me", clientFetch, {
-    revalidateOnFocus: false,
-  });
-  const isAdmin = me?.role === "admin";
-  const activePages = active.groups
-    .filter((g) => g.label !== "Admin" || isAdmin)
-    .flatMap((g) => g.items);
-  const currentHref = activePages
-    .filter((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
-
+  const active = placeForPath(pathname);
   return (
     // On the window canvas beside the inset card: no rule, 30px rows, 12px
     // section labels. Layout adapted from yoji (Apache-2.0; see
@@ -90,11 +71,11 @@ export function SquareSidebar({
         <SidebarGroup className="p-0">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {products.map((product) => {
-                const Icon = PRODUCT_ICONS[product.id];
-                const isActive = !onHub && product.id === active.id;
+              {PLACES.map((place) => {
+                const Icon = PLACE_ICONS[place.id];
+                const isActive = place.id === active.id;
                 return (
-                  <SidebarMenuItem key={product.id}>
+                  <SidebarMenuItem key={place.id}>
                     <SidebarMenuButton
                       asChild
                       className={cn(
@@ -104,55 +85,9 @@ export function SquareSidebar({
                       )}
                       isActive={isActive}
                     >
-                      <Link href={product.home}>
+                      <Link href={place.home}>
                         <Icon aria-hidden />
-                        <span className="truncate">{product.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup className="p-0">
-          <p className="app-side-label">{active.label}</p>
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-0.5">
-              {activePages.map((item) => {
-                // Longest matching href wins (as in the header), so a
-                // product's Overview at /x stays unlit on /x/runs/123.
-                const current = item.href === currentHref;
-                if (item.soon) {
-                  // Coming-soon pages announce themselves instead of being
-                  // silently absent — visible, labeled, not clickable.
-                  return (
-                    <SidebarMenuItem key={item.href}>
-                      <div
-                        aria-disabled
-                        className="app-nav-soon flex items-center justify-between rounded-sm px-2 text-muted-foreground/60"
-                      >
-                        {item.label}
-                        <span className="rounded-full border px-1.5 text-[10px] uppercase tracking-wide">
-                          Soon
-                        </span>
-                      </div>
-                    </SidebarMenuItem>
-                  );
-                }
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      asChild
-                      className={cn(
-                        "app-nav-row font-normal",
-                        current && "bg-background text-foreground shadow-xs",
-                      )}
-                      isActive={current}
-                    >
-                      <Link href={item.href}>
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">{place.label}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -167,7 +102,14 @@ export function SquareSidebar({
         <SidebarMenu>
           {bottomNavItems.map((item) => (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton asChild className="app-nav-row font-normal">
+              <SidebarMenuButton
+                asChild
+                className={cn(
+                  "app-nav-row font-normal",
+                  item.href === "/settings" && active.id === "settings" && "bg-background text-foreground shadow-xs",
+                )}
+                isActive={item.href === "/settings" && active.id === "settings"}
+              >
                 <Link
                   href={item.href}
                   rel={"newTab" in item && item.newTab ? "noreferrer" : undefined}

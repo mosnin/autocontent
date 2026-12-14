@@ -34,10 +34,7 @@ export default async function SeoAuditDetailPage({
         <Link href="/seo-audit">Back to audits</Link>
       </Button>
       <div>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          AI SEO audit
-        </p>
-        <h1 className="mt-2 break-all text-2xl font-semibold tracking-tight">
+        <h1 className="break-all text-2xl font-semibold tracking-tight">
           {stored.host}
         </h1>
         <p className="text-sm text-muted-foreground">

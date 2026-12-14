@@ -35,12 +35,7 @@ export function SettingsShell({
 }) {
   return (
     <div className="space-y-10">
-      <DashHeading
-        as="h1"
-        sub="Spend caps, authentication, and per-account config for your marketer.sh workspace."
-      >
-        Everything behind the scenes
-      </DashHeading>
+      <DashHeading as="h1">Settings</DashHeading>
 
       <DashPanel delay={0.08} title="Account controls">
         <div className="grid gap-4 lg:grid-cols-2">

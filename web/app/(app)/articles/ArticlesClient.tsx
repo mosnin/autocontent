@@ -452,12 +452,7 @@ export function ArticlesClient({
 
   return (
     <div className="space-y-6">
-      <DashHeading
-        as="h1"
-        sub={`SEO-optimized written content - updates every ${POLL_MS / 1000}s.`}
-      >
-        Bring any keyword to page one
-      </DashHeading>
+      <DashHeading as="h1">Articles</DashHeading>
 
       {error && (
         <p className="text-sm text-muted-foreground">
@@ -697,12 +692,8 @@ function NewArticleDialog({
       <DialogContent>
         <form onSubmit={onSubmit} className="space-y-5">
           <DialogHeader>
-            <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-              New article
-            </p>
             <DialogTitle>Write an SEO article</DialogTitle>
             <DialogDescription>
-              We research, outline, write, and quality-check the piece.
               Leave the topic blank and it picks one for the channel.
             </DialogDescription>
           </DialogHeader>

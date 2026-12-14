@@ -47,7 +47,7 @@ function AvatarStub() {
 export default function PreviewCampaignsPage() {
   return (
     <SiteShell account={<AvatarStub />}>
-      <CampaignsClient initial={MOCK} niches={[]} />
+      <CampaignsClient creating initial={MOCK} niches={[]} />
     </SiteShell>
   );
 }

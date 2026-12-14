@@ -32,7 +32,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
+import { ChevronDoubleLeft, ChevronDoubleRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -100,14 +100,7 @@ function StatusBadge({ status }: { status: CampaignStatus }) {
   );
 }
 
-export function CampaignsTable({
-  campaigns,
-  onNewCampaign,
-}: {
-  campaigns: Campaign[];
-  /** Real action for the toolbar's New-campaign button. */
-  onNewCampaign?: () => void;
-}) {
+export function CampaignsTable({ campaigns }: { campaigns: Campaign[] }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [rowSelection, setRowSelection] = useState({});
   const [searchQuery, setSearchQuery] = useState("");
@@ -294,10 +287,6 @@ export function CampaignsTable({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <Button size="sm" className="ml-auto h-8 shrink-0 gap-1.5" onClick={onNewCampaign} aria-label="New campaign">
-          <Add className="size-3.5" />
-          <span className="hidden sm:inline">New campaign</span>
-        </Button>
       </div>
 
       <div className="app-grouped-table overflow-x-auto xl:overflow-visible">
@@ -334,13 +323,6 @@ export function CampaignsTable({
                             {STATUS_LABEL[status]}
                             <span className="app-group-count">{rows.length}</span>
                           </Button>
-                          {status === "draft" && onNewCampaign ? (
-                            <span className="app-group-actions">
-                              <Button variant="ghost" size="sm" onClick={onNewCampaign}>
-                                New campaign
-                              </Button>
-                            </span>
-                          ) : null}
                         </div>
                       </TableCell>
                     </TableRow>

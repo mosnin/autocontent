@@ -129,7 +129,12 @@ def test_signed_out_app_routes_go_to_app_sign_in_not_portal_or_404() -> None:
     )
     assert "signInUrl: SIGN_IN_URL" in source
     assert "accounts." not in source
-    assert '"dashboard"' in source
+    # /dashboard now redirects (next.config.js) to /niches, so the
+    # logged-out landing it guards is the niches segment.
+    assert '"niches"' in source
+    next_config = (_MIDDLEWARE.parent / "next.config.js").read_text()
+    assert 'source: "/dashboard"' in next_config
+    assert 'destination: "/niches"' in next_config
     # The in-app SignIn route must still exist — otherwise protect()
     # would 307 to a path that 404s.
     sign_in_page = _REPO / "web" / "app" / "sign-in" / "[[...sign-in]]" / "page.tsx"

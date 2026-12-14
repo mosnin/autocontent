@@ -455,7 +455,7 @@ export function QueueClient({
 
   return (
     <div className="space-y-6">
-      <DashHeading as="h1" sub={`Every video run. Updates every ${POLL_MS / 1000}s.`}>
+      <DashHeading as="h1">
         Queue
       </DashHeading>
 
@@ -558,9 +558,9 @@ export function QueueClient({
                         No videos yet.{" "}
                         <Link
                           className="font-medium text-brand underline-offset-2 hover:underline"
-                          href="/dashboard"
+                          href="/niches"
                         >
-                          Run one from the dashboard
+                          Run one from a channel
                         </Link>
                         , or press ⌘K.
                       </>

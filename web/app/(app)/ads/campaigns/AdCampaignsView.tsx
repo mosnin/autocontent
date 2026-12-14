@@ -2,9 +2,8 @@ import { api } from "@/lib/api";
 import type { AdAccount, AdCampaign } from "@/lib/ads-client";
 import { CampaignsClient } from "./CampaignsClient";
 
-export const dynamic = "force-dynamic";
-
-export default async function AdsCampaignsPage() {
+// Ad campaigns, the Ads view of Campaigns (campaigns/page.tsx).
+export async function AdCampaignsView() {
   let campaigns: AdCampaign[] = [];
   let accounts: AdAccount[] = [];
   try {
