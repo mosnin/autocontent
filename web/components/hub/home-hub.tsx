@@ -117,7 +117,7 @@ export function HomeHub() {
         </Rise>
         <Rise className="flex flex-wrap gap-2.5" delay={0.12}>
           {[
-            { label: "Queue a short", href: "/queue" },
+            { label: "Queue a short", href: "/calendar?view=queue" },
             { label: "Draft an article", href: "/articles?new=1" },
             { label: "Connect socials", href: "/connect" },
             { label: "Top up credits", href: "/settings/billing" },

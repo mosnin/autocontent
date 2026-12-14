@@ -217,7 +217,7 @@ export function CampaignDetailClient({
               )}
               {kind === "ad" && adCampaigns.length === 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  <Link className="font-medium text-brand underline-offset-2 hover:underline" href="/ads/campaigns">
+                  <Link className="font-medium text-brand underline-offset-2 hover:underline" href="/campaigns?view=ads">
                     Create an ad campaign
                   </Link>{" "}
                   to link it here.

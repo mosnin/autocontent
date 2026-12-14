@@ -32,10 +32,10 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
               Try again
             </button>
             <a
-              href="/dashboard"
+              href="/home"
               className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
-              Go to dashboard
+              Go to your brief
             </a>
           </div>
         </div>

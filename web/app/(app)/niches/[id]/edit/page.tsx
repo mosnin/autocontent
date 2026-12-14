@@ -30,8 +30,8 @@ export default async function EditNichePage({
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Button asChild variant="ghost" size="sm">
-        <Link href="/dashboard">
-          Back to dashboard
+        <Link href="/niches">
+          Back to channels
         </Link>
       </Button>
       <div>

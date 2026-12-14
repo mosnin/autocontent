@@ -314,7 +314,7 @@ export function CampaignsClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Campaigns</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Ad campaigns</h1>
         <p className="text-sm text-muted-foreground">
           Draft and mark campaigns active. Budgets and Mark active pass
           the spend guard; live-on-platform requires an external campaign id.

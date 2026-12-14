@@ -144,8 +144,8 @@ export default async function NichePage({
     <div className="mx-auto max-w-4xl space-y-6">
       {/* back nav */}
       <Button asChild variant="ghost" size="sm">
-        <Link href="/dashboard">
-          Back to dashboard
+        <Link href="/niches">
+          Back to channels
         </Link>
       </Button>
 

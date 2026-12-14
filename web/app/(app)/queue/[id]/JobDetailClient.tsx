@@ -312,7 +312,7 @@ export function JobDetailClient({
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm">
-        <Link href="/queue">
+        <Link href="/calendar?view=queue">
           Back to queue
         </Link>
       </Button>

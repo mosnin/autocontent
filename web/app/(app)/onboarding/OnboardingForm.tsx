@@ -258,7 +258,7 @@ export function OnboardingForm({
     setSubmitting(false);
     if (res.ok) {
       toast.success("Channel created");
-      router.push("/dashboard");
+      router.push("/niches");
     } else if (res.error) {
       toast.error(res.error);
     }
@@ -367,7 +367,7 @@ function StepIdentity() {
               <Input placeholder="Claymation econ teacher" {...field} />
             </FormControl>
             <FormDescription>
-              Short, human name for this channel - shown across your dashboard.
+              Short, human name for this channel - shown across Marketer.
             </FormDescription>
             <FormMessage />
           </FormItem>

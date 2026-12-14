@@ -229,18 +229,18 @@ export async function createNicheAction(
       firstJobId = job.id;
     } catch (e) {
       // The channel exists; the render didn't start. Carry the reason to
-      // the dashboard so the promise of the checkbox isn't silently broken.
+      // the channels page so the promise of the checkbox isn't silently broken.
       firstRunError = errorMessage(e);
     }
   }
 
-  revalidatePath("/dashboard");
-  revalidatePath("/queue");
+  revalidatePath("/niches");
+  revalidatePath("/calendar");
   if (firstJobId) redirect(`/queue/${firstJobId}`);
   if (firstRunError) {
-    redirect(`/dashboard?first_render=failed&reason=${encodeURIComponent(firstRunError)}`);
+    redirect(`/niches?first_render=failed&reason=${encodeURIComponent(firstRunError)}`);
   }
-  redirect("/dashboard");
+  redirect("/niches");
 }
 
 export async function updateNicheAction(
@@ -296,9 +296,9 @@ export async function updateNicheAction(
     return { ok: false, error: errorMessage(e) };
   }
 
-  revalidatePath("/dashboard");
+  revalidatePath("/niches");
   revalidatePath(`/niches/${niche_id}/edit`);
-  redirect("/dashboard");
+  redirect("/niches");
 }
 
 export async function enqueueJobAction(
@@ -318,8 +318,8 @@ export async function enqueueJobAction(
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
-  revalidatePath("/queue");
-  revalidatePath("/dashboard");
+  revalidatePath("/calendar");
+  revalidatePath("/niches");
   // A new job also changes the niche's recent-jobs table + the niches list.
   revalidatePath("/niches/[id]", "page");
   revalidatePath("/niches");
@@ -337,7 +337,7 @@ export async function approveJobAction(
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
-  revalidatePath("/queue");
+  revalidatePath("/calendar");
   revalidatePath("/queue/[id]", "page");
   return { ok: true };
 }
@@ -353,7 +353,7 @@ export async function rejectJobAction(
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
-  revalidatePath("/queue");
+  revalidatePath("/calendar");
   revalidatePath("/queue/[id]", "page");
   return { ok: true };
 }
@@ -369,7 +369,7 @@ export async function retryJobAction(
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
-  revalidatePath("/queue");
+  revalidatePath("/calendar");
   revalidatePath("/queue/[id]", "page");
   return { ok: true };
 }
@@ -423,7 +423,7 @@ export async function archiveNicheAction(
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
-  revalidatePath("/dashboard");
+  revalidatePath("/niches");
   revalidatePath("/niches");
   revalidatePath("/niches/[id]", "page");
   return { ok: true };

@@ -150,7 +150,7 @@ export function NewCampaignClient({ accounts }: { accounts: AdAccount[] }) {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => router.push("/ads/campaigns")}
+                onClick={() => router.push("/campaigns?view=ads")}
                 disabled={busy}
               >
                 Cancel

@@ -24,7 +24,7 @@ export default function NotFound() {
         </CardContent>
         <CardFooter className="justify-center">
           <Button asChild>
-            <Link href="/dashboard">Go to dashboard</Link>
+            <Link href="/home">Go to your brief</Link>
           </Button>
         </CardFooter>
       </Card>

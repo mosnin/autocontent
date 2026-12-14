@@ -110,7 +110,7 @@ export function LatestVideos() {
             </div>
           </div>
           <Button asChild size="sm" variant="ghost">
-            <Link href="/queue?status_filter=done">
+            <Link href="/calendar?view=queue&status_filter=done">
               See all
             </Link>
           </Button>
@@ -120,7 +120,7 @@ export function LatestVideos() {
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold tracking-tight">Latest videos</h2>
         <Button asChild size="sm" variant="ghost">
-          <Link href="/queue">
+          <Link href="/calendar?view=queue">
             All jobs
           </Link>
         </Button>
@@ -180,7 +180,7 @@ export function LatestVideos() {
             </div>
           )}
           <Button asChild>
-            <Link href={revealJob ? `/queue/${revealJob.id}` : "/queue"}>
+            <Link href={revealJob ? `/queue/${revealJob.id}` : "/calendar?view=queue"}>
               See the full breakdown
             </Link>
           </Button>

@@ -74,8 +74,8 @@ export default async function OnboardingNext() {
 
       <p className="text-sm text-muted-foreground">
         Ready?{" "}
-        <Link className="font-medium text-foreground underline underline-offset-4" href="/dashboard">
-          Go to the dashboard
+        <Link className="font-medium text-foreground underline underline-offset-4" href="/home">
+          Go to your brief
         </Link>
         .
       </p>

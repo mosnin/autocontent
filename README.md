@@ -304,7 +304,7 @@ backend/               # FastAPI on Modal — REST surface for the web UI
   auth.py              # Clerk JWT verification
   routes/              # users, niches, jobs
 web/                   # Next.js (App Router) + Clerk
-  app/                 # /, /onboarding, /dashboard, /queue
+  app/                 # /, /home, /campaigns, /calendar, /library
   lib/api.ts           # JWT-attaching fetch client
 db/migrations/         # plain SQL, applied in filename order
 modal_app.py           # Modal entry: run_pipeline, nightly_batch, api (ASGI)

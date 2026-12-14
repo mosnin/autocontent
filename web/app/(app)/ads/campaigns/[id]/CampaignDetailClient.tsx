@@ -97,7 +97,7 @@ export function CampaignDetailClient({
   return (
     <div className="space-y-6">
       <Link
-        href="/ads/campaigns"
+        href="/campaigns?view=ads"
         className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
       >
         Campaigns

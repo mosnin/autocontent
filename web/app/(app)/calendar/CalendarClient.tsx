@@ -479,7 +479,7 @@ export function CalendarClient({
                         Nothing scheduled in the next {range} days.{" "}
                         <Link
                           className="font-medium text-brand underline-offset-2 hover:underline"
-                          href="/dashboard"
+                          href="/niches"
                         >
                           Run a video
                         </Link>
