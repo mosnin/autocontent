@@ -73,10 +73,16 @@ def env(monkeypatch):
     async def fake_pending(cid, *, user_id):
         return state.get("pending", 0)
 
+    async def fake_projection(cid, *, user_id):
+        return campaigns_repo.BudgetProjection(
+            spent_usd=state["spent"], pending=state.get("pending", 0),
+            studio_held_minor=state.get("studio_held_minor", 0))
+
     monkeypatch.setattr(campaigns_repo, "spent_usd", fake_spent)
     monkeypatch.setattr(campaigns_repo, "list_items", fake_items)
     monkeypatch.setattr(campaigns_repo, "work_counts", fake_counts)
     monkeypatch.setattr(campaigns_repo, "pending_work_count", fake_pending)
+    monkeypatch.setattr(campaigns_repo, "budget_projection", fake_projection)
     monkeypatch.setattr(campaigns_repo, "set_status", fake_status)
     monkeypatch.setattr(niches_repo, "get", fake_niche_get)
 
@@ -132,6 +138,21 @@ async def test_budget_exhaustion_completes(env):
     result = await _tick(env)
     assert result["action"] == "completed" and "budget" in result["reason"]
     assert env["status_calls"] == ["completed"]
+
+
+async def test_studio_reservations_count_against_the_budget(env):
+    """A Studio generation in flight holds its estimate: the runner leaves
+    the room it holds alone rather than spawning into it."""
+    art_niche = uuid4()
+    env["niches"][art_niche] = _niche(art_niche)
+    env["items"] = [CampaignItem(id=uuid4(), campaign_id=env["campaign"].id, user_id=USER,
+                                 kind="article", ref_id=art_niche, cadence_per_week=3)]
+    env["studio_held_minor"] = 4800  # $48 of $50 held: no room for a $2.50 piece
+    result = await _tick(env)
+    assert result["action"] == "ticked" and env["articles"] == []
+    env["studio_held_minor"] = 0
+    await _tick(env)
+    assert env["articles"] == [art_niche]
 
 
 async def test_due_lanes_spawn_video_and_article(env):

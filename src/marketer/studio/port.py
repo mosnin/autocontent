@@ -82,6 +82,11 @@ class StudioAdapter(Protocol):
 
     def model(self) -> str: ...
 
+    # What one generation of this prompt is expected to cost: the same figure
+    # the provider checks before it calls (``ensure_can_spend``). A campaign
+    # generation reserves it against the budget until the real cost lands.
+    def estimate_usd(self, prompt: str) -> Decimal: ...
+
     async def generate(self, req: GenerationRequest, meter: CostMeter) -> Generated: ...
 
 

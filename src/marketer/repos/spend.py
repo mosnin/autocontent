@@ -7,33 +7,53 @@ from ..db import get_pool
 from ..models import SpendEntry, SpendHistoryRow
 
 
+# The campaign a charge belongs to, through whichever piece it is for.
+_CAMPAIGN_LOCK_SQL = """
+    select id from campaigns
+     where id = coalesce(
+             (select campaign_id from studio_assets where id = $1),
+             (select campaign_id from jobs where id = $2),
+             (select campaign_id from articles where id = $3),
+             (select campaign_id from image_posts where id = $4))
+     for update"""
+
+
 async def record(entry: SpendEntry) -> None:
+    """Write one charge. A charge for a campaign's piece first takes the
+    campaign row's lock, the same lock the Studio's budget admission holds,
+    so a charge and an admission are serialized: admission never reads a
+    snapshot taken while a charge is half landed."""
     pool = await get_pool()
-    if entry.studio_asset_id is not None:
-        # A Studio generation (migration 0050). Kept a separate statement so
-        # every other spend path writes exactly the columns it always has.
-        await pool.execute(
+    async with pool.acquire() as conn, conn.transaction():
+        if any((entry.studio_asset_id, entry.job_id, entry.article_id, entry.image_post_id)):
+            await conn.execute(_CAMPAIGN_LOCK_SQL, entry.studio_asset_id, entry.job_id,
+                               entry.article_id, entry.image_post_id)
+        if entry.studio_asset_id is not None:
+            # A Studio generation (migration 0050). Kept a separate statement so
+            # every other spend path writes exactly the columns it always has.
+            await conn.execute(
+                """
+                insert into spend_ledger
+                    (user_id, niche_id, job_id, article_id, image_post_id, studio_asset_id,
+                     provider, sku, units, cost_usd)
+                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                """,
+                entry.user_id, entry.niche_id, entry.job_id, entry.article_id,
+                entry.image_post_id, entry.studio_asset_id,
+                entry.provider, entry.sku, entry.units, entry.cost_usd,
+            )
+            return
+        await conn.execute(
             """
             insert into spend_ledger
-                (user_id, niche_id, job_id, article_id, image_post_id, studio_asset_id,
-                 provider, sku, units, cost_usd)
-            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                (user_id, niche_id, job_id, article_id, image_post_id, provider, sku, units,
+                 cost_usd)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             """,
             entry.user_id, entry.niche_id, entry.job_id, entry.article_id,
-            entry.image_post_id, entry.studio_asset_id,
+            entry.image_post_id,
             entry.provider, entry.sku, entry.units, entry.cost_usd,
         )
-        return
-    await pool.execute(
-        """
-        insert into spend_ledger
-            (user_id, niche_id, job_id, article_id, image_post_id, provider, sku, units, cost_usd)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-        """,
-        entry.user_id, entry.niche_id, entry.job_id, entry.article_id,
-        entry.image_post_id,
-        entry.provider, entry.sku, entry.units, entry.cost_usd,
-    )
 
 
 async def today_spend_usd(*, user_id: str, niche_id: UUID) -> Decimal:

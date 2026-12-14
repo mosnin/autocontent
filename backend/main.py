@@ -12,6 +12,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from marketer.config import settings
 from marketer.logging import configure as _configure_logging
+from marketer.repos import campaigns as campaigns_repo
 
 from .cors import resolve_cors_origins
 from .rate_limit import limiter
@@ -72,6 +73,12 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
 
 
+async def _budget_spent_handler(request, exc: Exception):
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
 def create_app() -> FastAPI:
     _configure_logging()
 
@@ -81,6 +88,10 @@ def create_app() -> FastAPI:
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.add_middleware(SlowAPIMiddleware)
+
+    # Every spend-bearing campaign path admits through campaigns.admit; a
+    # refusal reads the same everywhere (a create, a retry, a generation).
+    app.add_exception_handler(campaigns_repo.BudgetSpent, _budget_spent_handler)
 
     allow_origins, allow_credentials = resolve_cors_origins(
         settings.web_origin, settings.app_url

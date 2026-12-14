@@ -43,6 +43,12 @@ class OpenAIImage:
 
         return openai_images.SKU
 
+    def estimate_usd(self, prompt: str) -> Decimal:
+        from ..services import openai_images
+        from ..services.openai_pricing import image_cost
+
+        return image_cost("medium", size=openai_images.SIZE_9_16)
+
     async def generate(self, req: GenerationRequest, meter: CostMeter) -> Generated:
         from ..services import openai_images
 
@@ -62,6 +68,11 @@ class GrokVideo:
         from ..services import grok_imagine
 
         return grok_imagine.SKU
+
+    def estimate_usd(self, prompt: str) -> Decimal:
+        from ..services.xai_pricing import imagine_video_cost
+
+        return imagine_video_cost(5.0)
 
     async def generate(self, req: GenerationRequest, meter: CostMeter) -> Generated:
         from ..services import grok_imagine
@@ -85,6 +96,11 @@ class OpenAIVoice:
 
         return openai_tts.SKU
 
+    def estimate_usd(self, prompt: str) -> Decimal:
+        from ..services.openai_pricing import tts_cost_estimated
+
+        return tts_cost_estimated(len(prompt))
+
     async def generate(self, req: GenerationRequest, meter: CostMeter) -> Generated:
         from ..services import openai_tts
 
@@ -106,6 +122,11 @@ class ElevenLabsVoice:
     def model(self) -> str:
         return settings.elevenlabs_model_id
 
+    def estimate_usd(self, prompt: str) -> Decimal:
+        from ..services import elevenlabs_tts
+
+        return elevenlabs_tts.tts_cost(len(prompt))
+
     async def generate(self, req: GenerationRequest, meter: CostMeter) -> Generated:
         from ..services import elevenlabs_tts
 
@@ -125,6 +146,11 @@ class OpenAICopy:
 
     def model(self) -> str:
         return settings.article_writer_model
+
+    def estimate_usd(self, prompt: str) -> Decimal:
+        from ..services.openai_pricing import LLM_CALL_ESTIMATE_USD
+
+        return LLM_CALL_ESTIMATE_USD
 
     async def generate(self, req: GenerationRequest, meter: CostMeter) -> Generated:
         from ..articles import llm

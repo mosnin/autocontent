@@ -7,11 +7,13 @@ spend_ledger through those foreign keys.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from .. import admetos_outbox
+from ..config import settings
 from ..db import get_pool
 from ..models import Campaign, CampaignItem
 
@@ -223,24 +225,145 @@ async def remove_item(item_id: UUID, *, user_id: str) -> bool:
 
 # --------------------------------------------------------------------------- rollups
 
+# One fragment per figure, so spent_usd, pending_work_count and the budget
+# projection can never disagree about what a campaign has spent or holds.
+# Each reads $1 = campaign id, $2 = user id.
+_LANDED_SQL = """
+    select coalesce(sum(sl.cost_usd), 0) from spend_ledger sl
+     where sl.user_id = $2
+       and (
+         sl.job_id in (select id from jobs where campaign_id = $1)
+         or sl.article_id in (select id from articles where campaign_id = $1)
+         or sl.image_post_id in (select id from image_posts where campaign_id = $1)
+         or sl.studio_asset_id in (select id from studio_assets where campaign_id = $1)
+       )"""
+
+_PENDING_SQL = """
+    select
+      (select count(*) from jobs
+        where campaign_id = $1 and user_id = $2
+          and status not in ('done', 'failed', 'skipped', 'rejected')) +
+      (select count(*) from articles
+        where campaign_id = $1 and user_id = $2
+          and status not in ('done', 'failed')) +
+      (select count(*) from image_posts
+        where campaign_id = $1 and user_id = $2
+          and status not in ('done', 'failed'))"""
+
+# A Studio generation's hold, and when it lapses. A worker claims its asset
+# (``studio_assets.claim``, sets started_at) before it spends:
+#   unclaimed  the hold lapses STUDIO_UNCLAIMED_TTL_MINUTES after admission;
+#              a worker arriving later finds it expired and never spends.
+#   claimed    the hold lasts until the asset ends ready or failed. Only a
+#              crashed worker's hold lapses, STUDIO_CLAIMED_TTL_MINUTES after
+#              it started: the Modal timeout (15 minutes) plus a margin.
+# clock_timestamp(), not now(): a statement that waited for the campaign lock
+# must judge expiry at the moment it runs, not when its transaction began.
+STUDIO_UNCLAIMED_TTL_MINUTES = 30
+STUDIO_CLAIMED_TTL_MINUTES = 30
+
+STUDIO_HOLD_LIVE_SQL = f"""(
+       (s.started_at is null
+        and s.created_at > clock_timestamp() - interval '{STUDIO_UNCLAIMED_TTL_MINUTES} minutes')
+    or (s.started_at is not null
+        and s.started_at > clock_timestamp() - interval '{STUDIO_CLAIMED_TTL_MINUTES} minutes'))"""
+
+# What the campaign's generating Studio assets still hold, in integer minor
+# units: each one's reservation less the spend it has already landed in the
+# ledger (that part is in the landed figure).
+_STUDIO_HELD_SQL = f"""
+    select coalesce(sum(greatest(
+             s.reserved_minor - floor(coalesce(
+                 (select sum(cost_usd) from spend_ledger
+                   where studio_asset_id = s.id and user_id = s.user_id), 0) * 100)::bigint,
+             0)), 0)
+      from studio_assets s
+     where s.campaign_id = $1 and s.user_id = $2
+       and s.status = 'generating' and s.reserved_minor > 0
+       and {STUDIO_HOLD_LIVE_SQL}"""
+
+
 async def spent_usd(campaign_id: UUID, *, user_id: str) -> Decimal:
     """Content-credit spend attributed to this campaign (video jobs,
     articles and image posts it spawned, and its Studio assets)."""
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        select coalesce(sum(sl.cost_usd), 0) as total from spend_ledger sl
-        where sl.user_id = $2
-          and (
-            sl.job_id in (select id from jobs where campaign_id = $1)
-            or sl.article_id in (select id from articles where campaign_id = $1)
-            or sl.image_post_id in (select id from image_posts where campaign_id = $1)
-            or sl.studio_asset_id in (select id from studio_assets where campaign_id = $1)
-          )
-        """,
+    return Decimal(await pool.fetchval(_LANDED_SQL, campaign_id, user_id))
+
+
+@dataclass(frozen=True)
+class BudgetProjection:
+    """Landed spend, in-flight pieces and Studio holds, read in one statement
+    so all three come from one snapshot: a charge landing mid-read can never
+    be counted as neither spend nor hold."""
+
+    spent_usd: Decimal
+    pending: int
+    studio_held_minor: int
+
+    def committed_minor(self, est_per_piece_usd: Decimal) -> int:
+        """What the campaign has spent or holds, in integer minor units: landed
+        spend, each in-flight piece at the per-piece estimate, and Studio holds."""
+        from ..campaign_plan import to_minor
+
+        return (to_minor(self.spent_usd) + to_minor(est_per_piece_usd * self.pending)
+                + self.studio_held_minor)
+
+
+async def budget_projection(campaign_id: UUID, *, user_id: str, conn=None) -> BudgetProjection:
+    """The one budget projection: the campaign runner's and the Studio's
+    admission. ``conn`` reads inside a caller's transaction (admission holds
+    the campaign row lock, which ``spend.record`` also takes before it writes)."""
+    db = conn or await get_pool()
+    row = await db.fetchrow(
+        f"select ({_LANDED_SQL}) as spent, ({_PENDING_SQL}) as pending, "
+        f"({_STUDIO_HELD_SQL}) as held",
         campaign_id, user_id,
     )
-    return Decimal(row["total"])
+    return BudgetProjection(spent_usd=Decimal(row["spent"]), pending=int(row["pending"]),
+                            studio_held_minor=int(row["held"]))
+
+
+class BudgetSpent(Exception):
+    """The campaign has no room left in its budget for this work. Safe to show."""
+
+
+class CampaignNotFound(LookupError):
+    """The campaign is not this account's."""
+
+
+def piece_estimate_minor() -> int:
+    """The runner's per-piece estimate (a video, article or image post) in
+    integer minor units: what an in-flight piece holds against the budget."""
+    from ..campaign_plan import to_minor
+
+    return to_minor(Decimal(str(settings.campaign_est_cost_per_piece_usd)))
+
+
+async def admit(conn, campaign_id: UUID, *, user_id: str, reserve_minor: int) -> None:
+    """The one admission for spend-bearing campaign work: the runner's pieces,
+    their retries and the Studio's generations all come through here.
+
+    Run it inside ``conn``'s transaction, then insert (or requeue) the work in
+    that same transaction: it takes the campaign row lock (the lock
+    ``spend.record`` also takes before a charge lands), reads the projection
+    in one statement, and refuses with ``BudgetSpent`` unless what the
+    campaign has spent and holds plus ``reserve_minor`` fits the budget. The
+    lock is held until the caller commits, so two admissions can never both
+    spend the same headroom. Dispatch the work only after the commit."""
+    from ..campaign_plan import to_minor
+
+    if reserve_minor < 0:
+        raise ValueError("a reservation is never negative")
+    budget_usd = await conn.fetchval(
+        "select budget_usd from campaigns where id = $1 and user_id = $2 for update",
+        campaign_id, user_id)
+    if budget_usd is None:
+        raise CampaignNotFound("campaign not found")
+    proj = await budget_projection(campaign_id, user_id=user_id, conn=conn)
+    committed = proj.committed_minor(Decimal(str(settings.campaign_est_cost_per_piece_usd)))
+    budget = to_minor(Decimal(budget_usd))
+    if committed >= budget or committed + reserve_minor > budget:
+        raise BudgetSpent("this campaign has spent its budget")
 
 
 async def work_counts(campaign_id: UUID, *, user_id: str) -> dict:
@@ -300,22 +423,6 @@ async def work_counts(campaign_id: UUID, *, user_id: str) -> dict:
 
 
 async def pending_work_count(campaign_id: UUID, *, user_id: str) -> int:
-    """In-flight (non-terminal) work attributed to the campaign — used to
-    project unlanded spend before spawning more."""
+    """In-flight (non-terminal) work attributed to the campaign."""
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        select
-          (select count(*) from jobs
-            where campaign_id = $1 and user_id = $2
-              and status not in ('done', 'failed', 'skipped', 'rejected')) +
-          (select count(*) from articles
-            where campaign_id = $1 and user_id = $2
-              and status not in ('done', 'failed')) +
-          (select count(*) from image_posts
-            where campaign_id = $1 and user_id = $2
-              and status not in ('done', 'failed')) as pending
-        """,
-        campaign_id, user_id,
-    )
-    return int(row["pending"])
+    return int(await pool.fetchval(_PENDING_SQL, campaign_id, user_id))

@@ -12,14 +12,19 @@ from uuid import UUID
 
 from .. import admetos_outbox
 from ..db import get_pool
+from . import campaigns as campaigns_repo
 
 COLUMNS = """id, user_id, campaign_id, variant_of, kind, provider, model, prompt, params, status, error,
              cost_minor, currency, output_path, output_text, job_id, published_at, verdict,
-             graded_at, created_at, updated_at"""
+             graded_at, media_asset_id, reserved_minor, started_at, created_at, updated_at"""
 
 
 class LinkRefused(Exception):
     """The asset cannot be linked to that video. Safe to show."""
+
+
+# Raised by the shared campaign admission (repos.campaigns.admit).
+BudgetSpent = campaigns_repo.BudgetSpent
 
 
 def _row(row: Any) -> dict[str, Any] | None:
@@ -34,49 +39,110 @@ def _row(row: Any) -> dict[str, Any] | None:
 async def start(
     *, user_id: str, kind: str, provider: str, model: str, prompt: str,
     campaign_id: UUID | None = None, variant_of: UUID | None = None,
-    params: dict[str, Any] | None = None,
+    params: dict[str, Any] | None = None, reserve_minor: int = 0,
 ) -> dict[str, Any] | None:
     """The row a generation writes before it calls a provider. None when the
-    campaign or the base asset is not this account's (or is a different kind)."""
+    campaign or the base asset is not this account's (or is a different kind).
+
+    A campaign's generation reserves ``reserve_minor`` (its estimated cost,
+    integer minor units) against the campaign's budget. Admission locks the
+    campaign row, so concurrent generations for one campaign are admitted one
+    at a time (``campaigns.admit``, the one admission every spend-bearing
+    campaign path uses), and admits only while landed spend, the runner's
+    in-flight pieces, every open Studio reservation and this one fit the
+    budget; otherwise ``BudgetSpent`` and nothing is written."""
     pool = await get_pool()
-    row = await pool.fetchrow(
-        f"""insert into studio_assets
-                (user_id, campaign_id, variant_of, kind, provider, model, prompt, params)
-            -- A variant of a variant is a variant of the same base: one family.
-            select $1, $2,
-                   (select coalesce(variant_of, id) from studio_assets where id = $3 and user_id = $1),
-                   $4, $5, $6, $7, $8::jsonb
-             where ($2::uuid is null or exists
-                    (select 1 from campaigns where id = $2 and user_id = $1))
-               and ($3::uuid is null or exists
-                    (select 1 from studio_assets where id = $3 and user_id = $1 and kind = $4))
-            returning {COLUMNS}""",
-        user_id, campaign_id, variant_of, kind, provider, model, prompt, json.dumps(params or {}),
-    )
+    async with pool.acquire() as conn, conn.transaction():
+        reserved = 0
+        if campaign_id is not None:
+            try:
+                await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                           reserve_minor=reserve_minor)
+            except campaigns_repo.CampaignNotFound:
+                return None
+            reserved = reserve_minor
+        row = await conn.fetchrow(
+            f"""insert into studio_assets
+                    (user_id, campaign_id, variant_of, kind, provider, model, prompt, params,
+                     reserved_minor)
+                -- A variant of a variant is a variant of the same base: one family.
+                select $1, $2,
+                       (select coalesce(variant_of, id) from studio_assets
+                         where id = $3 and user_id = $1),
+                       $4, $5, $6, $7, $8::jsonb, $9
+                 where ($2::uuid is null or exists
+                        (select 1 from campaigns where id = $2 and user_id = $1))
+                   and ($3::uuid is null or exists
+                        (select 1 from studio_assets where id = $3 and user_id = $1 and kind = $4))
+                returning {COLUMNS}""",
+            user_id, campaign_id, variant_of, kind, provider, model, prompt,
+            json.dumps(params or {}), reserved,
+        )
     return _row(row)
+
+
+async def claim(asset_id: UUID, *, user_id: str) -> str | None:
+    """Claim a generating asset for a worker, before it spends.
+
+    Returns ``"claimed"`` when this worker may generate. A campaign asset is
+    claimed under the campaign row lock, and only while its hold is live:
+    one whose unclaimed hold has lapsed (someone else may have spent that
+    room) is failed as expired here, nothing charged, and ``"expired"`` is
+    returned. None when there is nothing to run (not this account's, no longer
+    generating, or another worker already claimed it). Once claimed, the hold
+    lasts until the asset ends ready or failed."""
+    s_live = campaigns_repo.STUDIO_HOLD_LIVE_SQL
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        campaign_id = await conn.fetchval(
+            "select campaign_id from studio_assets where id = $1 and user_id = $2",
+            asset_id, user_id)
+        if campaign_id is not None:
+            await conn.execute("select 1 from campaigns where id = $1 for update", campaign_id)
+        claimed = await conn.fetchval(
+            f"""update studio_assets s set started_at = clock_timestamp(), updated_at = now()
+                 where s.id = $1 and s.user_id = $2 and s.status = 'generating'
+                   and s.started_at is null
+                   and (s.campaign_id is null or {s_live})
+                returning s.id""",
+            asset_id, user_id)
+        if claimed is not None:
+            return "claimed"
+        expired = await conn.fetchval(
+            """update studio_assets
+                  set status = 'failed', reserved_minor = 0, cost_minor = 0, updated_at = now(),
+                      error = 'expired: its budget hold lapsed before a worker started'
+                where id = $1 and user_id = $2 and status = 'generating' and started_at is null
+               returning id""",
+            asset_id, user_id)
+    return "expired" if expired is not None else None
 
 
 async def finish(
     asset_id: UUID, *, user_id: str, cost_minor: int, output_path: str | None = None,
-    output_text: str | None = None,
+    output_text: str | None = None, media_asset_id: UUID | None = None,
 ) -> dict[str, Any] | None:
+    """Ready, with its measured cost. The reservation settles: from now on the
+    campaign counts the actual cost (in the ledger), not the estimate."""
     pool = await get_pool()
     row = await pool.fetchrow(
         f"""update studio_assets
                set status = 'ready', cost_minor = $3, output_path = $4, output_text = $5,
-                   updated_at = now()
+                   media_asset_id = (select id from media_assets where id = $6 and user_id = $2),
+                   reserved_minor = 0, updated_at = now()
              where id = $1 and user_id = $2
             returning {COLUMNS}""",
-        asset_id, user_id, cost_minor, output_path, output_text,
+        asset_id, user_id, cost_minor, output_path, output_text, media_asset_id,
     )
     return _row(row)
 
 
 async def fail(asset_id: UUID, *, user_id: str, error: str, cost_minor: int) -> None:
+    """Failed, with the spend it made. Its reservation is released."""
     pool = await get_pool()
     await pool.execute(
         """update studio_assets set status = 'failed', error = $3, cost_minor = $4,
-                  updated_at = now()
+                  reserved_minor = 0, updated_at = now()
             where id = $1 and user_id = $2""",
         asset_id, user_id, error[:500], cost_minor,
     )
@@ -179,5 +245,5 @@ async def campaign_creative(campaign_id: UUID, *, user_id: str) -> list[dict[str
     return [dict(r) for r in rows]
 
 
-__all__ = ["LinkRefused", "campaign_creative", "fail", "family", "finish", "get", "link_post",
+__all__ = ["BudgetSpent", "LinkRefused", "campaign_creative", "claim", "fail", "family", "finish", "get", "link_post",
            "list_for_user", "set_verdicts", "start"]

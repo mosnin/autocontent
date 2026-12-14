@@ -24,16 +24,24 @@ async def create(
     slide_count: int = 5,
     campaign_id: UUID | None = None,
 ) -> dict:
+    """A new post. A campaign's post is admitted against the budget
+    (``campaigns.admit``) and inserted in the same transaction."""
+    from . import campaigns as campaigns_repo
+
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        insert into image_posts (user_id, niche_id, campaign_id, kind, topic, payload)
-        values ($1, $2, $3, $4, $5, $6::jsonb)
-        returning *
-        """,
-        user_id, niche_id, campaign_id, kind, topic,
-        json.dumps({"slide_count": slide_count}),
-    )
+    async with pool.acquire() as conn, conn.transaction():
+        if campaign_id is not None:
+            await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                       reserve_minor=campaigns_repo.piece_estimate_minor())
+        row = await conn.fetchrow(
+            """
+            insert into image_posts (user_id, niche_id, campaign_id, kind, topic, payload)
+            values ($1, $2, $3, $4, $5, $6::jsonb)
+            returning *
+            """,
+            user_id, niche_id, campaign_id, kind, topic,
+            json.dumps({"slide_count": slide_count}),
+        )
     return _row(row)
 
 
@@ -114,15 +122,25 @@ async def fail(image_post_id: UUID, *, user_id: str, error: str) -> dict:
 
 async def claim_for_retry(image_post_id: UUID, *, user_id: str) -> bool:
     """Atomic failed -> queued reset (retry button double-click safety)."""
+    from . import campaigns as campaigns_repo
+
     pool = await get_pool()
-    row = await pool.fetchrow(
-        """
-        update image_posts set status = 'queued', error = null, updated_at = now()
-        where id = $1 and user_id = $2 and status = 'failed'
-        returning id
-        """,
-        image_post_id, user_id,
-    )
+    async with pool.acquire() as conn, conn.transaction():
+        # A campaign's post holds the budget again (``campaigns.admit``).
+        campaign_id = await conn.fetchval(
+            "select campaign_id from image_posts where id = $1 and user_id = $2 and status = 'failed'",
+            image_post_id, user_id)
+        if campaign_id is not None:
+            await campaigns_repo.admit(conn, campaign_id, user_id=user_id,
+                                       reserve_minor=campaigns_repo.piece_estimate_minor())
+        row = await conn.fetchrow(
+            """
+            update image_posts set status = 'queued', error = null, updated_at = now()
+            where id = $1 and user_id = $2 and status = 'failed'
+            returning id
+            """,
+            image_post_id, user_id,
+        )
     return row is not None
 
 
