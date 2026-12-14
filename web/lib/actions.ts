@@ -319,7 +319,6 @@ export async function enqueueJobAction(
     return { ok: false, error: errorMessage(e) };
   }
   revalidatePath("/calendar");
-  revalidatePath("/niches");
   // A new job also changes the niche's recent-jobs table + the niches list.
   revalidatePath("/niches/[id]", "page");
   revalidatePath("/niches");
@@ -423,7 +422,6 @@ export async function archiveNicheAction(
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
-  revalidatePath("/niches");
   revalidatePath("/niches");
   revalidatePath("/niches/[id]", "page");
   return { ok: true };

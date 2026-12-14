@@ -12,15 +12,9 @@ export default async function WebhooksPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          Agent access
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Webhooks</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Webhooks</h1>
         <p className="text-sm text-muted-foreground">
-          Register HTTPS endpoints to receive signed, real-time events when jobs
-          and articles finish, fail, or need approval - the hook agents and
-          automation use to react without polling. Every delivery is signed with
-          a per-endpoint secret so you can verify it came from marketer.sh.
+          Every delivery is signed with a per-endpoint secret.
         </p>
       </div>
 

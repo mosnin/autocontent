@@ -22,7 +22,7 @@ export default async function NichesPage() {
     <div className="space-y-6">
       <FirstRenderOutcomeToast />
       <div className="flex items-center justify-between gap-4">
-        <DashHeading as="h1" sub="Every channel you run, each under its own budget and schedule.">
+        <DashHeading as="h1">
           Channels
         </DashHeading>
         {niches.length === 0 && (

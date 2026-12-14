@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -426,26 +425,13 @@ export function ScheduledClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          Publishing
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Scheduled posts</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Hand-authored posts with per-platform copy. One post fans out to every
-          platform you pick, and each delivery succeeds or fails on its own - so
-          a failure on one never re-posts the others.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Scheduled posts</h1>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader>
               <CardTitle className="text-base font-semibold">New post</CardTitle>
-              <CardDescription>
-                Write once, override per platform where it matters.
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <PostComposer onDone={() => void mutate()} />

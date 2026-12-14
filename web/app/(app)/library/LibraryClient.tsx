@@ -237,7 +237,7 @@ export function LibraryClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <DashHeading as="h1" sub="Every video and clip you've produced - play, sort, remix.">
+        <DashHeading as="h1">
           Library
         </DashHeading>
         <Select value={nicheFilter} onValueChange={setNicheFilter}>

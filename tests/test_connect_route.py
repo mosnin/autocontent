@@ -268,13 +268,20 @@ def test_connect_and_ads_ui_do_not_fake_online_when_unconfigured():
 
     repo = Path(__file__).resolve().parent.parent
     connect = (repo / "web/app/(app)/connect/page.tsx").read_text()
-    ads = (repo / "web/app/(app)/ads/AdsOverviewShell.tsx").read_text()
-    dash = (repo / "web/app/(app)/dashboard/page.tsx").read_text()
+    # The ads overview is gone: Ads is a view of Campaigns that only
+    # exists while the deployment has ads enabled, and /ads/* redirects
+    # away otherwise. The socials probe moved with the dashboard banner
+    # into onboarding.
+    campaigns = (repo / "web/app/(app)/campaigns/page.tsx").read_text()
+    ads_layout = (repo / "web/app/(app)/ads/layout.tsx").read_text()
+    dash = (repo / "web/app/(app)/onboarding/page.tsx").read_text()
     detail = (
         repo / "web/app/(app)/ads/campaigns/[id]/CampaignDetailClient.tsx"
     ).read_text()
     assert "Publishing is not configured" in connect
-    assert "Ads are not configured" in ads
+    assert "Boolean(ov?.enabled)" in campaigns
+    assert 'ads && view === "ads"' in campaigns
+    assert "{ads ? (" in campaigns
+    assert "if (!ov?.enabled) redirect(" in ads_layout
     assert "configured === false" in dash
-    assert 'enabled === false' in ads or "adsOff" in ads
     assert "sent to your inbox" not in detail

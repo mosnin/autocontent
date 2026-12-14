@@ -23,7 +23,7 @@ export default async function CampaignsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ view }, ads] = await Promise.all([searchParams, adsEnabled()]);
+  const [{ view, new: creating }, ads] = await Promise.all([searchParams, adsEnabled()]);
   const current = ads && view === "ads" ? "ads" : undefined;
 
   return (
@@ -36,15 +36,15 @@ export default async function CampaignsPage({
           views={[{ label: "Campaigns" }, { value: "ads", label: "Ads" }]}
         />
       ) : null}
-      {current === "ads" ? <AdCampaignsView /> : <CampaignList />}
+      {current === "ads" ? <AdCampaignsView /> : <CampaignList creating={creating === "1"} />}
     </div>
   );
 }
 
-async function CampaignList() {
+async function CampaignList({ creating }: { creating: boolean }) {
   const [campaigns, niches] = await Promise.all([
     api<Campaign[]>("/api/v1/campaigns"),
     api<Niche[]>("/api/v1/niches"),
   ]);
-  return <CampaignsClient initial={campaigns} niches={niches} />;
+  return <CampaignsClient creating={creating} initial={campaigns} niches={niches} />;
 }

@@ -34,18 +34,9 @@ export default async function EditNichePage({
           Back to channels
         </Link>
       </Button>
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          Edit niche
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-          {niche.title}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Adjust any field below and save. The next run picks up the new
-          settings on the next run.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {niche.title}
+      </h1>
       <EditNicheForm niche={niche} />
     </div>
   );

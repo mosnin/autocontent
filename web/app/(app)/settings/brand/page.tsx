@@ -19,16 +19,11 @@ export default async function BrandKitPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <header className="space-y-1.5">
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          Brand kit
-        </p>
         <h1 className="text-2xl font-semibold tracking-tight">
           Your brand identity
         </h1>
         <p className="text-sm text-muted-foreground">
-          One shared identity that seeds every new channel. When you describe a
-          channel in a sentence during onboarding, its first draft is steered to
-          match this name, tone, banned words, and hashtags.
+          Seeds every new channel.
         </p>
       </header>
 

@@ -19,7 +19,7 @@ export default async function RevenueRunsPage() {
   const runs = await api<RunSummary[]>("/api/v1/revenue/runs");
   return (
     <div className="space-y-8">
-      <DashHeading as="h1" sub="Each run reads your ledgers and policy at one moment and keeps the result.">
+      <DashHeading as="h1">
         Attribution runs
       </DashHeading>
       <DashPanel delay={0.05} title={runs.length ? `${runs.length} ${runs.length === 1 ? "run" : "runs"}` : undefined} actions={runs.length ? <RunAttributionButton /> : undefined}>

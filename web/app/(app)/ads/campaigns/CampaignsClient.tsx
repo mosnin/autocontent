@@ -16,8 +16,8 @@
 //   - the template's zustand store becomes local state (same behavior);
 //   - the template's mock avatar + "Sort" platform dropdown are dropped -
 //     no image asset or platform field exists on a campaign;
-//   - campaign names link to the real campaign detail page and the
-//     New-campaign button links to the existing /ads/campaigns/new route;
+//   - campaign names link to the real campaign detail page, and
+//     creating one is the view header's "New ad campaign" (/ads/campaigns/new);
 //   - the account-gate empty state (connect first) is unchanged.
 
 import * as React from "react";
@@ -33,7 +33,7 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { Add, ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
+import { ChevronDoubleLeft, ChevronDoubleRight, ChevronLeft, ChevronRight, ChevronUpDown, Filter, Search } from "@/components/jiggicons";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -370,12 +370,6 @@ export function CampaignsClient({
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <Button size="sm" className="h-8 gap-1.5 ml-auto" asChild>
-              <Link href="/ads/campaigns/new">
-                <Add className="size-3.5" />
-                <span className="hidden sm:inline">New campaign</span>
-              </Link>
-            </Button>
           </div>
 
           <div className="overflow-x-auto">

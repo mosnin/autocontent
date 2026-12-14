@@ -13,9 +13,11 @@ def test_visible_products_hides_ads_when_off():
     # gate has a unit without standing up Next.
     from pathlib import Path
 
-    src = Path("web/lib/products.ts").read_text()
-    assert "export function visibleProducts" in src
-    assert 'p.id !== "ads"' in src
+    # products.ts became places.ts: ads pages carry an `ads` flag and
+    # visibleSections drops them while paid Ads is off.
+    src = Path("web/lib/places.ts").read_text()
+    assert "export function visibleSections" in src
+    assert "(!i.ads || ads)" in src
 
 
 def test_ayrshare_submit_classifies_duplicate_and_reject():

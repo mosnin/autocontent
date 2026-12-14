@@ -39,19 +39,9 @@ export default async function ConnectPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-8">
-      <div>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          Distribution
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Connect your socials
-        </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Scheduling posts requires an Ayrshare posting profile. Once it&apos;s
-          created, you link and manage individual platforms inside
-          Ayrshare&apos;s hosted chooser.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Connect your socials
+      </h1>
 
       {status !== null && !publishingConfigured ? (
         <Card className="border-dashed">

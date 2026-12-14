@@ -18,7 +18,6 @@ const APP_SEGMENTS = [
   "calendar",
   "campaigns",
   "connect",
-  "dashboard",
   "dramas",
   "home",
   "library",
@@ -40,7 +39,7 @@ const isProtected = createRouteMatcher([APP_GROUP]);
 
 // Must be a real app path. When signInUrl is unset, Clerk's protect()
 // rewrites the request to Next's /_not-found (x-clerk-auth-reason:
-// protect-rewrite). That is the logged-out /dashboard 404 — the route
+// protect-rewrite). That is the logged-out /home 404 — the route
 // exists, the session does not, and the user never reaches /sign-in.
 const SIGN_IN_URL = "/sign-in";
 const SIGN_UP_URL = "/sign-up";
@@ -85,7 +84,7 @@ export const config = {
     // APP_GROUP". So it is duplicated here and kept honest by
     // test_web_route_protection.py, which recomputes it from APP_SEGMENTS
     // and diffs the two.
-    "/(ad-creatives|admin|ads|articles|calendar|campaigns|connect|dashboard|dramas|home|library|motion|niches|onboarding|queue|revenue|scheduled|seo-audit|settings|templates|ugc)(.*)",
+    "/(ad-creatives|admin|ads|articles|calendar|campaigns|connect|dramas|home|library|motion|niches|onboarding|queue|revenue|scheduled|seo-audit|settings|templates|ugc)(.*)",
     "/(sign-in|sign-up)(.*)",
     "/api/proxy(.*)",
     // Media manager: GET stays public, POST/DELETE check the admin role

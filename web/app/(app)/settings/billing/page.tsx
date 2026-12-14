@@ -18,23 +18,17 @@ export default async function BillingPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <p className="text-xs font-medium uppercase tracking-[0.25em] text-brand">
-          Billing
-        </p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           Credits
         </h1>
         {balance ? (
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Videos draw down prepaid credit at provider cost plus a{" "}
-            {Math.round((balance.margin - 1) * 100)}% infrastructure margin.
-            The spend guard refuses any call your balance can&apos;t cover -
-            an in-flight call can nudge the balance a few cents below zero, and that&apos;s where it stops - there is no invoice, ever.
+            Prepaid credit at provider cost plus{" "}
+            {Math.round((balance.margin - 1) * 100)}%. There is no invoice, ever.
           </p>
         ) : (
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Videos draw down prepaid credit; the spend guard refuses any call
-            your balance can&apos;t cover.
+            Prepaid credit. There is no invoice, ever.
           </p>
         )}
       </div>

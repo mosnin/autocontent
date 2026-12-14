@@ -25,9 +25,13 @@ export default async function RevenuePage() {
     <div className="space-y-10">
       <DashHeading
         as="h1"
-        sub="Closed deals traced back to consented campaign touches. Descriptive, never causal."
+        sub={
+          run
+            ? `${formatByCurrency(run.revenue, "attributed_minor")} of ${formatByCurrency(run.revenue, "won_minor")} won, as of ${when(run.as_of)}. Descriptive, never causal.`
+            : "Descriptive, never causal."
+        }
       >
-        Revenue you can prove
+        Revenue
       </DashHeading>
 
       <DashPanel
@@ -35,15 +39,7 @@ export default async function RevenuePage() {
         title="By campaign"
         actions={
           hasLedger ? (
-            <div className="flex items-center gap-3">
-              {run ? (
-                <span className="hidden text-xs text-muted-foreground sm:inline">
-                  {formatByCurrency(run.revenue, "attributed_minor")} of{" "}
-                  {formatByCurrency(run.revenue, "won_minor")} won, as of {when(run.as_of)}
-                </span>
-              ) : null}
-              <RunAttributionButton variant={run ? "outline" : "default"} />
-            </div>
+            <RunAttributionButton variant={run ? "outline" : "default"} />
           ) : null
         }
       >

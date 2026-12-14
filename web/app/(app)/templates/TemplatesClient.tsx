@@ -57,7 +57,7 @@ export function TemplatesClient({ initial }: { initial: Template[] }) {
     <div className="space-y-6">
       <DashHeading
         as="h1"
-        sub="Curated looks with their exact prompt attached. Remix one with your product photo - same aesthetic, your product. Results land in Library → Images."
+        sub="Remixes land in Library → Images."
       >
         Templates
       </DashHeading>

@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, Suspense } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { ChevronDown } from "@/components/jiggicons";
 import {
@@ -37,18 +37,6 @@ export function SquareHeader() {
   const page = currentItem(active, pathname);
   const label = page?.label ?? active.label;
   const Icon = PLACE_ICONS[active.id];
-
-  // The primary action follows the page you're on: "New article" on
-  // Articles, "New ad campaign" on an ad campaign, "New campaign" in
-  // Campaigns. Elsewhere the page carries its own actions.
-  const primary: { label: string; href: string } | null =
-    pathname.startsWith("/articles")
-      ? { label: "New article", href: "/articles?new=1" }
-      : pathname.startsWith("/ads/campaigns")
-        ? { label: "New ad campaign", href: "/ads/campaigns/new" }
-        : pathname === "/campaigns" || pathname.startsWith("/campaigns/")
-          ? { label: "New campaign", href: "/campaigns" }
-          : null;
 
   return (
     // The view header: one 52px row, the title and the product it sits in,
@@ -108,15 +96,36 @@ export function SquareHeader() {
           </kbd>
         </button>
         <ThemeToggle />
-        {primary ? (
-          <Link
-            className="bg-foreground text-background focus-ring inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
-            href={primary.href}
-          >
-            {primary.label}
-          </Link>
-        ) : null}
+        <Suspense fallback={null}>
+          <PrimaryAction pathname={pathname} />
+        </Suspense>
       </div>
     </header>
+  );
+}
+
+// The primary action follows the page you're on: "New article" on
+// Articles, "New ad campaign" on ad campaigns (the Ads view of Campaigns
+// included), "New campaign" in Campaigns. Elsewhere the page carries its
+// own actions. It is the only New button on those pages.
+function PrimaryAction({ pathname }: { pathname: string }) {
+  const params = useSearchParams();
+  const adsView = pathname === "/campaigns" && params.get("view") === "ads";
+  const primary: { label: string; href: string } | null =
+    pathname.startsWith("/articles")
+      ? { label: "New article", href: "/articles?new=1" }
+      : pathname.startsWith("/ads/campaigns") || adsView
+        ? { label: "New ad campaign", href: "/ads/campaigns/new" }
+        : pathname === "/campaigns" || pathname.startsWith("/campaigns/")
+          ? { label: "New campaign", href: "/campaigns?new=1" }
+          : null;
+  if (!primary) return null;
+  return (
+    <Link
+      className="bg-foreground text-background focus-ring inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
+      href={primary.href}
+    >
+      {primary.label}
+    </Link>
   );
 }
