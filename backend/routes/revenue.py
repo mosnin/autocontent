@@ -19,6 +19,7 @@ route: it is signed by the Admetos event bus instead.
 """
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Literal
@@ -30,7 +31,7 @@ from pydantic import BaseModel, Field
 from marketer import admetos_bus
 from marketer.db import get_pool
 from marketer.repos import revenue as repo
-from marketer.revenue import engine
+from marketer.revenue import engine, opportunities
 from marketer.revenue.capture import CAPTURE_POLICY_VERSION, apply_capture_policy
 from marketer.revenue.contracts import (
     ENGINE_VERSION,
@@ -226,6 +227,8 @@ async def record_touch(body: TouchBody, ctx: AuthCtx = CurrentUser) -> dict:
     """Record one consented touch between a subject and a campaign. Refused
     (409) without attribution consent in force at the time of the touch;
     refused (404) when the campaign is not one of yours."""
+    if body.idempotency_key.startswith("scalar-response:"):
+        raise HTTPException(422, "reserved response key")
     if why := subject_problem(body.subject):
         raise HTTPException(422, why)
     channel = campaign_channel(body.campaign_urn)
@@ -555,20 +558,34 @@ async def scalar_events(
     if len(body) > MAX_EVENT_BYTES:
         raise HTTPException(413, "event too large")
     org_id = peek_org(body)
-    secrets = (
-        await admetos_bus.held_secrets(org_id, cfg, admetos_bus.CONSUMED_EVENT_TYPES) if org_id else []
-    )
     try:
-        report = source.parse(body, admetos_signature, secrets)
-    except SourceRefused as e:
-        raise _refuse(e) from e
+        peek = json.loads(body)
+    except ValueError:
+        peek = None
+    kind = peek.get("type") if isinstance(peek, dict) else None
+    # The untrusted type only narrows the candidate secrets. Verify the
+    # complete body and enforce the exact signature scope before any write.
+    allowed = (*admetos_bus.CONSUMED_EVENT_TYPES, *admetos_bus.OPPORTUNITY_TYPES)
+    filters = (kind,) if kind in allowed else ()
+    secrets = await admetos_bus.held_secrets(org_id, cfg, filters) if org_id and filters else []
+    try:
+        if kind in admetos_bus.OPPORTUNITY_TYPES:
+            event, data = opportunities.parse_receipt(body, admetos_signature, secrets, now=_now())
+        else:
+            report = source.parse(body, admetos_signature, secrets)
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
     pool = await get_pool()
-    users = await pool.fetch(
-        "select id from users where admetos_org_id = $1 limit 2", report.org_id)
+    users = await pool.fetch("select id from users where admetos_org_id = $1 limit 2", org_id)
     if len(users) != 1:
-        log.warning("revenue.scalar: org %s maps to %d accounts; ignored trace=%s", report.org_id, len(users), trace_id)
+        log.warning("revenue.scalar: org %s maps to %d accounts; ignored trace=%s", org_id, len(users), trace_id)
         return {"accepted": False, "ignored": "org is not mapped to exactly one account"}
     user_id = users[0]["id"]
+    if kind in admetos_bus.OPPORTUNITY_TYPES:
+        try:
+            return await opportunities.ingest(user_id, event, data)
+        except SourceRefused as exc:
+            raise _refuse(exc) from exc
     row, created = await repo.add_outcome(
         user_id=user_id, source=report.source, event_id=report.event_id,
         source_ref=report.source_ref, subject=report.subject, state=report.state,
@@ -594,3 +611,31 @@ async def scalar_events(
             target_type="outcome", target_id=str(row.id), detail=detail,
         )
     return {"accepted": True, "duplicate": not created}
+
+
+class VariantBody(BaseModel):
+    campaign_id: UUID
+    creative_id: UUID
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.get("/variants")
+async def list_variants(ctx: AuthCtx = CurrentUser) -> list[dict]:
+    return await opportunities.variants(ctx.user_id)
+
+
+@router.post("/variants", status_code=201)
+async def issue_variant(body: VariantBody, ctx: AuthCtx = CurrentUser) -> dict:
+    require_person(ctx, "issues campaign references")
+    try:
+        return await opportunities.issue(ctx.user_id, body.campaign_id, body.creative_id, body.fingerprint)
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+@router.get("/opportunities/{campaign_id}")
+async def opportunity_report(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
+    try:
+        return await opportunities.report(ctx.user_id, campaign_id, _now())
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc

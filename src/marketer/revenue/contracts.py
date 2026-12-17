@@ -114,6 +114,9 @@ def subject_problem(value: str) -> str | None:
     """Why a subject handle is unacceptable, or None when it is fine."""
     if not value or len(value) > 256:
         return "subject must be 1 to 256 characters"
+    # Scalar uses UUIDs. A legitimate opaque reference can contain a run of digits.
+    if re.fullmatch(r"urn:admetos:scalar:contact:[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", value, re.IGNORECASE):
+        return None
     if _HASH_SUBJECT.match(value):
         return None
     if "@" in value or _PHONEISH.search(value.split(":")[-1] if value.startswith("urn:") else value):

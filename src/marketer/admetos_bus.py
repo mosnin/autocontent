@@ -61,6 +61,11 @@ CONSUMED_EVENT_TYPES: tuple[str, ...] = (
     "com.admetos.scalar.deal.reopened",
 )
 
+OPPORTUNITY_TYPES = (
+    "com.admetos.scalar.response.attributed",
+    "com.admetos.scalar.opportunity.reviewed",
+)
+
 # Accounts membership changes (Admetos contracts ACCOUNTS_EVENT_TYPES):
 # member.removed and member.role_changed, one wildcard subscription.
 ACCOUNTS_MEMBER_FILTER = "com.admetos.accounts.member.*"
@@ -90,7 +95,7 @@ LIFECYCLE_TYPES: tuple[str, ...] = (
 # Every subscription Marketer keeps per org: filter, then the path the bus
 # delivers it to. The manifest's events.subscribes must declare exactly these.
 SUBSCRIPTIONS: tuple[tuple[str, str], ...] = (
-    *((t, WEBHOOK_PATH) for t in CONSUMED_EVENT_TYPES),
+    *((t, WEBHOOK_PATH) for t in (*CONSUMED_EVENT_TYPES, *OPPORTUNITY_TYPES)),
     (ACCOUNTS_MEMBER_FILTER, ACCOUNTS_WEBHOOK_PATH),
     (ACCOUNTS_PERSON_FILTER, ACCOUNTS_WEBHOOK_PATH),
     *((t, ACCOUNTS_WEBHOOK_PATH) for t in LIFECYCLE_TYPES),
@@ -162,7 +167,7 @@ def subscription_endpoints(origin: str | None = None) -> dict[str, str]:
     base = (origin or webhook_origin()).rstrip("/")
     out = {filt: f"{base}{path}" for filt, path in SUBSCRIPTIONS}
     if origin is None and settings.admetos_events_webhook_url.strip():
-        for filt in CONSUMED_EVENT_TYPES:
+        for filt in (*CONSUMED_EVENT_TYPES, *OPPORTUNITY_TYPES):
             out[filt] = webhook_endpoint()
     return out
 

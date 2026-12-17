@@ -4,6 +4,7 @@
 // arrive. It never shows sample data.
 
 import { DashHeading, DashPanel } from "@/components/hub/dashboard-kit";
+import { Opportunities } from "@/components/revenue/opportunities";
 import { RunAttributionButton } from "@/components/revenue/actions";
 import { Cell, DataTable, EmptyCard, ProofBadge, RecordLink, Row, TextLink, ToneBadge, when } from "@/components/revenue/kit";
 import { api } from "@/lib/api";
@@ -33,6 +34,7 @@ export default async function RevenuePage() {
       >
         Revenue
       </DashHeading>
+      <Opportunities />
 
       <DashPanel
         delay={0.1}

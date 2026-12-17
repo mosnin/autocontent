@@ -295,10 +295,10 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     origin = "https://marketer.test"
     endpoint = f"{origin}/api/v1/revenue/sources/scalar/events"
     first = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
-    # Four deal events, the Accounts member and person wildcards, and one
+    # Six Scalar events, the Accounts member and person wildcards, and one
     # per org and agent lifecycle type.
     count = len(admetos_bus.SUBSCRIPTIONS)
-    assert count == 6 + len(admetos_bus.LIFECYCLE_TYPES)
+    assert count == 8 + len(admetos_bus.LIFECYCLE_TYPES)
     assert first.ok and len(first.created) == count and not first.kept
     assert {s["endpoint"] for s in bus.subs.values()} == {endpoint, f"{origin}/api/v1/admetos/events"}
     again = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
@@ -317,7 +317,7 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
 
     secret = f"whsec_{first.created[0]}"
     # The member subscription's secret does not verify a deal.
-    req, sig = _scalar_request(_deal_event(org, "evt_m"), f"whsec_{first.created[2]}")
+    req, sig = _scalar_request(_deal_event(org, "evt_m"), f"whsec_{first.created[6]}")
     with pytest.raises(HTTPException) as e:
         await r.scalar_events(req, admetos_signature=sig)
     assert e.value.status_code == 401
@@ -357,7 +357,7 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     other = f"org_{uuid4().hex[:8]}"
     await admetos_bus.ensure_subscriptions(other, cfg=cfg, send=bus.send, origin=origin)
     osid = (await pool.fetchval(
-        "select subscription_id from admetos_subscriptions where org_id = $1 and filter like 'com.admetos.scalar.%' limit 1",
+        "select subscription_id from admetos_subscriptions where org_id = $1 and filter = 'com.admetos.scalar.deal.won' limit 1",
         other))
     req, sig = _scalar_request(_deal_event(other, "evt_2"), f"whsec_{osid}")
     assert (await r.scalar_events(req, admetos_signature=sig))["accepted"] is False
