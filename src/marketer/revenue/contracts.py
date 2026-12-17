@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-ENGINE_VERSION = "marketer.revenue.v1"
+ENGINE_VERSION = "marketer.revenue.v2"
 
 Purpose = Literal["attribution", "conversion_feedback"]
 ConsentState = Literal["granted", "denied", "revoked"]
@@ -54,7 +54,7 @@ CURRENCY_EXPONENTS: dict[str, int] = {
     "OMR": 3, "JOD": 3, "TND": 3,
 }
 # Why a reported deal cannot carry revenue.
-NOT_CREDITABLE_REASONS: tuple[str, ...] = ("no_amount", "currency_unsupported", "amount_not_exact")
+NOT_CREDITABLE_REASONS: tuple[str, ...] = ("no_amount", "currency_unsupported", "amount_not_exact", "missing_close_time", "conflicting_revision")
 
 # --------------------------------------------------------------------- names
 
@@ -114,11 +114,10 @@ def subject_problem(value: str) -> str | None:
     """Why a subject handle is unacceptable, or None when it is fine."""
     if not value or len(value) > 256:
         return "subject must be 1 to 256 characters"
-    if "@" in value or _PHONEISH.search(value.split(":")[-1] if value.startswith("urn:") else value):
-        if not _HASH_SUBJECT.match(value):
-            return "subject looks like an email or phone number; send a person URN or sha256:<hex>"
     if _HASH_SUBJECT.match(value):
         return None
+    if "@" in value or _PHONEISH.search(value.split(":")[-1] if value.startswith("urn:") else value):
+        return "subject looks like an email or phone number; send a person URN or sha256:<hex>"
     p = parse_urn(value)
     if p is None:
         return "subject must be a person URN (urn:admetos:<app>:<kind>:<id>) or sha256:<64 hex>"
@@ -203,6 +202,8 @@ class OutcomeEvidence:
     chain: list[EvidenceStep] = field(default_factory=list)
     eligible_touch_ids: list[str] = field(default_factory=list)
     source: str = ""
+    closed_at: str | None = None
+    observed_at: str | None = None
     not_creditable: str | None = None
 
 

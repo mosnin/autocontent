@@ -17,7 +17,7 @@ import hmac
 import json
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -30,7 +30,7 @@ pytestmark = pytest.mark.skipif(
     reason="no MARKETER_DATABASE_URL; integration tests need a real Postgres",
 )
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 PERSON = "urn:admetos:scalar:contact:c1"
 
 
@@ -62,7 +62,7 @@ async def _setup(pool, *, org: str | None = None):
         user_id=uid, platform="google_ads", external_account_id="x", status="active")
     camp = await ads.create_campaign(
         user_id=uid, ad_account_id=acc.id, name="Spring search", status="active",
-        daily_budget_usd=Decimal("10"))
+        daily_budget_usd=Decimal(10))
     return uid, camp, f"urn:admetos:marketer:ad_campaign:{camp.id}"
 
 
@@ -91,7 +91,7 @@ async def test_touch_is_refused_without_consent_or_ownership(pool):
     from backend.routes import revenue as r
 
     uid, _camp, urn = await _setup(pool)
-    other, _c2, other_urn = await _setup(pool)
+    _other, _c2, other_urn = await _setup(pool)
 
     with pytest.raises(HTTPException) as e:
         await _touch(uid, urn)
@@ -111,6 +111,10 @@ async def test_touch_is_refused_without_consent_or_ownership(pool):
     assert first["created"] and first["touch"]["fields"] == {"utm_source": "google"}
     again = await _touch(uid, urn, utm_source="google")
     assert again["created"] is False and again["touch"]["id"] == first["touch"]["id"]
+    await _consent(uid, state="revoked", at=NOW - timedelta(hours=1))
+    with pytest.raises(HTTPException) as denied:
+        await _touch(uid, urn, key="late", at=NOW - timedelta(days=2))
+    assert denied.value.status_code == 409
 
 
 async def test_attribution_proof_and_reconciliation_end_to_end(pool):
@@ -291,10 +295,10 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     origin = "https://marketer.test"
     endpoint = f"{origin}/api/v1/revenue/sources/scalar/events"
     first = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
-    # Deal won, deal lost, the Accounts member and person wildcards, and one
+    # Four deal events, the Accounts member and person wildcards, and one
     # per org and agent lifecycle type.
     count = len(admetos_bus.SUBSCRIPTIONS)
-    assert count == 4 + len(admetos_bus.LIFECYCLE_TYPES)
+    assert count == 6 + len(admetos_bus.LIFECYCLE_TYPES)
     assert first.ok and len(first.created) == count and not first.kept
     assert {s["endpoint"] for s in bus.subs.values()} == {endpoint, f"{origin}/api/v1/admetos/events"}
     again = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
@@ -374,7 +378,7 @@ async def test_budget_approval_carries_revenue_proof(pool):
         return {"applied": "stub"}
 
     out = await ex.propose_budget_change(
-        user_id=uid, campaign_id=camp.id, new_daily_budget_usd=Decimal("100"), apply_fn=apply_fn)
+        user_id=uid, campaign_id=camp.id, new_daily_budget_usd=Decimal(100), apply_fn=apply_fn)
     assert out["status"] == "pending_approval"
     approval = await ad_approvals.get(out["approval_id"], user_id=uid)
     proof = approval.payload["revenue_proof"]

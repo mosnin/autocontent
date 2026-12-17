@@ -66,6 +66,14 @@
         "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
       },
       {
+        "filter": "com.admetos.scalar.deal.corrected",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
+        "filter": "com.admetos.scalar.deal.reopened",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
         "filter": "com.admetos.accounts.member.*",
         "endpoint": "https://marketer.sh/api/v1/admetos/events"
       },

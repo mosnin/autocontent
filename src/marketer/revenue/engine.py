@@ -22,10 +22,11 @@ import hashlib
 import json
 import math
 from collections import defaultdict
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta, timezone
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Iterable, Literal
+from typing import Literal
 
 from .contracts import (
     ENGINE_VERSION,
@@ -63,12 +64,12 @@ def _iso(value: datetime | None) -> str | None:
     if value is None:
         return None
     if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 def stable_hash(value: object) -> str:
@@ -86,8 +87,15 @@ def latest_outcomes(outcomes: Iterable[Outcome]) -> list[Outcome]:
     for o in outcomes:
         key = (o.source, o.source_ref)
         cur = best.get(key)
-        if cur is None or (_utc(o.observed_at), o.id) > (_utc(cur.observed_at), cur.id):
+        if cur is None or _utc(o.observed_at) > _utc(cur.observed_at):
             best[key] = o
+        elif _utc(o.observed_at) == _utc(cur.observed_at):
+            newest = max(cur, o, key=lambda x: x.id)
+            if o.source == "scalar" and cur != o:
+                # Distinct ledger records for one revision cannot prove a win.
+                newest = replace(newest, state="open", value_minor=None, currency=None,
+                                 closed_at=None, not_creditable="conflicting_revision")
+            best[key] = newest
     return sorted(best.values(), key=lambda o: (_utc(o.observed_at), o.id))
 
 
@@ -103,7 +111,9 @@ def consent_at(
             continue
         if _utc(c.captured_at) > at:
             continue
-        if found is None or (_utc(c.captured_at), c.id) > (_utc(found.captured_at), found.id):
+        if found is None or (_utc(c.captured_at), c.state != "granted", c.id) > (
+            _utc(found.captured_at), found.state != "granted", found.id
+        ):
             found = c
     return found
 
@@ -141,7 +151,8 @@ def attribute(
         if _utc(t.occurred_at) <= as_of:
             by_subject[t.subject].append(t)
 
-    current = [o for o in latest_outcomes(outcomes) if _utc(o.observed_at) <= as_of]
+    # Filter before reducing. A later correction must not erase a past win.
+    current = latest_outcomes(o for o in outcomes if _utc(o.observed_at) <= as_of)
     rows: dict[tuple[str, str], AttributionRow] = {}
     evidence: list[OutcomeEvidence] = []
     revenue: dict[str, dict[str, int]] = defaultdict(lambda: {"won_minor": 0, "attributed_minor": 0})
@@ -156,18 +167,18 @@ def attribute(
             value_minor=o.value_minor, currency=o.currency,
             attributed=False, campaign_urn=None, reason="",
             evidence_level=o.evidence_level, source=o.source,
-            not_creditable=o.not_creditable,
+            not_creditable=o.not_creditable, closed_at=_iso(o.closed_at), observed_at=_iso(o.observed_at),
         )
         ev.chain.append(EvidenceStep(
             kind="outcome", ref=o.source_ref,
             detail=_outcome_sentence(o), at=_iso(closed),
         ))
         if o.state != "won":
-            ev.reason = "not_won"
+            ev.reason = "conflicting_revision" if o.not_creditable == "conflicting_revision" else "not_won"
             evidence.append(ev)
             continue
         counts["won"] += 1
-        if o.not_creditable or o.value_minor is None or o.currency is None:
+        if closed > as_of or o.not_creditable or o.value_minor is None or o.currency is None:
             # On the ledger, never credited: its value is unknown or not in a
             # currency Marketer counts, so any sum it joined would be wrong.
             ev.reason = "not_creditable"
@@ -408,6 +419,17 @@ class CampaignProof:
     causal_claim_allowed: bool = False
 
 
+REPORT_DAYS = 30
+
+
+def reporting_period(as_of: datetime, days: int = REPORT_DAYS) -> tuple[datetime, datetime]:
+    """Whole UTC days only. The daily ads table cannot support a partial day."""
+    if not 1 <= days <= 3660:
+        raise ValueError("invalid reporting period")
+    end = _utc(as_of).replace(hour=0, minute=0, second=0, microsecond=0)
+    return end - timedelta(days=days), end
+
+
 def campaign_proof(
     *,
     campaign_urn: str,
@@ -415,10 +437,10 @@ def campaign_proof(
     policy: Policy,
     spend_minor: int | None,
     spend_currency: str = "USD",
+    period: tuple[datetime, datetime] | None = None,
 ) -> CampaignProof:
-    """What the latest run proves about one campaign, in a form a spend
-    decision can use. It never says "scale": only how much closed revenue
-    stands behind the campaign and whether that clears the user's bar."""
+    """Use the same interval for bookings and spend. Without spend or a
+    period the overview still summarizes the complete attribution run."""
     if run is None:
         return CampaignProof(
             campaign_urn=campaign_urn, status="not_proven", currency=None,
@@ -426,33 +448,52 @@ def campaign_proof(
             spend_minor=spend_minor, return_on_spend=None, conversion=None,
             run_as_of=None, reasons=["no attribution run yet"],
         )
+    if spend_minor is not None and period is None:
+        period = reporting_period(datetime.fromisoformat(run["as_of"]))
     rows = [r for r in run.get("rows", []) if r.get("campaign_urn") == campaign_urn]
     row = next((r for r in rows if r.get("currency") == spend_currency), rows[0] if rows else None)
     reasons: list[str] = []
-    if row is None:
-        counted, excluded, revenue_minor, currency = 0, 0, 0, None
-    else:
-        currency = row["currency"]
-        signed = int(row.get("signed_outcomes", 0))
-        won = int(row.get("won_outcomes", 0))
-        if policy.require_signed_source:
-            # Only signed outcomes count; drop the unsigned share of revenue.
-            outcome_values = {
-                e["outcome_id"]: e for e in run.get("outcomes", [])
-                if e.get("campaign_urn") == campaign_urn and e.get("currency") == currency
-            }
-            counted = signed
-            excluded = won - signed
-            revenue_minor = row["revenue_minor"] - sum(
-                outcome_values[oid]["value_minor"]
-                for oid in row.get("outcome_ids", [])
-                if oid in outcome_values
-                and outcome_values[oid].get("evidence_level") != "signed_source"
-            )
-            if excluded:
-                reasons.append(f"{excluded} outcome{'s' if excluded != 1 else ''} not from a signed source")
+    currency = row["currency"] if row else None
+    counted = excluded = revenue_minor = outside = 0
+    if len(rows) > 1:
+        reasons.append("other currencies excluded from this comparison")
+    if currency and currency != spend_currency and spend_minor is not None:
+        reasons.append("spend and credited revenue have different currencies")
+    if row is not None:
+        records = [e for e in run.get("outcomes", []) if e.get("campaign_urn") == campaign_urn
+                   and e.get("currency") == currency and e.get("attributed") and e.get("state") == "won"]
+        values = {e["outcome_id"]: e for e in records}
+        ids = row.get("outcome_ids", [])
+        complete = (len(values) == len(records) == len(ids) == row["won_outcomes"]
+                    and set(ids) == set(values)
+                    and all(type(e.get("value_minor")) is int and e["value_minor"] >= 0 for e in records)
+                    and sum(e["value_minor"] for e in records) == row["revenue_minor"])
+        if not complete:
+            reasons.append("inconsistent outcome evidence, rerun attribution")
         else:
-            counted, excluded, revenue_minor = won, 0, row["revenue_minor"]
+            for oid in ids:
+                ev = values[oid]
+                if period:
+                    stamp = ev.get("closed_at") or next(
+                        (step.get("at") for step in ev.get("chain", []) if step.get("kind") == "outcome"), None)
+                    try:
+                        closed = _utc(datetime.fromisoformat(stamp))
+                    except (TypeError, ValueError):
+                        reasons.append("missing close date, rerun attribution")
+                        counted = revenue_minor = 0
+                        break
+                    if not period[0] <= closed < period[1]:
+                        outside += 1
+                        continue
+                if policy.require_signed_source and ev.get("evidence_level") != "signed_source":
+                    excluded += 1
+                    continue
+                counted += 1
+                revenue_minor += ev["value_minor"]
+    if excluded:
+        reasons.append(f"{excluded} unsigned outcomes excluded")
+    if outside:
+        reasons.append(f"{outside} outcomes outside the reporting period")
     if counted == 0:
         status: ProofStatus = "not_proven"
         reasons.append("no closed revenue credited to this campaign")
@@ -462,10 +503,11 @@ def campaign_proof(
     else:
         status = "proven"
     ros: str | None = None
-    if spend_minor and spend_minor > 0 and currency == spend_currency:
+    if status == "proven" and spend_minor and spend_minor > 0 and currency == spend_currency:
         ros = str((Decimal(revenue_minor) / Decimal(spend_minor)).quantize(Decimal("0.01"), ROUND_HALF_UP))
     reach = int(run.get("reach", {}).get(campaign_urn, 0))
-    conversion = guard_cohort(reach, min(counted, reach)) if reach else None
+    # Lifetime reach cannot be a denominator for a period limited numerator.
+    conversion = guard_cohort(reach, min(counted, reach)) if reach and period is None else None
     return CampaignProof(
         campaign_urn=campaign_urn, status=status, currency=currency,
         proven_revenue_minor=revenue_minor, counted_outcomes=counted,
@@ -514,7 +556,7 @@ def evaluate_conversion(
         reasons.append("source_not_signed")
     if outcome.not_creditable or outcome.value_minor is None or outcome.currency is None:
         reasons.append("not_creditable")
-    key = stable_hash(["conversion", destination, outcome.source, outcome.source_ref,
+    key = stable_hash(["conversion", destination, outcome.source, outcome.source_ref, outcome.id,
                        outcome.value_minor, outcome.currency])
     payload = {
         # No subject, email, phone or name: a reference, a value, a time.

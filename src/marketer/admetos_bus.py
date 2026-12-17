@@ -52,11 +52,13 @@ TOKEN_REFRESH_MARGIN_S = 30
 WEBHOOK_PATH = "/api/v1/revenue/sources/scalar/events"
 ACCOUNTS_WEBHOOK_PATH = "/api/v1/admetos/events"
 
-# What Revenue consumes. Scalar publishes exactly these two for deals
+# What Revenue consumes. Closures, value corrections and reopenings
 # (Scalar src/lib/admetos/objects.ts SCALAR_EVENT_TYPES).
 CONSUMED_EVENT_TYPES: tuple[str, ...] = (
     "com.admetos.scalar.deal.won",
     "com.admetos.scalar.deal.lost",
+    "com.admetos.scalar.deal.corrected",
+    "com.admetos.scalar.deal.reopened",
 )
 
 # Accounts membership changes (Admetos contracts ACCOUNTS_EVENT_TYPES):
@@ -195,13 +197,13 @@ def continue_trace(header: str | None) -> str:
 
 def _otel_trace_id() -> str | None:
     try:
-        from opentelemetry import trace  # noqa: PLC0415
+        from opentelemetry import trace
 
         ctx = trace.get_current_span().get_span_context()
         if ctx.is_valid:
             return f"{ctx.trace_id:032x}"
     except Exception:  # noqa: BLE001 - tracing must never break a call
-        pass
+        return None
     return None
 
 
@@ -381,7 +383,7 @@ async def held_secrets(
     """The signing secrets this org's subscriptions hold, opened. With
     ``filters``, only those subscriptions' secrets: a delivery verifies only
     against the subscription that carries its kind of event."""
-    from .db import get_pool  # noqa: PLC0415
+    from .db import get_pool
 
     pool = await get_pool()
     rows = await pool.fetch(
@@ -403,7 +405,7 @@ async def ensure_subscriptions(
 ) -> EnsureResult:
     """Make the bus deliver every filter in SUBSCRIPTIONS for this org to
     Marketer, once each, with a secret Marketer holds. Never raises."""
-    from .db import get_pool  # noqa: PLC0415
+    from .db import get_pool
 
     cfg = cfg or bus_config()
     if cfg is None:
@@ -486,7 +488,7 @@ async def mapped_orgs() -> list[str]:
     """Every org a Marketer account is mapped to. An org shared by two
     accounts is included: Revenue ignores its deals, but its membership
     changes still have to reach both accounts."""
-    from .db import get_pool  # noqa: PLC0415
+    from .db import get_pool
 
     pool = await get_pool()
     rows = await pool.fetch(

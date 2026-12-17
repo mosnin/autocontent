@@ -20,8 +20,7 @@ route: it is signed by the Admetos event bus instead.
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -46,6 +45,7 @@ from marketer.revenue.sources import (
     scalar_source,
     validate_outcome_fields,
 )
+from marketer.services.revenue_signal import campaign_evidence, inputs_changed
 
 from ..auth import AuthCtx, CurrentUser, require_person
 
@@ -58,11 +58,11 @@ MAX_EVENT_BYTES = 128 * 1024
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _aware(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 def _refuse(e: SourceRefused) -> HTTPException:
@@ -90,7 +90,8 @@ async def overview(ctx: AuthCtx = CurrentUser) -> dict:
         ctx.user_id,
     )
     campaigns: list[dict] = []
-    if run is not None:
+    stale = run is not None and await inputs_changed(ctx.user_id, run, policy)
+    if run is not None and not stale:
         rows = run.result.get("rows", [])[:12]
         names = await repo.campaign_names(ctx.user_id, [r["campaign_urn"] for r in rows])
         pol = policy.engine()
@@ -111,6 +112,7 @@ async def overview(ctx: AuthCtx = CurrentUser) -> dict:
             })
     return {
         "engine": ENGINE_VERSION,
+        "needs_refresh": stale,
         "policy": policy.model_dump(mode="json"),
         "sources": [s.describe() for s in all_sources()],
         "counts": {k: int(counts[k]) for k in ("touches", "deals", "subjects", "awaiting")},
@@ -238,12 +240,17 @@ async def record_touch(body: TouchBody, ctx: AuthCtx = CurrentUser) -> dict:
     consent = await repo.consent_in_force(ctx.user_id, body.subject, "attribution", occurred)
     if consent is None or consent.state != "granted":
         raise HTTPException(status.HTTP_409_CONFLICT, "no attribution consent in force for this subject")
+    current = await repo.consent_in_force(ctx.user_id, body.subject, "attribution", _now())
+    if current is None or current.state != "granted":
+        raise HTTPException(status.HTTP_409_CONFLICT, "attribution consent is no longer active")
     kept, decisions = apply_capture_policy(body.fields, consent_granted=True)
     row, created = await repo.add_touch(
         user_id=ctx.user_id, subject=body.subject, campaign_urn=body.campaign_urn,
         channel=channel, occurred_at=occurred, fields=kept,
         field_decisions=[d.__dict__ for d in decisions], idempotency_key=body.idempotency_key,
     )
+    if not created and (row.subject != body.subject or row.campaign_urn != body.campaign_urn):
+        raise HTTPException(status.HTTP_409_CONFLICT, "touch key already used for a different subject or campaign")
     return {
         "touch": row.model_dump(mode="json"),
         "created": created,
@@ -330,7 +337,7 @@ async def create_run(body: RunBody | None = None, ctx: AuthCtx = CurrentUser) ->
     if as_of > _now():
         raise HTTPException(422, "as_of cannot be in the future")
     policy = await repo.get_policy(ctx.user_id)
-    touches, outcomes, consents, truncated = await repo.load_ledgers(ctx.user_id)
+    touches, outcomes, consents, truncated = await repo.load_ledgers(ctx.user_id, as_of=as_of)
     if truncated:
         raise HTTPException(
             413, f"more than {repo.MAX_LEDGER_ROWS} rows in a ledger; narrow the window before running")
@@ -373,7 +380,7 @@ async def get_run(run_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
     run = await repo.get_run(run_id, user_id=ctx.user_id)
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
-    touches, outcomes, _consents, _ = await repo.load_ledgers(ctx.user_id)
+    touches, outcomes, _consents, _ = await repo.load_ledgers(ctx.user_id, as_of=run.as_of)
     issues = engine.reconcile(run.result, outcomes=outcomes, touches=touches)
     urns = {r["campaign_urn"] for r in run.result.get("rows", [])}
     for ev in run.result.get("outcomes", []):
@@ -399,23 +406,13 @@ async def campaign_proof(
     campaign_urn: str = Query(..., min_length=1, max_length=256), ctx: AuthCtx = CurrentUser
 ) -> dict:
     """What the latest run proves about one campaign, with Marketer's own
-    spend on it over the policy window. Read this before scaling a budget:
+    spend over 30 completed UTC days. Read this before scaling a budget:
     it never says "scale", only what closed revenue stands behind it."""
     if campaign_channel(campaign_urn) is None:
         raise HTTPException(422, "campaign_urn must be a Marketer campaign URN")
     if not await repo.campaign_owned(ctx.user_id, campaign_urn):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "campaign not found")
-    policy = await repo.get_policy(ctx.user_id)
-    run = await repo.latest_run(ctx.user_id)
-    spend = await repo.campaign_spend_minor(ctx.user_id, campaign_urn, days=policy.window_days)
-    proof = engine.campaign_proof(
-        campaign_urn=campaign_urn, run=run.result if run else None,
-        policy=policy.engine(), spend_minor=spend,
-    )
-    out = asdict(proof)
-    out["run_id"] = str(run.id) if run else None
-    out["spend_window_days"] = policy.window_days
-    return out
+    return await campaign_evidence(ctx.user_id, campaign_urn)
 
 
 # --------------------------------------------------------------- conversions
@@ -433,10 +430,13 @@ async def _evaluate(ctx: AuthCtx, outcome_id: UUID, destination: str, approved_b
     policy = await repo.get_policy(ctx.user_id)
     run = await repo.latest_run(ctx.user_id)
     evidence = None
-    if run is not None:
+    if (run is not None and not await inputs_changed(ctx.user_id, run, policy)
+            and await repo.outcome_is_current(ctx.user_id, outcome)):
         evidence = next(
             (e for e in run.result.get("outcomes", [])
-             if e.get("source_ref") == outcome.source_ref and e.get("attributed")),
+             if e.get("outcome_id") == str(outcome.id) and e.get("source_ref") == outcome.source_ref
+             and e.get("source") == outcome.source and e.get("attributed") and e.get("state") == "won"
+             and e.get("value_minor") == outcome.value_minor and e.get("currency") == outcome.currency),
             None,
         )
     consent = (
@@ -539,7 +539,7 @@ async def list_audit(
 async def scalar_events(
     request: Request, admetos_signature: str | None = Header(default=None),
 ) -> dict:
-    """Scalar deal events (deal.won, deal.lost) from the Admetos event bus.
+    """Scalar closures, corrections and reopenings from the Admetos event bus.
     Signed with the secret of the delivering org's own subscription, never
     authenticated by a user token. Off (503) unless the bus is configured.
     The event's org must map to exactly one Marketer account; a verified
@@ -577,6 +577,14 @@ async def scalar_events(
         raw_sha256=report.raw_sha256, not_creditable_reason=report.not_creditable,
         title=report.title,
     )
+    if not created and (
+        row.source_ref, row.subject, row.state, row.value_minor, row.currency,
+        row.closed_at, row.observed_at, row.not_creditable_reason,
+    ) != (
+        report.source_ref, report.subject, report.state, report.value_minor, report.currency,
+        report.closed_at, report.observed_at, report.not_creditable,
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "event id reused for a different outcome")
     if created:
         detail = {"source": "scalar", "source_ref": report.source_ref, "state": report.state}
         if report.not_creditable:

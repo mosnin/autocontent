@@ -30,11 +30,30 @@ const deal = (id: string, stage: "WON" | "LOST", amount: number | null, currency
     data: objects.dealEventData({ id, stage, amount, currency, pipeline: { name: "Enterprise" }, contact }),
   });
 
+const revision = (reopened: boolean) => {
+  const changed = new Date(at.getTime() + (reopened ? 2 : 1) * 86_400_000);
+  return objects.buildEnvelope({
+    name: reopened ? "deal.reopened" : "deal.corrected",
+    kind: "deal", recordId: "deal_1", at: changed, orgId: "org_acme",
+    data: {
+      ...objects.dealEventData({
+        id: "deal_1", stage: reopened ? "ENGAGING" : "WON",
+        amount: reopened ? null : 750000, currency: reopened ? null : "USD",
+        pipeline: { name: "Enterprise" }, contact,
+      }),
+      revision: changed.getTime(),
+      closedAt: reopened ? null : at.toISOString(),
+    },
+  });
+};
+
 process.stdout.write(
   JSON.stringify(
     {
       won: deal("deal_1", "WON", 1250000, "USD"),
       won_without_amount: deal("deal_2", "WON", null, null),
+      corrected: revision(false),
+      reopened: revision(true),
       lost: deal("deal_3", "LOST", 90000, "EUR"),
       won_in_yen: deal("deal_4", "WON", 150000, "JPY"),
     },
