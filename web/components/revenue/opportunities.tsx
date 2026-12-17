@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { clientFetch } from "@/lib/client-fetcher";
 import { formatMinor, revenueMutate } from "@/lib/revenue-client";
 import { CreativeInsights } from "./creative-insights";
+import { Experiments } from "./experiments";
 import type { Cohort } from "@/lib/creative-insights";
 import { Button } from "@/components/ui/button";
 
@@ -13,6 +14,8 @@ type Variant = {
   reference: string | null; fingerprint: string;
 };
 function Results({ campaign }: { campaign: string }) {
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState("");
   const { data, error, isValidating, mutate } = useSWR<Cohort>(
     "/api/v1/revenue/opportunities/" + encodeURIComponent(campaign), clientFetch,
     { refreshInterval: 60_000, shouldRetryOnError: false },
@@ -52,7 +55,25 @@ function Results({ campaign }: { campaign: string }) {
         </table>
       </div>}
       <p className="text-xs text-muted-foreground">Maturing responses fall after the cohort cutoff. Late qualifications fall outside the {data.followup_days} day window. Spend covers the whole campaign.</p>
+      {data.claim_reviews?.map(item => <section key={item.id} className="space-y-2 break-words rounded-lg border p-3 text-sm">
+        <h3 className="font-medium">Hold {data.variants.find(v => v.reference === item.reference)?.label} · {item.reference.slice(0,8)}</h3>
+        <p>{item.criterion} failed on {item.failed_build} in {item.environment}. Linked deals to check: {item.affected_deals}.</p>
+        {item.verified_build && item.verified_at ? <>
+          <p>Repair verified on {item.verified_build} at {new Date(item.verified_at).toLocaleString()}. Review the exact build before restoring this version to comparisons. Approval sends nothing.</p>
+          <Button size="sm" variant="outline" disabled={saving} onClick={async () => {
+            setSaving(true);
+            setFailure("");
+            try {
+              await revenueMutate("/claims/" + encodeURIComponent(campaign) + "/" + encodeURIComponent(item.id) + "/review", "POST", {build:item.verified_build});
+              await mutate();
+            } catch { setFailure("Review was not confirmed. Refresh and verify the repair evidence."); }
+            finally { setSaving(false); }
+          }}>I reviewed this repair</Button>
+        </> : <p>Waiting for a new build and a passing verification.</p>}
+      </section>)}
+      {failure && <p role="alert">{failure}</p>}
       <CreativeInsights report={data} />
+      <Experiments report={data} />
       <Button size="sm" variant="outline" onClick={() => void mutate()}>Refresh evidence</Button>
     </section>
   );

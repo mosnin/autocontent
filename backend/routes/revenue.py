@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from marketer import admetos_bus
 from marketer.db import get_pool
 from marketer.repos import revenue as repo
-from marketer.revenue import engine, opportunities
+from marketer.revenue import claims, engine, experiments, opportunities
 from marketer.revenue.capture import CAPTURE_POLICY_VERSION, apply_capture_policy
 from marketer.revenue.contracts import (
     ENGINE_VERSION,
@@ -637,5 +637,40 @@ async def issue_variant(body: VariantBody, ctx: AuthCtx = CurrentUser) -> dict:
 async def opportunity_report(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
     try:
         return await opportunities.report(ctx.user_id, campaign_id, _now())
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+class RetestBody(BaseModel):
+    candidate: UUID
+    control: UUID
+
+
+@router.get("/experiments/{campaign_id}")
+async def experiment_status(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
+    try:
+        return await experiments.track(ctx.user_id, campaign_id, _now())
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+@router.post("/experiments/{campaign_id}")
+async def register_experiment(campaign_id: UUID, body: RetestBody, ctx: AuthCtx = CurrentUser) -> dict:
+    require_person(ctx, "registers prospective observations")
+    try:
+        return await experiments.track(ctx.user_id, campaign_id, _now(), (body.candidate, body.control))
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+class ApprovalBody(BaseModel):
+    build: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/claims/{campaign_id}/{incident}/review")
+async def review_repair(campaign_id: UUID, incident: UUID, body: ApprovalBody, ctx: AuthCtx = CurrentUser) -> dict:
+    require_person(ctx, "reviews product evidence")
+    try:
+        return await claims.approve(ctx.user_id, campaign_id, incident, body.build, _now())
     except SourceRefused as exc:
         raise _refuse(exc) from exc

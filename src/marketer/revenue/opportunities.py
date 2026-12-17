@@ -247,62 +247,81 @@ def cost(spend: Decimal, days: int, qualified: int, tracked: bool) -> tuple[int 
 
 async def report(user: str, campaign: UUID, now: datetime) -> dict:
     """Current decisions on a mature response cohort. No allocation of campaign costs to variants."""
-    start, end = cohort_days(now)
     pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read", readonly=True):
-        org = await conn.fetchval(
-            """select u.admetos_org_id from users u join ad_campaigns c on c.user_id=u.id
-               join ad_accounts a on a.id=c.ad_account_id and a.user_id=u.id
-               where u.id=$1 and c.id=$2""", user, campaign)
-        if not org:
-            raise SourceRefused(404, "connected campaign not found")
-        spend = await conn.fetchrow(
-            """select count(distinct date) as days, coalesce(sum(spend_usd),0) as total
-               from ad_metrics_daily where user_id=$1 and campaign_id=$2
-                 and ad_account_id=(select ad_account_id from ad_campaigns where user_id=$1 and id=$2)
-                 and date >= $3::date and date < $4::date""", user, campaign, start.date(), end.date())
-        refs = await conn.fetch(
-            """select reference,creative_id,label,issued_at,fingerprint from revenue_variant_refs
-               where user_id=$1 and org_id=$2 and campaign_id=$3 order by issued_at,reference limit $4""",
-            user, org, campaign, repo.MAX_LEDGER_ROWS + 1)
-        raw = await conn.fetch(
-            """select r.reference,r.contact,r.occurred_at,r.deal,r.touch_id,
-                      ev.decision,ev.objection,ev.qualified_at
-               from revenue_responses r
-               join revenue_variant_refs v on v.reference=r.reference and v.user_id=r.user_id
-               join revenue_touches t on t.id=r.touch_id and t.user_id=r.user_id
-                   and t.subject=r.contact and t.occurred_at=r.occurred_at and t.campaign_urn=$7
-               left join lateral (
-                   select decision,objection,qualified_at from revenue_opportunity_events e
-                   where e.user_id=r.user_id and e.receipt=r.receipt and e.observed_at <= $5
-                   order by revision desc limit 1
-               ) ev on true
-               where r.user_id=$1 and v.org_id=$2 and v.campaign_id=$3
-                 and r.occurred_at >= $4 and r.occurred_at <= $5
-                 and (select state from revenue_consents c where c.user_id=$1
-                      and c.subject=r.contact and c.purpose='attribution' and c.captured_at <= r.occurred_at
-                      order by c.captured_at desc,(state <> 'granted') desc,id desc limit 1)='granted'
-                 and not exists(select 1 from revenue_consents c where c.user_id=$1
-                      and c.subject=r.contact and c.purpose='attribution' and c.state <> 'granted'
-                      and c.captured_at >= r.occurred_at and c.captured_at <= $5)
-               limit $6""",
-            user, org, campaign, start, now, repo.MAX_LEDGER_ROWS + 1,
-            f"urn:admetos:marketer:ad_campaign:{campaign}")
-        if max(len(refs), len(raw)) > repo.MAX_LEDGER_ROWS:
-            raise SourceRefused(413, "cohort too large for a complete report")
-        policy = (await repo.get_policy(user, connection=conn)).engine()
-        linked = [r for r in raw if r["deal"] and r["occurred_at"] < end]
-        if linked:
-            touches, outcomes, consents, truncated = await repo.creative_ledgers(
-                conn, user, subjects={r["contact"] for r in linked}, deals={r["deal"] for r in linked}, now=now)
-            if truncated:
-                raise SourceRefused(413, "evidence ledger too large for a complete comparison")
+        return await snapshot(conn, user, campaign, now, cohort_days(now)[0])
+
+
+async def snapshot(conn, user: str, campaign: UUID, now: datetime, start: datetime) -> dict:
+    start = start.astimezone(UTC)
+    end = start + timedelta(days=COHORT_DAYS)
+    if start != start.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0) or end > cohort_days(now)[1]:
+        raise SourceRefused(409, "observation period is incomplete")
+    org = await conn.fetchval(
+        """select u.admetos_org_id from users u join ad_campaigns c on c.user_id=u.id
+           join ad_accounts a on a.id=c.ad_account_id and a.user_id=u.id
+           where u.id=$1 and c.id=$2""", user, campaign)
+    if not org:
+        raise SourceRefused(404, "connected campaign not found")
+    spend = await conn.fetchrow(
+        """select count(distinct date) as days, coalesce(sum(spend_usd),0) as total
+           from ad_metrics_daily where user_id=$1 and campaign_id=$2
+             and ad_account_id=(select ad_account_id from ad_campaigns where user_id=$1 and id=$2)
+             and date >= $3::date and date < $4::date""", user, campaign, start.date(), end.date())
+    refs = await conn.fetch(
+        """select reference,creative_id,label,issued_at,fingerprint from revenue_variant_refs
+           where user_id=$1 and org_id=$2 and campaign_id=$3 order by issued_at,reference limit $4""",
+        user, org, campaign, repo.MAX_LEDGER_ROWS + 1)
+    raw = await conn.fetch(
+        """select r.reference,r.contact,r.occurred_at,r.deal,r.touch_id,
+                  ev.decision,ev.objection,ev.qualified_at
+           from revenue_responses r
+           join revenue_variant_refs v on v.reference=r.reference and v.user_id=r.user_id
+           join revenue_touches t on t.id=r.touch_id and t.user_id=r.user_id
+               and t.subject=r.contact and t.occurred_at=r.occurred_at and t.campaign_urn=$7
+           left join lateral (
+               select decision,objection,qualified_at from revenue_opportunity_events e
+               where e.user_id=r.user_id and e.receipt=r.receipt and e.observed_at <= $5
+               order by revision desc limit 1
+           ) ev on true
+           where r.user_id=$1 and v.org_id=$2 and v.campaign_id=$3
+             and r.occurred_at >= $4 and r.occurred_at <= $5
+             and (select state from revenue_consents c where c.user_id=$1
+                  and c.subject=r.contact and c.purpose='attribution' and c.captured_at <= r.occurred_at
+                  order by c.captured_at desc,(state <> 'granted') desc,id desc limit 1)='granted'
+             and not exists(select 1 from revenue_consents c where c.user_id=$1
+                  and c.subject=r.contact and c.purpose='attribution' and c.state <> 'granted'
+                  and c.captured_at >= r.occurred_at and c.captured_at <= $5)
+           limit $6""",
+        user, org, campaign, start, now, repo.MAX_LEDGER_ROWS + 1,
+        f"urn:admetos:marketer:ad_campaign:{campaign}")
+    if max(len(refs), len(raw)) > repo.MAX_LEDGER_ROWS:
+        raise SourceRefused(413, "cohort too large for a complete report")
+    policy = (await repo.get_policy(user, connection=conn)).engine()
+    linked = [r for r in raw if r["deal"] and r["occurred_at"] < end]
+    if linked:
+        touches, outcomes, consents, truncated = await repo.creative_ledgers(
+            conn, user, subjects={r["contact"] for r in linked}, deals={r["deal"] for r in linked}, now=now)
+        if truncated:
+            raise SourceRefused(413, "evidence ledger too large for a complete comparison")
+    held = await conn.fetch(
+        """select i.reference, i.id, i.criterion, i.environment, i.failed_build, i.failed_at,
+                  i.verified_build, i.verified_at,
+                  (select count(*) from revenue_responses r where r.user_id=i.user_id
+                     and r.reference=i.reference and r.deal is not null) as affected_deals
+           from revenue_claim_incidents i join revenue_variant_refs v
+           on v.user_id=i.user_id and v.reference=i.reference
+           where i.user_id=$1 and v.org_id=$2 and v.campaign_id=$3 and i.reviewed_at is null order by i.failed_at desc""", user, org, campaign)
     credits = creative_insights.booking_evidence(
         touches, outcomes, consents, campaign=f"urn:admetos:marketer:ad_campaign:{campaign}",
         policy=policy, now=now) if linked else {}
     rows, repeated = creative_insights.summarize(
         [dict(r) for r in refs], [dict(r) for r in raw], credits,
         start=start, end=end, days=FOLLOWUP_DAYS, policy=policy)
+    blocked = {str(row["reference"]) for row in held}
+    for row in rows:
+        if str(row["reference"]) in blocked:
+            row["gate"] = "claim_review"
     total = Decimal(str(spend["total"]))
     qualified = sum(row["qualified"] for row in rows)
     amount, reason = cost(total, spend["days"], qualified, any(row["issued_at"] <= start for row in rows))
@@ -311,6 +330,7 @@ async def report(user: str, campaign: UUID, now: datetime) -> dict:
         "followup_days": FOLLOWUP_DAYS, "spend_days": spend["days"],
         "spend_cents": int((total * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP)),
         "qualified": qualified, "cost_per_qualified_cents": amount, "status": reason,
+        "claim_reviews": [dict(item) for item in held],
         "variants": rows, "recurring": repeated,
         "comparison": creative_insights.compare(rows, measured=spend["days"] == COHORT_DAYS and total >= 0),
         "policy": {"attribution": policy.model, "window_days": policy.window_days,

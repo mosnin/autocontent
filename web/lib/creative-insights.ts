@@ -13,11 +13,14 @@ export type Cohort = {
   campaign_id: string; start: string; end_exclusive: string; spend_cents: number; spend_days: number;
   cost_per_qualified_cents: number | null; qualified: number; status: string; followup_days: number;
   recurring: { buyers: number; objection: string }[]; variants: CreativeVersion[];
+  claim_reviews?: { id: string; reference: string; criterion: string; environment: string;
+    failed_build: string; failed_at: string; verified_build: string | null; verified_at: string | null; affected_deals: number }[];
   comparison?: Comparison;
   policy?: { attribution: string; window_days: number; minimum_won_buyers: number };
 };
 
 export const reason: Record<string, string> = {
+  claim_review: "A product claim failed verification. Review the repair before using this version.",
   incomplete_spend: "Reconcile campaign spend before comparing versions.",
   insufficient_evidence: "At least two versions need enough independent buyer evidence.",
   tied_value: "Booked revenue per buyer is tied.",
