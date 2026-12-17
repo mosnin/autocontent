@@ -4,20 +4,14 @@ import { useState } from "react";
 import useSWR from "swr";
 import { clientFetch } from "@/lib/client-fetcher";
 import { formatMinor, revenueMutate } from "@/lib/revenue-client";
+import { CreativeInsights } from "./creative-insights";
+import type { Cohort } from "@/lib/creative-insights";
 import { Button } from "@/components/ui/button";
 
 type Variant = {
   campaign_id: string; campaign: string; creative_id: string; label: string;
   reference: string | null; fingerprint: string;
 };
-type Cohort = {
-  campaign_id: string; start: string; end_exclusive: string; spend_cents: number; spend_days: number;
-  cost_per_qualified_cents: number | null; qualified: number; status: string; followup_days: number;
-  recurring: { buyers: number; objection: string }[];
-  variants: { label: string; reference: string; responses: number; qualified: number;
-    late: number; maturing: number; objections: number; disqualified: number }[];
-};
-
 function Results({ campaign }: { campaign: string }) {
   const { data, error, isValidating, mutate } = useSWR<Cohort>(
     "/api/v1/revenue/opportunities/" + encodeURIComponent(campaign), clientFetch,
@@ -58,6 +52,7 @@ function Results({ campaign }: { campaign: string }) {
         </table>
       </div>}
       <p className="text-xs text-muted-foreground">Maturing responses fall after the cohort cutoff. Late qualifications fall outside the {data.followup_days} day window. Spend covers the whole campaign.</p>
+      <CreativeInsights report={data} />
       <Button size="sm" variant="outline" onClick={() => void mutate()}>Refresh evidence</Button>
     </section>
   );

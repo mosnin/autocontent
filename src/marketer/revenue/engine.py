@@ -130,8 +130,9 @@ def _touch_consent(
     then = consent_at(consents, touch.subject, "attribution", touch.occurred_at)
     if then is None or then.state != "granted":
         return None, "consent_missing"
-    now = consent_at(consents, touch.subject, "attribution", as_of)
-    if now is None or now.state != "granted":
+    # A new grant permits new touches. It cannot restore a revoked historical touch.
+    if any(c.subject == touch.subject and c.purpose == "attribution" and c.state != "granted"
+           and _utc(touch.occurred_at) <= _utc(c.captured_at) <= _utc(as_of) for c in consents):
         return None, "consent_withdrawn"
     return then, None
 

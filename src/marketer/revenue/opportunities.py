@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, Valida
 
 from ..admetos_bus import OPPORTUNITY_TYPES
 from ..db import get_pool
+from ..repos import revenue as repo
+from . import creative_insights
 from .contracts import parse_urn, subject_problem
 from .sources import SourceRefused, verify_admetos_signature
 
@@ -259,59 +261,48 @@ async def report(user: str, campaign: UUID, now: datetime) -> dict:
                from ad_metrics_daily where user_id=$1 and campaign_id=$2
                  and ad_account_id=(select ad_account_id from ad_campaigns where user_id=$1 and id=$2)
                  and date >= $3::date and date < $4::date""", user, campaign, start.date(), end.date())
-        rows = await conn.fetch(
-            """with refs as (
-                 select reference,creative_id,label,issued_at,fingerprint from revenue_variant_refs
-                 where user_id=$1 and org_id=$2 and campaign_id=$3
-               ), eligible as (
-                 select r.reference, r.receipt, r.occurred_at, r.contact, r.deal,
-                        ev.decision, ev.objection, ev.qualified_at
-                 from revenue_responses r join refs f on f.reference=r.reference
-                 join revenue_touches t on t.id=r.touch_id and t.user_id=r.user_id and t.subject=r.contact
-                 left join lateral (
-                   select decision, objection, qualified_at from revenue_opportunity_events e
-                   where e.user_id=r.user_id and e.receipt=r.receipt
+        refs = await conn.fetch(
+            """select reference,creative_id,label,issued_at,fingerprint from revenue_variant_refs
+               where user_id=$1 and org_id=$2 and campaign_id=$3 order by issued_at,reference limit $4""",
+            user, org, campaign, repo.MAX_LEDGER_ROWS + 1)
+        raw = await conn.fetch(
+            """select r.reference,r.contact,r.occurred_at,r.deal,r.touch_id,
+                      ev.decision,ev.objection,ev.qualified_at
+               from revenue_responses r
+               join revenue_variant_refs v on v.reference=r.reference and v.user_id=r.user_id
+               join revenue_touches t on t.id=r.touch_id and t.user_id=r.user_id
+                   and t.subject=r.contact and t.occurred_at=r.occurred_at and t.campaign_urn=$7
+               left join lateral (
+                   select decision,objection,qualified_at from revenue_opportunity_events e
+                   where e.user_id=r.user_id and e.receipt=r.receipt and e.observed_at <= $5
                    order by revision desc limit 1
-                 ) ev on true
-                 where r.user_id=$1 and r.occurred_at >= $4 and r.occurred_at <= $6
-                   and (select state from revenue_consents c where c.user_id=$1
-                        and c.subject=r.contact and c.purpose='attribution' and c.captured_at <= r.occurred_at
-                        order by c.captured_at desc,(state <> 'granted') desc,id desc limit 1)='granted'
-                   and not exists(select 1 from revenue_consents c where c.user_id=$1
-                        and c.subject=r.contact and c.purpose='attribution' and c.state <> 'granted'
-                        and c.captured_at >= r.occurred_at and c.captured_at <= $6)
-               )
-               select f.reference,f.creative_id,f.label,f.issued_at,f.fingerprint,
-                      count(e.receipt) filter (where e.occurred_at < $5) as responses,
-                      count(e.receipt) filter (where e.occurred_at >= $5) as maturing,
-                      count(distinct e.deal) filter (where e.occurred_at < $5 and e.decision='qualified'
-                         and e.qualified_at >= e.occurred_at
-                         and e.qualified_at < e.occurred_at + $7::int * interval '24 hours') as qualified,
-                      count(distinct e.deal) filter (where e.occurred_at < $5 and e.decision='qualified'
-                         and e.qualified_at >= e.occurred_at + $7::int * interval '24 hours') as late,
-                      count(e.receipt) filter (where e.occurred_at < $5 and e.decision='disqualified') as disqualified,
-                      count(e.receipt) filter (where e.occurred_at < $5 and e.objection is not null) as objections
-               from refs f left join eligible e on e.reference=f.reference
-               group by f.reference,f.creative_id,f.label,f.issued_at,f.fingerprint
-               order by f.issued_at,f.reference""",
-            user, org, campaign, start, end, now, FOLLOWUP_DAYS)
-        repeated = await conn.fetch(
-            """select e.objection, count(distinct r.contact) as buyers
-               from revenue_responses r join revenue_variant_refs v
-                 on v.user_id=r.user_id and v.reference=r.reference
-               join lateral (select objection from revenue_opportunity_events e
-                 where e.user_id=r.user_id and e.receipt=r.receipt order by revision desc limit 1) e on true
-               where r.user_id=$1 and v.org_id=$2 and v.campaign_id=$3 and e.objection is not null
-                 and r.occurred_at >= $4 and r.occurred_at < $5
+               ) ev on true
+               where r.user_id=$1 and v.org_id=$2 and v.campaign_id=$3
+                 and r.occurred_at >= $4 and r.occurred_at <= $5
                  and (select state from revenue_consents c where c.user_id=$1
                       and c.subject=r.contact and c.purpose='attribution' and c.captured_at <= r.occurred_at
                       order by c.captured_at desc,(state <> 'granted') desc,id desc limit 1)='granted'
                  and not exists(select 1 from revenue_consents c where c.user_id=$1
                       and c.subject=r.contact and c.purpose='attribution' and c.state <> 'granted'
-                      and c.captured_at >= r.occurred_at and c.captured_at <= $6)
-               group by e.objection having count(distinct r.contact) >= 2
-               order by buyers desc,e.objection""",
-            user, org, campaign, start, end, now)
+                      and c.captured_at >= r.occurred_at and c.captured_at <= $5)
+               limit $6""",
+            user, org, campaign, start, now, repo.MAX_LEDGER_ROWS + 1,
+            f"urn:admetos:marketer:ad_campaign:{campaign}")
+        if max(len(refs), len(raw)) > repo.MAX_LEDGER_ROWS:
+            raise SourceRefused(413, "cohort too large for a complete report")
+        policy = (await repo.get_policy(user, connection=conn)).engine()
+        linked = [r for r in raw if r["deal"] and r["occurred_at"] < end]
+        if linked:
+            touches, outcomes, consents, truncated = await repo.creative_ledgers(
+                conn, user, subjects={r["contact"] for r in linked}, deals={r["deal"] for r in linked}, now=now)
+            if truncated:
+                raise SourceRefused(413, "evidence ledger too large for a complete comparison")
+    credits = creative_insights.booking_evidence(
+        touches, outcomes, consents, campaign=f"urn:admetos:marketer:ad_campaign:{campaign}",
+        policy=policy, now=now) if linked else {}
+    rows, repeated = creative_insights.summarize(
+        [dict(r) for r in refs], [dict(r) for r in raw], credits,
+        start=start, end=end, days=FOLLOWUP_DAYS, policy=policy)
     total = Decimal(str(spend["total"]))
     qualified = sum(row["qualified"] for row in rows)
     amount, reason = cost(total, spend["days"], qualified, any(row["issued_at"] <= start for row in rows))
@@ -320,5 +311,8 @@ async def report(user: str, campaign: UUID, now: datetime) -> dict:
         "followup_days": FOLLOWUP_DAYS, "spend_days": spend["days"],
         "spend_cents": int((total * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP)),
         "qualified": qualified, "cost_per_qualified_cents": amount, "status": reason,
-        "variants": [dict(r) for r in rows], "recurring": [dict(r) for r in repeated],
+        "variants": rows, "recurring": repeated,
+        "comparison": creative_insights.compare(rows, measured=spend["days"] == COHORT_DAYS and total >= 0),
+        "policy": {"attribution": policy.model, "window_days": policy.window_days,
+                   "minimum_won_buyers": max(3, policy.min_outcomes_for_proof)},
     }

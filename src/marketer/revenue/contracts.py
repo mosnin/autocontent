@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-ENGINE_VERSION = "marketer.revenue.v2"
+ENGINE_VERSION = "marketer.revenue.v3"
 
 Purpose = Literal["attribution", "conversion_feedback"]
 ConsentState = Literal["granted", "denied", "revoked"]

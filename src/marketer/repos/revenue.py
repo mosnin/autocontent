@@ -140,8 +140,8 @@ def _json(d: dict, *keys: str) -> dict:
 # ------------------------------------------------------------------ policy
 
 
-async def get_policy(user_id: str) -> RevenuePolicy:
-    pool = await get_pool()
+async def get_policy(user_id: str, *, connection=None) -> RevenuePolicy:
+    pool = connection if connection is not None else await get_pool()
     row = await pool.fetchrow("select * from revenue_policies where user_id = $1", user_id)
     if row is None:
         return RevenuePolicy()
@@ -376,6 +376,36 @@ async def load_ledgers(user_id: str, *, as_of: datetime | None = None) -> tuple[
         "select id, subject, purpose, state, policy_version, captured_at from revenue_consents "
         "where user_id = $1 and ($3::timestamptz is null or (created_at <= $3 and captured_at <= $3)) "
         "order by captured_at desc limit $2", user_id, limit, as_of)
+    return _ledger_records(t_rows, o_rows, c_rows)
+
+
+async def creative_ledgers(conn, user_id: str, *, subjects: set[str], deals: set[str], now: datetime):
+    """All competing touches for cohort buyers, all revisions for their exact linked deals.
+
+    Read in the caller's snapshot. Filter deals by reference before reducing revisions.
+    A correction that changes a contact must suppress the old credit too.
+    """
+    limit = MAX_LEDGER_ROWS + 1
+    people = json.dumps(sorted(subjects))
+    touches = await conn.fetch(
+        """select id,subject,campaign_urn,channel,occurred_at from revenue_touches
+           where user_id=$1 and subject in (select jsonb_array_elements_text($2::jsonb))
+             and occurred_at <= $3 limit $4""", user_id, people, now, limit)
+    outcomes = await conn.fetch(
+        """select id,source,source_ref,subject,state,value_minor,currency,closed_at,
+                  observed_at,evidence_level,not_creditable_reason from revenue_outcomes
+           where user_id=$1 and source='scalar'
+             and source_ref in (select jsonb_array_elements_text($2::jsonb))
+             and observed_at <= $3 limit $4""", user_id, json.dumps(sorted(deals)), now, limit)
+    consents = await conn.fetch(
+        """select id,subject,purpose,state,policy_version,captured_at from revenue_consents
+           where user_id=$1 and purpose='attribution'
+             and subject in (select jsonb_array_elements_text($2::jsonb))
+             and captured_at <= $3 limit $4""", user_id, people, now, limit)
+    return _ledger_records(touches, outcomes, consents)
+
+
+def _ledger_records(t_rows, o_rows, c_rows) -> tuple[list[Touch], list[Outcome], list[Consent], bool]:
     truncated = any(len(x) > MAX_LEDGER_ROWS for x in (t_rows, o_rows, c_rows))
     touches = [Touch(id=str(r["id"]), subject=r["subject"], campaign_urn=r["campaign_urn"],
                      channel=r["channel"], occurred_at=r["occurred_at"]) for r in t_rows]
