@@ -42,7 +42,7 @@ export function BudgetEvidenceDetails({ campaignId }: { campaignId: string }) {
               </Link>
             </>
           )}
-          <Button variant="link" size="sm" type="button" className="text-brand underline" disabled={isValidating}
+          <Button variant="link" size="sm" type="button" disabled={isValidating}
             onClick={() => void mutate()}>Check again</Button>
         </div>
       )}
