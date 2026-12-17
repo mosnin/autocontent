@@ -65,6 +65,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { seedAvatar } from "@/lib/seed-avatar";
 import { cn } from "@/lib/utils";
 import type { Campaign, CampaignStatus } from "@/lib/types";
 
@@ -143,7 +144,7 @@ export function CampaignsTable({ campaigns }: { campaigns: Campaign[] }) {
         cell: ({ row }) => (
           <div className="flex min-w-0 max-w-52 items-center gap-2 sm:max-w-96">
             <Avatar className="size-6 shrink-0">
-              <AvatarImage src={`https://api.dicebear.com/9.x/glass/svg?seed=${row.original.id}`} />
+              <AvatarImage src={seedAvatar(row.original.id)} alt="" />
               <AvatarFallback className="text-xs">{row.original.name[0]}</AvatarFallback>
             </Avatar>
             <Link

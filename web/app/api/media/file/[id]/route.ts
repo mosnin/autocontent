@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 
+import { mediaFileHeaders } from "@/lib/media-file-headers";
 import { mediaSlotById } from "@/lib/media-slots";
 
 // Public byte-server for uploaded slot images (see ../route.ts).
@@ -19,7 +20,7 @@ export async function GET(
   if (!mediaSlotById(id)) {
     return new NextResponse("not found", { status: 404 });
   }
-  let manifest: Record<string, { ext: string; type: string }>;
+  let manifest: Record<string, { ext: string }>;
   try {
     manifest = JSON.parse(
       await fs.readFile(path.join(STORE_DIR, "manifest.json"), "utf8"),
@@ -28,15 +29,11 @@ export async function GET(
     return new NextResponse("not found", { status: 404 });
   }
   const entry = manifest[id];
-  if (!entry) return new NextResponse("not found", { status: 404 });
+  const headers = entry ? mediaFileHeaders(id, entry.ext) : null;
+  if (!entry || !headers) return new NextResponse("not found", { status: 404 });
   try {
     const bytes = await fs.readFile(path.join(STORE_DIR, `${id}.${entry.ext}`));
-    return new NextResponse(new Uint8Array(bytes), {
-      headers: {
-        "content-type": entry.type,
-        "cache-control": "public, max-age=60",
-      },
-    });
+    return new NextResponse(new Uint8Array(bytes), { headers });
   } catch {
     return new NextResponse("not found", { status: 404 });
   }
