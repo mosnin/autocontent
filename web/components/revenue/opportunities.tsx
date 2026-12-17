@@ -1,5 +1,6 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import useSWR from "swr";
 import { clientFetch } from "@/lib/client-fetcher";
@@ -113,11 +114,11 @@ export function Opportunities() {
           </label>
           {selected && <>
             {selected.reference ? <label className="block text-xs text-muted-foreground">Reference for the form integration
-              <input className="mt-1 w-full rounded border bg-background p-2 font-mono text-foreground"
+              <Input className="mt-1 w-full rounded border bg-background p-2 font-mono text-foreground"
                 value={selected.reference} readOnly onFocus={e => e.target.select()} />
             </label> : <Button type="button" disabled={busy} size="sm" onClick={issue}>Issue creative reference</Button>}
             <p className="text-xs text-muted-foreground">The form must pass this reference and an explicit attribution grant to Scalar. Issuing a reference does not change a live campaign.</p>
-            {notice && <p role="status">{notice} <button onClick={() => void mutate()} className="underline">Reload list</button></p>}
+            {notice && <p role="status">{notice} <Button variant="link" size="sm" type="button" onClick={() => void mutate()} className="underline">Reload list</Button></p>}
             <Results key={selected.reference ?? selected.creative_id} campaign={selected.campaign_id} />
           </>}
         </>)}

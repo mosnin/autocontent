@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import * as React from "react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -41,8 +42,8 @@ export function BudgetEvidenceDetails({ campaignId }: { campaignId: string }) {
               </Link>
             </>
           )}
-          <button type="button" className="text-brand underline" disabled={isValidating}
-            onClick={() => void mutate()}>Check again</button>
+          <Button variant="link" size="sm" type="button" className="text-brand underline" disabled={isValidating}
+            onClick={() => void mutate()}>Check again</Button>
         </div>
       )}
     </details>

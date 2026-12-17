@@ -1,3 +1,4 @@
+import { Textarea } from "@/components/ui/textarea";
 import { booked, caption, interval, reason, retestBrief, testPair, type Cohort } from "@/lib/creative-insights";
 import { formatMinor } from "@/lib/revenue-client";
 
@@ -29,7 +30,7 @@ export function CreativeInsights({ report }: { report: Cohort }) {
         </p>
         <details>
           <summary className="cursor-pointer text-xs font-medium">Prepare test brief</summary>
-          <textarea aria-label="Test brief" className="mt-2 w-full rounded-md border bg-background p-2 text-xs"
+          <Textarea aria-label="Test brief" className="mt-2 w-full rounded-md border bg-background p-2 text-xs"
             rows={10} readOnly value={brief} onFocus={e => e.target.select()} />
         </details>
       </div> : <p className="text-sm" role="status">No retest suggested. {reason[report.comparison.status] ?? "Refresh the evidence."}</p>}
