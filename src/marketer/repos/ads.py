@@ -186,8 +186,14 @@ async def set_account_governance(
     daily_cap_usd: Decimal | None = ...,  # type: ignore[assignment]
     monthly_cap_usd: Decimal | None = ...,  # type: ignore[assignment]
     killswitch: bool = ...,  # type: ignore[assignment]
+    tighten_only: bool = False,
 ) -> AdAccount | None:
-    """Update governance fields; omitted kwargs are left unchanged (sentinel)."""
+    """Update governance fields; omitted kwargs are left unchanged (sentinel).
+
+    ``tighten_only`` (an agent's update) makes the account's holds part of
+    the UPDATE: the kill switch is not turned off and no cap is raised or
+    cleared, judged against the row as it is when written, so a hold a
+    person sets meanwhile is never undone. ``None`` when that refuses."""
     updates: dict[str, object] = {}
     if daily_cap_usd is not ...:
         updates["daily_cap_usd"] = daily_cap_usd
@@ -197,11 +203,23 @@ async def set_account_governance(
         updates["killswitch"] = killswitch
     if not updates:
         return await get_account(account_id, user_id=user_id)
-    set_clause = ", ".join(f"{c} = ${i + 3}" for i, c in enumerate(updates))
+    params = {c: i + 3 for i, c in enumerate(updates)}
+    set_clause = ", ".join(f"{c} = ${n}" for c, n in params.items())
+    guards = ""
+    if tighten_only:
+        if "killswitch" in updates and not updates["killswitch"]:
+            guards += " and not killswitch"
+        for cap in ("daily_cap_usd", "monthly_cap_usd"):
+            if cap not in updates:
+                continue
+            if updates[cap] is None:
+                guards += f" and {cap} is null"
+            else:
+                guards += f" and ({cap} is null or {cap} >= ${params[cap]})"
     pool = await get_pool()
     row = await pool.fetchrow(
         f"""update ad_accounts set {set_clause}
-             where id = $1 and user_id = $2 returning {_ACCOUNT_COLS}""",
+             where id = $1 and user_id = $2{guards} returning {_ACCOUNT_COLS}""",
         account_id, user_id, *updates.values(),
     )
     return AdAccount(**dict(row)) if row else None

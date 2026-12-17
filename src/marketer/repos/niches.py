@@ -107,6 +107,7 @@ async def update(
     niche_id: UUID,
     *,
     user_id: str,
+    tighten_only: bool = False,
     **fields,
 ) -> Niche | None:
     """Partial UPDATE on a single niche row.
@@ -115,6 +116,11 @@ async def update(
     optional; unspecified keys are left alone. ``posting_windows`` is
     re-serialized to JSONB on the way in. Returns the refreshed row
     or ``None`` if the niche isn't owned by ``user_id``.
+
+    ``tighten_only`` (an agent's update) makes the row's own holds part of
+    the UPDATE: approval before posting is not turned off and the daily cap
+    is not raised, judged against the row as it is when written, so a hold
+    a person sets meanwhile is never undone. ``None`` when that refuses.
     """
     if not fields:
         return await get(niche_id, user_id=user_id)
@@ -159,10 +165,18 @@ async def update(
 
     values.append(niche_id)
     values.append(user_id)
+    guards = ""
+    if tighten_only:
+        if fields.get("approve_before_post") is False:
+            guards += " and approve_before_post = false"
+        if fields.get("daily_spend_cap_usd") is not None:
+            values.append(fields["daily_spend_cap_usd"])
+            guards += f" and daily_spend_cap_usd >= ${i + 2}"
     sql = (
         "update niches set "
         + ", ".join(sets)
         + f" where id = ${i} and user_id = ${i + 1}"
+        + guards
         + " returning *"
     )
     pool = await get_pool()

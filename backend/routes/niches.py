@@ -270,8 +270,12 @@ async def update_niche(
         _validate_voice_provider(fields["voice_provider"])
     if "video_format" in fields:
         _validate_video_format(fields["video_format"])
-    n = await niches_repo.update(niche_id, user_id=ctx.user_id, **fields)
+    agent = ctx.agent_id is not None
+    n = await niches_repo.update(niche_id, user_id=ctx.user_id, tighten_only=agent, **fields)
     if n is None:
+        if agent and await niches_repo.get(niche_id, user_id=ctx.user_id) is not None:
+            # A person tightened the niche between the check and the write.
+            require_person(ctx, "loosens a niche's approval or spend cap")
         raise HTTPException(status.HTTP_404_NOT_FOUND)
     return n
 

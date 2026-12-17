@@ -253,3 +253,53 @@ async def test_what_an_agent_makes_spends_and_does_is_the_agents(pool, monkeypat
     mine = await ad_actions.record(user_id=uid, action="budget.decrease", actor="user",
                                    actor_email=f"{uid}@holds-it.test")
     assert (mine.actor, mine.agent_id) == ("user", None)
+
+
+async def test_a_hold_a_person_sets_meanwhile_is_not_undone(pool, monkeypatch):
+    """The agent's check reads the row before it writes. A person tightening
+    in between must win: the write itself refuses to loosen."""
+    from marketer.repos import ads as ads_repo
+    from marketer.repos import niches as niches_repo
+
+    uid, org = await _account(pool)
+    niche = await _niche(pool, uid, approve=False)
+    account = await pool.fetchval(
+        """insert into ad_accounts (user_id, platform, daily_cap_usd, killswitch)
+           values ($1, 'meta_ads', 10, false) returning id""", uid)
+    # What the agent's check saw, before the person acted.
+    stale_niche = await niches_repo.get(niche, user_id=uid)
+    stale_account = await ads_repo.get_account(account, user_id=uid)
+    await pool.execute("update niches set approve_before_post = true, daily_spend_cap_usd = 1 "
+                       "where id = $1::uuid", niche)
+    await pool.execute("update ad_accounts set killswitch = true, daily_cap_usd = 2 where id = $1", account)
+
+    calls = {"niche": 0, "account": 0}
+    real_get, real_get_account = niches_repo.get, ads_repo.get_account
+
+    async def get_niche(niche_id, *, user_id):
+        calls["niche"] += 1
+        return stale_niche if calls["niche"] == 1 else await real_get(niche_id, user_id=user_id)
+
+    async def get_account(account_id, *, user_id):
+        calls["account"] += 1
+        return stale_account if calls["account"] == 1 else await real_get_account(account_id, user_id=user_id)
+
+    issuer, client = await _client(monkeypatch)
+    _person, agent = _tokens(issuer, uid, org)
+    async with client:
+        for body in ({"approve_before_post": False}, {"daily_spend_cap_usd": "5"}):
+            calls["niche"] = 0
+            monkeypatch.setattr(niches_repo, "get", get_niche)
+            res = await client.put(f"/api/v1/niches/{niche}", json=body, headers=h(agent()))
+            assert res.status_code == 403, (body, res.text)
+        for body in ({"killswitch": False}, {"daily_cap_usd": "5"}, {"daily_cap_usd": None}):
+            calls["account"] = 0
+            monkeypatch.setattr(ads_repo, "get_account", get_account)
+            res = await client.patch(f"/api/v1/ads/accounts/{account}/governance", json=body,
+                                     headers=h(agent()))
+            assert res.status_code == 403, (body, res.text)
+    row = await pool.fetchrow(
+        "select approve_before_post, daily_spend_cap_usd from niches where id = $1::uuid", niche)
+    assert (row["approve_before_post"], row["daily_spend_cap_usd"]) == (True, Decimal("1"))
+    acc = await pool.fetchrow("select killswitch, daily_cap_usd from ad_accounts where id = $1", account)
+    assert (acc["killswitch"], acc["daily_cap_usd"]) == (True, Decimal("2"))

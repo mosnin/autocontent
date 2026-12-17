@@ -118,10 +118,14 @@ async def set_governance(
         kwargs["monthly_cap_usd"] = body.monthly_cap_usd
     if "killswitch" in body.model_fields_set:
         kwargs["killswitch"] = body.killswitch
+    agent = ctx.agent_id is not None
     acc = await ads_repo.set_account_governance(
-        account_id, user_id=ctx.user_id, **kwargs
+        account_id, user_id=ctx.user_id, tighten_only=agent, **kwargs
     )
     if acc is None:
+        if agent and await ads_repo.get_account(account_id, user_id=ctx.user_id) is not None:
+            # A person tightened the account between the check and the write.
+            require_person(ctx, "loosens an ad account's caps or kill switch")
         raise HTTPException(status.HTTP_404_NOT_FOUND, "account not found")
     # Governance changes are audited (kill-switch especially).
     await ad_actions.record(
