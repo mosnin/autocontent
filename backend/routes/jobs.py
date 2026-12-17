@@ -13,7 +13,7 @@ from marketer.models import Job, JobStatus, PostMetrics
 from marketer.repos import jobs as jobs_repo
 from marketer.repos import post_metrics as post_metrics_repo
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 from ..hosted_safety import refuse_if_flag_off, refuse_unbilled_generate
 from ..rate_limit import limiter
 
@@ -132,7 +132,9 @@ async def get_job_metrics(job_id: UUID, ctx: AuthCtx = CurrentUser) -> JobMetric
 async def approve_job(job_id: UUID, ctx: AuthCtx = CurrentUser) -> Job:
     """Operator sign-off on an `awaiting_approval` job. Spawns the Modal
     `finish_scheduling` function, which uploads + schedules the already
-    rendered video and marks the job done."""
+    rendered video and marks the job done. The hold is the person's: an
+    agent cannot release it."""
+    require_person(ctx, "approves a post held for approval")
     await refuse_if_flag_off("publish")
     import modal
 

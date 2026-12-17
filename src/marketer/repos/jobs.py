@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from uuid import UUID
 
+from .. import actor
 from ..db import get_pool
 from ..models import Job, JobStatus
 
@@ -23,11 +24,11 @@ async def create(
                                        reserve_minor=campaigns_repo.piece_estimate_minor())
         row = await conn.fetchrow(
             """
-            insert into jobs (user_id, niche_id, platform, payload, campaign_id)
-            values ($1, $2, $3, '{}'::jsonb, $4)
+            insert into jobs (user_id, niche_id, platform, payload, campaign_id, agent_id)
+            values ($1, $2, $3, '{}'::jsonb, $4, $5)
             returning id, created_at
             """,
-            user_id, niche_id, platform, campaign_id,
+            user_id, niche_id, platform, campaign_id, actor.current_id(),
         )
     job = Job(
         id=row["id"],

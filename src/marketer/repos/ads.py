@@ -13,6 +13,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from .. import actor
 from ..db import get_pool
 
 # Platforms we model. Composio exposes GOOGLEADS + METAADS as first-class ad
@@ -226,12 +227,12 @@ async def create_campaign(
         f"""
         insert into ad_campaigns
             (user_id, ad_account_id, name, objective, status, daily_budget_usd,
-             lifetime_budget_usd, niche_id)
-        values ($1, $2, $3, $4, $5, $6, $7, $8)
+             lifetime_budget_usd, niche_id, agent_id)
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         returning {_CAMPAIGN_COLS}
         """,
         user_id, ad_account_id, name, objective, status, daily_budget_usd,
-        lifetime_budget_usd, niche_id,
+        lifetime_budget_usd, niche_id, actor.current_id(),
     )
     return AdCampaign(**dict(row))
 

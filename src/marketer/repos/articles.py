@@ -4,6 +4,7 @@ import json
 from uuid import UUID
 
 from ..articles.models import Article, ArticleStatus
+from .. import actor
 from ..db import get_pool
 
 _COLS = (
@@ -41,11 +42,11 @@ async def create(
                                        reserve_minor=campaigns_repo.piece_estimate_minor())
         row = await conn.fetchrow(
             f"""
-            insert into articles (user_id, niche_id, topic, campaign_id)
-            values ($1, $2, $3, $4)
+            insert into articles (user_id, niche_id, topic, campaign_id, agent_id)
+            values ($1, $2, $3, $4, $5)
             returning {_COLS}
             """,
-            user_id, niche_id, topic, campaign_id,
+            user_id, niche_id, topic, campaign_id, actor.current_id(),
         )
     return _row_to_model(row)
 

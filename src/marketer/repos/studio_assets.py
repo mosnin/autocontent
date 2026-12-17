@@ -10,7 +10,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from .. import admetos_outbox
+from .. import actor, admetos_outbox
 from ..db import get_pool
 from . import campaigns as campaigns_repo
 
@@ -64,19 +64,19 @@ async def start(
         row = await conn.fetchrow(
             f"""insert into studio_assets
                     (user_id, campaign_id, variant_of, kind, provider, model, prompt, params,
-                     reserved_minor)
+                     reserved_minor, agent_id)
                 -- A variant of a variant is a variant of the same base: one family.
                 select $1, $2,
                        (select coalesce(variant_of, id) from studio_assets
                          where id = $3 and user_id = $1),
-                       $4, $5, $6, $7, $8::jsonb, $9
+                       $4, $5, $6, $7, $8::jsonb, $9, $10
                  where ($2::uuid is null or exists
                         (select 1 from campaigns where id = $2 and user_id = $1))
                    and ($3::uuid is null or exists
                         (select 1 from studio_assets where id = $3 and user_id = $1 and kind = $4))
                 returning {COLUMNS}""",
             user_id, campaign_id, variant_of, kind, provider, model, prompt,
-            json.dumps(params or {}), reserved,
+            json.dumps(params or {}), reserved, actor.current_id(),
         )
     return _row(row)
 

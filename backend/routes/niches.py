@@ -13,7 +13,7 @@ from marketer.models import CreativeBrief, Niche, PostingWindow
 from marketer.repos import niches as niches_repo
 from marketer.services.character_sheet import sheet_path
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 from ..hosted_safety import refuse_unbilled_generate
 
 router = APIRouter()
@@ -236,6 +236,21 @@ async def get_niche(niche_id: UUID, ctx: AuthCtx = CurrentUser) -> Niche:
     return n
 
 
+async def _refuse_agent_loosening(niche_id: UUID, ctx: AuthCtx, fields: dict) -> None:
+    """A niche's approval rule and spend cap are the person's holds on what
+    runs: an agent may tighten them, never loosen them."""
+    if fields.get("approve_before_post") is None and fields.get("daily_spend_cap_usd") is None:
+        return
+    current = await niches_repo.get(niche_id, user_id=ctx.user_id)
+    if current is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    if fields.get("approve_before_post") is False and current.approve_before_post:
+        require_person(ctx, "turns off approval before posting")
+    cap = fields.get("daily_spend_cap_usd")
+    if cap is not None and cap > current.daily_spend_cap_usd:
+        require_person(ctx, "raises a spend cap")
+
+
 @router.put("/{niche_id}", response_model=Niche)
 async def update_niche(
     niche_id: UUID,
@@ -246,6 +261,8 @@ async def update_niche(
     # exclude_unset so omitted JSON keys (vs. explicit nulls) don't
     # clobber existing values.
     fields = body.model_dump(exclude_unset=True)
+    if ctx.agent_id is not None:
+        await _refuse_agent_loosening(niche_id, ctx, fields)
     await _validate_kit_refs(
         ctx.user_id, fields.get("design_kit_id"), fields.get("writing_kit_id")
     )

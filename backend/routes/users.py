@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from marketer.config import settings
 from marketer.models import User, UserSettingsUpdate
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 
 router = APIRouter()
 
@@ -78,6 +78,11 @@ async def update_me(
         )
 
     from marketer.repos import users as users_repo
+
+    # The account's spend cap is the person's hold on everything that runs
+    # on it: an agent may not change it.
+    if "global_daily_cap_usd" in body.model_fields_set:
+        require_person(ctx, "sets the account's spend cap")
 
     # Only forward fields the client actually sent: the repo's `...`
     # sentinel distinguishes "omitted" from "explicit null". Without this,
