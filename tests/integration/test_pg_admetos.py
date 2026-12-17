@@ -471,3 +471,37 @@ async def test_an_identity_without_an_org_is_pinned_by_its_next_sign_in(pool):
     other = await repo.sign_in(ISSUER, _in("org_beta", _ident("s-legacy", email)))
     assert other.user_id != uid
     assert await pool.fetchval("select admetos_org_id from users where id = $1", uid) == "org_alpha"
+
+
+async def test_erasure_waits_for_a_sign_in_through_another_org(pool):
+    """person.erased sweeps every account the subject holds, so it takes the
+    subject's sign-in lock: an account a sign-in through another org is still
+    committing cannot escape the sweep."""
+    import asyncio
+
+    from marketer.repos import admetos as repo
+
+    email = _email()
+    first = await repo.sign_in(ISSUER, _in("org_alpha", _ident("s-race", email)))
+    event_id = f"evt_{uuid4().hex[:8]}"
+    holder = await pool.acquire()
+    try:
+        tx = holder.transaction()
+        await tx.start()
+        # What sign_in holds while it opens a new org's account.
+        await holder.execute("select pg_advisory_xact_lock(hashtextextended($1, 0))",
+                             f"admetos|{ISSUER}|s-race")
+        erasure = asyncio.create_task(repo.apply_person_erased(
+            ISSUER, org_id="org_alpha", subject="s-race", event_id=event_id,
+            event_type="com.admetos.accounts.person.erased", detail={}))
+        await asyncio.sleep(0.5)
+        assert not erasure.done()
+        await tx.commit()
+        outcome = await asyncio.wait_for(erasure, 10)
+    finally:
+        await pool.release(holder)
+        await pool.execute("delete from admetos_inbound_events where event_id = $1", event_id)
+        await pool.execute("delete from admetos_member_removals where subject = 's-race'")
+        await pool.execute("delete from admetos_membership_marks where subject = 's-race'")
+    assert outcome is not None and outcome["user_id"] == first.user_id
+    assert await pool.fetchval("select erased_at is not null from users where id = $1", first.user_id)

@@ -567,6 +567,13 @@ async def apply_person_erased(
     in it (content, campaigns, ledgers, audit rows) is never deleted."""
     pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
+        # The sign-in lock, taken first as sign_in takes it: a sign-in through
+        # another org either commits its account before the sweep below reads
+        # the subject's accounts, or waits and then sees them erased.
+        await conn.execute(
+            "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+            f"admetos|{issuer}|{subject}",
+        )
         if not await _claim_event(conn, org_id, event_id, event_type):
             return None
         # An erasure applies whatever its version; a newer one still moves the mark.
