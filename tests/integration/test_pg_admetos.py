@@ -52,6 +52,13 @@ def _ident(subject: str, email: str, *, verified: bool = True, role: str = "memb
     )
 
 
+def _in(org_id: str, ident: admetos.Identity) -> admetos.Identity:
+    return admetos.Identity(subject=ident.subject, email=ident.email,
+                            email_verified=ident.email_verified, sid=ident.sid,
+                            org=admetos.Org(id=org_id, slug=org_id, name=org_id.title(),
+                                            role=ident.org.role))
+
+
 def _email() -> str:
     return f"{uuid4().hex[:10]}@admetos-it.test"
 
@@ -309,6 +316,7 @@ async def test_admetos_access_tokens_at_the_api(pool, monkeypatch):
     its org maps to, scopes bound both, and an agent is never a person."""
     import time
 
+    from backend.auth import AGENT_REFUSED_MANY, AGENT_REFUSED_NONE
     from backend.main import create_app
     from backend.rate_limit import limiter
 
@@ -319,9 +327,10 @@ async def test_admetos_access_tokens_at_the_api(pool, monkeypatch):
     limiter._storage.reset()
     email = _email()
     uid = await _user(pool, email)
-    await pool.execute("insert into admetos_identities (issuer, subject, user_id) values ($1, $2, $3)",
-                       ISSUER, "s-token", uid)
     org = f"org_{uuid4().hex[:8]}"
+    await pool.execute(
+        "insert into admetos_identities (issuer, subject, user_id, org_id) values ($1, $2, $3, $4)",
+        ISSUER, "s-token", uid, org)
     await pool.execute("update users set admetos_org_id = $2 where id = $1", uid, org)
     now = int(time.time())
     short = {"exp": now + 300, "iat": now}
@@ -347,9 +356,10 @@ async def test_admetos_access_tokens_at_the_api(pool, monkeypatch):
 
         me = await client.get("/api/v1/users/me", headers=h(person()))
         assert me.status_code == 200 and me.json()["email"] == email
-        # A token for an org the account is not recorded in is refused.
+        # A token for another org never reaches this org's account: the
+        # person has not signed in to Marketer through that org.
         other_org = {"id": "org_elsewhere", "slug": "x", "name": "X", "role": "member"}
-        assert (await client.get("/api/v1/users/me", headers=h(person(org=other_org)))).status_code == 403
+        assert (await client.get("/api/v1/users/me", headers=h(person(org=other_org)))).status_code == 401
         # A subject that never signed in to Marketer has no account here.
         assert (await client.get("/api/v1/users/me", headers=h(person(sub="s-unknown")))).status_code == 401
         # Lifetime over five minutes is refused.
@@ -367,11 +377,97 @@ async def test_admetos_access_tokens_at_the_api(pool, monkeypatch):
         d = await client.post(f"/api/v1/revenue/conversions/{uuid4()}/approve",
                               headers=h(agent(scope="context:read context:write")))
         assert d.status_code == 403
-        # An org that maps to no account gives the agent nothing.
+        # An org that maps to no account gives the agent nothing, and says why.
         stray = agent(org={"id": "org_nobody", "slug": "x", "name": "X", "role": "agent"})
-        assert (await client.get("/api/v1/revenue/overview", headers=h(stray))).status_code == 403
+        res = await client.get("/api/v1/revenue/overview", headers=h(stray))
+        assert res.status_code == 403 and res.json()["detail"] == AGENT_REFUSED_NONE
+        # Neither does one where two people keep their own accounts.
+        crowd = f"org_{uuid4().hex[:8]}"
+        pair = [await _user(pool, _email()) for _ in range(2)]
+        await pool.execute("update users set admetos_org_id = $1 where id = any($2::text[])",
+                           crowd, pair)
+        res = await client.get("/api/v1/revenue/overview", headers=h(agent(
+            org={"id": crowd, "slug": "x", "name": "X", "role": "agent"})))
+        assert res.status_code == 403 and res.json()["detail"] == AGENT_REFUSED_MANY
         # Admin routes stay closed to agents even on an admin's account.
         await pool.execute("update users set role = 'admin' where id = $1", uid)
         assert (await client.get("/api/v1/admin/users", headers=h(agent()))).status_code == 403
     await pool.execute("delete from revenue_policies where user_id = $1", uid)
     await pool.execute("delete from revenue_audit where user_id = $1", uid)
+
+
+async def test_a_person_in_two_orgs_keeps_each_orgs_records_apart(pool, monkeypatch):
+    """Records are kept per account, so a person has one account per org: a
+    sign-in through another org opens that org's account and never moves the
+    first one (or anything in it, or its events) to the other org."""
+    from decimal import Decimal
+
+    from asyncpg.exceptions import CheckViolationError
+
+    from marketer import admetos_bus, admetos_outbox
+    from marketer.repos import admetos as repo
+    from marketer.repos import campaigns
+
+    monkeypatch.setattr(admetos_outbox, "publish_config", lambda: admetos_bus.BusConfig(
+        issuer=ISSUER, client_id="marketer-web", client_secret="s",
+        events_url="https://events.test", secret_key=b""))
+    email = _email()
+    ident = _ident("s-two-orgs", email)
+    first = await repo.sign_in(ISSUER, _in("org_alpha", ident))
+    await pool.execute("insert into brand_kits (user_id, brand_name) values ($1, 'Alpha only')",
+                       first.user_id)
+    campaign = await campaigns.create(user_id=first.user_id, name="Alpha launch",
+                                      budget_usd=Decimal("10"))
+
+    second = await repo.sign_in(ISSUER, _in("org_beta", ident))
+    assert second.user_id != first.user_id
+    assert second.created and not second.linked  # never linked by email to the first
+    assert await pool.fetchval(
+        "select admetos_org_id from users where id = $1", first.user_id) == "org_alpha"
+    assert await pool.fetchval(
+        "select admetos_org_id from users where id = $1", second.user_id) == "org_beta"
+    assert await pool.fetchval(
+        "select count(*) from brand_kits where user_id = $1", second.user_id) == 0
+    # Both sessions stay open: each is its own org's.
+    assert await repo.resolve_session(first.session_token, ISSUER) == first.user_id
+    assert await repo.resolve_session(second.session_token, ISSUER) == second.user_id
+
+    # Back through the first org: the first account, as it was.
+    again = await repo.sign_in(ISSUER, _in("org_alpha", ident))
+    assert again.user_id == first.user_id and not again.created
+    assert await repo.user_for_subject(ISSUER, "s-two-orgs", "org_alpha") == first.user_id
+    assert await repo.user_for_subject(ISSUER, "s-two-orgs", "org_beta") == second.user_id
+    assert await repo.user_for_subject(ISSUER, "s-two-orgs", "org_gamma") is None
+
+    # A change to the first org's campaign, after the person signed in
+    # through the second org, is still published to the first org only.
+    await campaigns.set_status(campaign.id, user_id=first.user_id, status="running")
+    orgs = await pool.fetch(
+        "select distinct org_id from admetos_outbox where user_id = $1", first.user_id)
+    assert [r["org_id"] for r in orgs] == ["org_alpha"]
+
+    # Nothing moves an account to another org, whatever writes it.
+    with pytest.raises(CheckViolationError):
+        await pool.execute("update users set admetos_org_id = 'org_beta' where id = $1",
+                           first.user_id)
+    await pool.execute("delete from admetos_outbox where user_id = $1", first.user_id)
+    await pool.execute("delete from campaigns where user_id = $1", first.user_id)
+    await pool.execute("delete from brand_kits where user_id = $1", first.user_id)
+
+
+async def test_an_identity_without_an_org_is_pinned_by_its_next_sign_in(pool):
+    """An identity from before accounts were pinned, whose account never
+    recorded an org, belongs to the org of its next sign-in and to no other."""
+    from marketer.repos import admetos as repo
+
+    email = _email()
+    uid = await _user(pool, email)
+    await pool.execute("insert into admetos_identities (issuer, subject, user_id) values ($1, $2, $3)",
+                       ISSUER, "s-legacy", uid)
+    out = await repo.sign_in(ISSUER, _in("org_alpha", _ident("s-legacy", email)))
+    assert out.user_id == uid and not out.created and not out.linked
+    assert await pool.fetchval(
+        "select org_id from admetos_identities where user_id = $1", uid) == "org_alpha"
+    other = await repo.sign_in(ISSUER, _in("org_beta", _ident("s-legacy", email)))
+    assert other.user_id != uid
+    assert await pool.fetchval("select admetos_org_id from users where id = $1", uid) == "org_alpha"
