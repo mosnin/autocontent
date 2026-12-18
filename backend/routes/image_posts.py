@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from marketer.repos import image_posts as image_posts_repo
 from marketer.repos import niches as niches_repo
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 from ..hosted_safety import refuse_if_flag_off, refuse_unbilled_generate
 
 router = APIRouter()
@@ -105,7 +105,9 @@ async def retry_image_post(image_post_id: UUID, ctx: AuthCtx = CurrentUser) -> d
 
 @router.post("/{image_post_id}/approve", status_code=status.HTTP_202_ACCEPTED)
 async def approve_image_post(image_post_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
-    """Operator sign-off: atomically claim and resume at scheduling."""
+    """Operator sign-off: atomically claim and resume at scheduling. A
+    person's only: an agent cannot release the hold."""
+    require_person(ctx, "approves a post held for approval")
     await refuse_if_flag_off("publish")
     if not await image_posts_repo.claim_for_scheduling(
         image_post_id, user_id=ctx.user_id

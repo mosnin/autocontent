@@ -137,7 +137,7 @@ def test_governance_sets_killswitch_and_audits(monkeypatch):
     )
     assert resp.status_code == 200
     assert resp.json()["killswitch"] is True
-    assert seen["kwargs"] == {"killswitch": True}
+    assert seen["kwargs"] == {"killswitch": True, "tighten_only": False}
     assert seen["audited"] == "account.governance"
 
 

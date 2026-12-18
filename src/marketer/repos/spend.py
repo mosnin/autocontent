@@ -3,6 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 from uuid import UUID
 
+from .. import actor
 from ..db import get_pool
 from ..models import SpendEntry, SpendHistoryRow
 
@@ -18,11 +19,22 @@ _CAMPAIGN_LOCK_SQL = """
      for update"""
 
 
+# The agent a charge is for: the one whose request made the piece it pays
+# for (migration 0055), else the agent acting in this request, if any.
+_AGENT_SQL = """coalesce(
+        (select agent_id from studio_assets where id = $6::uuid),
+        (select agent_id from jobs where id = $3::uuid),
+        (select agent_id from articles where id = $4::uuid),
+        (select agent_id from image_posts where id = $5::uuid),
+        $11::text)"""
+
+
 async def record(entry: SpendEntry) -> None:
     """Write one charge. A charge for a campaign's piece first takes the
     campaign row's lock, the same lock the Studio's budget admission holds,
     so a charge and an admission are serialized: admission never reads a
-    snapshot taken while a charge is half landed."""
+    snapshot taken while a charge is half landed. The charge names the agent
+    that made the piece, so an agent's spend is attributed to it."""
     pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
         if any((entry.studio_asset_id, entry.job_id, entry.article_id, entry.image_post_id)):
@@ -32,27 +44,27 @@ async def record(entry: SpendEntry) -> None:
             # A Studio generation (migration 0050). Kept a separate statement so
             # every other spend path writes exactly the columns it always has.
             await conn.execute(
-                """
+                f"""
                 insert into spend_ledger
                     (user_id, niche_id, job_id, article_id, image_post_id, studio_asset_id,
-                     provider, sku, units, cost_usd)
-                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                     provider, sku, units, cost_usd, agent_id)
+                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, {_AGENT_SQL})
                 """,
                 entry.user_id, entry.niche_id, entry.job_id, entry.article_id,
                 entry.image_post_id, entry.studio_asset_id,
-                entry.provider, entry.sku, entry.units, entry.cost_usd,
+                entry.provider, entry.sku, entry.units, entry.cost_usd, actor.current_id(),
             )
             return
         await conn.execute(
-            """
+            f"""
             insert into spend_ledger
                 (user_id, niche_id, job_id, article_id, image_post_id, provider, sku, units,
-                 cost_usd)
-            values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                 cost_usd, agent_id)
+            values ($1, $2, $3, $4, $5, $7, $8, $9, $10, {_AGENT_SQL})
             """,
             entry.user_id, entry.niche_id, entry.job_id, entry.article_id,
-            entry.image_post_id,
-            entry.provider, entry.sku, entry.units, entry.cost_usd,
+            entry.image_post_id, None,
+            entry.provider, entry.sku, entry.units, entry.cost_usd, actor.current_id(),
         )
 
 

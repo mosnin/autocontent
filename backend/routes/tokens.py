@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from marketer.models import PersonalAccessToken
 from marketer.repos import tokens as tokens_repo
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 from ..rate_limit import limiter
 
 router = APIRouter()
@@ -43,6 +43,9 @@ async def list_tokens(request: Request, ctx: AuthCtx = CurrentUser) -> list[Pers
 async def create_token(
     request: Request, body: TokenCreate, ctx: AuthCtx = CurrentUser
 ) -> TokenCreateResponse:
+    # A personal token acts as the person, with no agent on it: an agent
+    # that could mint one would step out of every hold kept on agents.
+    require_person(ctx, "creates personal access tokens")
     expires_at = tokens_repo.compute_expires_at(body.expires_in_days)
     info, plaintext = await tokens_repo.create(
         user_id=ctx.user_id, name=body.name, expires_at=expires_at
@@ -52,6 +55,7 @@ async def create_token(
 
 @router.delete("/{token_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_token(token_id: UUID, ctx: AuthCtx = CurrentUser) -> None:
+    require_person(ctx, "revokes personal access tokens")
     ok = await tokens_repo.revoke(token_id, ctx.user_id)
     if not ok:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "token not found or already revoked")
