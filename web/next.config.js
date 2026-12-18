@@ -38,6 +38,19 @@ const nextConfig = {
           { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
         ],
       },
+      // An uploaded media file (app/api/media/file/[id]) is an admin's bytes,
+      // never trusted to be inert: opened directly it can run no script and
+      // load nothing. Later entries win for the same key, and a header set
+      // here replaces one the route sets, so the policy lives here.
+      {
+        source: "/api/media/file/:id",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+          },
+        ],
+      },
     ];
   },
   // The OAuth 2.1 authorization server lives in the FastAPI app, which is

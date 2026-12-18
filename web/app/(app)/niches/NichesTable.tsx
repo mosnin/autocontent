@@ -64,6 +64,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatUsd } from "@/lib/format";
+import { seedAvatar } from "@/lib/seed-avatar";
 import type { Niche, Platform } from "@/lib/types";
 
 const PLATFORM_LABEL: Record<Platform, string> = {
@@ -180,7 +181,7 @@ export function NichesTable({ niches }: { niches: Niche[] }) {
         cell: ({ row }) => (
           <div className="flex items-center gap-2 min-w-40">
             <Avatar className="size-6 shrink-0">
-              <AvatarImage src={`https://api.dicebear.com/9.x/glass/svg?seed=${row.original.id}`} />
+              <AvatarImage src={seedAvatar(row.original.id)} alt="" />
               <AvatarFallback className="text-xs">{row.original.title[0]}</AvatarFallback>
             </Avatar>
             <Link
