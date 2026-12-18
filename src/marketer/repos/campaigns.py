@@ -12,7 +12,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from .. import admetos_outbox
+from .. import actor, admetos_outbox
 from ..config import settings
 from ..db import get_pool
 from ..models import Campaign, CampaignItem
@@ -53,24 +53,26 @@ async def create(
         if goal is None and audience is None and not channels:
             row = await conn.fetchrow(
                 """
-                insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at)
-                values ($1, $2, $3, $4, coalesce($5, now()), $6)
+                insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at,
+                                       agent_id)
+                values ($1, $2, $3, $4, coalesce($5, now()), $6, $7)
                 returning *
                 """,
-                user_id, name, objective, budget_usd, starts_at, ends_at,
+                user_id, name, objective, budget_usd, starts_at, ends_at, actor.current_id(),
             )
         else:
             row = await conn.fetchrow(
                 """
                 insert into campaigns (user_id, name, objective, budget_usd, starts_at, ends_at,
-                                       goal, audience, channels)
+                                       goal, audience, channels, agent_id)
                 values ($1, $2, $3, $4, coalesce($5, now()), $6, $7::jsonb, $8::jsonb,
-                        coalesce($9::text[], '{}'))
+                        coalesce($9::text[], '{}'), $10)
                 returning *
                 """,
                 user_id, name, objective, budget_usd, starts_at, ends_at,
                 json.dumps(goal) if goal is not None else None,
                 json.dumps(audience) if audience is not None else None, channels,
+                actor.current_id(),
             )
         await admetos_outbox.queue_campaign(conn, row["id"], "campaign.created")
     return _row_to_campaign(row)

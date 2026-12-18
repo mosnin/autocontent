@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
+from .. import actor as acting
 from ..db import get_pool
 
 
@@ -26,12 +27,14 @@ class AdActionEntry(BaseModel):
     after_json: dict | None = None
     ip: str | None = None
     user_agent: str | None = None
+    # The Admetos agent that acted (migration 0055); actor is then "agent".
+    agent_id: str | None = None
     created_at: datetime
 
 
 _COLS = (
     "id, user_id, actor, actor_email, action, platform, target_type, target_id, "
-    "dollar_delta_usd, before_json, after_json, ip, user_agent, created_at"
+    "dollar_delta_usd, before_json, after_json, ip, user_agent, agent_id, created_at"
 )
 
 
@@ -59,20 +62,25 @@ async def record(
     ip: str | None = None,
     user_agent: str | None = None,
 ) -> AdActionEntry:
+    # An Admetos agent acting on the account is the actor, never the person
+    # whose account it is.
+    agent = acting.current()
+    if agent is not None and actor == "user":
+        actor, actor_email = "agent", ""
     pool = await get_pool()
     row = await pool.fetchrow(
         f"""
         insert into ad_actions_log
             (user_id, actor, actor_email, action, platform, target_type,
-             target_id, dollar_delta_usd, before_json, after_json, ip, user_agent)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+             target_id, dollar_delta_usd, before_json, after_json, ip, user_agent, agent_id)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         returning {_COLS}
         """,
         user_id, actor, actor_email, action, platform, target_type, target_id,
         dollar_delta_usd,
         json.dumps(before) if before is not None else None,
         json.dumps(after) if after is not None else None,
-        ip, user_agent,
+        ip, user_agent, agent.id if agent is not None else None,
     )
     return _row(row)
 

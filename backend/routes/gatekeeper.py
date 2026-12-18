@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from marketer.repos import gatekeeper as repo
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 
 router = APIRouter()
 
@@ -66,6 +66,7 @@ async def get_intent(intent_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
 async def decide_intent(
     intent_id: UUID, body: DecideBody, ctx: AuthCtx = CurrentUser
 ) -> dict:
+    require_person(ctx, "decides what waits for approval")
     decided = await repo.decide(
         intent_id, user_id=ctx.user_id, approved=body.approved, decided_by=ctx.user_id
     )
@@ -89,6 +90,7 @@ async def decide_many(body: BulkDecideBody, ctx: AuthCtx = CurrentUser) -> dict:
     """Bulk decide. Rows that are no longer pending are skipped rather than
     failing the batch — one already-decided intent must not cost an
     operator the other nineteen decisions they just made."""
+    require_person(ctx, "decides what waits for approval")
     decided = await repo.decide_many(
         body.intent_ids,
         user_id=ctx.user_id,

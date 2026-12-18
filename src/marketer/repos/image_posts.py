@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from uuid import UUID
 
+from .. import actor
 from ..db import get_pool
 
 
@@ -35,12 +36,13 @@ async def create(
                                        reserve_minor=campaigns_repo.piece_estimate_minor())
         row = await conn.fetchrow(
             """
-            insert into image_posts (user_id, niche_id, campaign_id, kind, topic, payload)
-            values ($1, $2, $3, $4, $5, $6::jsonb)
+            insert into image_posts (user_id, niche_id, campaign_id, kind, topic, payload,
+                                     agent_id)
+            values ($1, $2, $3, $4, $5, $6::jsonb, $7)
             returning *
             """,
             user_id, niche_id, campaign_id, kind, topic,
-            json.dumps({"slide_count": slide_count}),
+            json.dumps({"slide_count": slide_count}), actor.current_id(),
         )
     return _row(row)
 

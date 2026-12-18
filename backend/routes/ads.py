@@ -84,21 +84,48 @@ class GovernanceBody(BaseModel):
     killswitch: bool | None = None
 
 
+def _cap_raised(current: Decimal | None, new: Decimal | None) -> bool:
+    """None is no cap, so clearing a cap raises it."""
+    if current is None:
+        return False
+    return new is None or new > current
+
+
+async def _refuse_agent_loosening(account_id: UUID, ctx: AuthCtx, body: GovernanceBody) -> None:
+    """An agent may tighten an ad account's limits, never loosen them: the
+    caps and the kill switch are the person's holds on spend."""
+    acc = await ads_repo.get_account(account_id, user_id=ctx.user_id)
+    if acc is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "account not found")
+    sent = body.model_fields_set
+    if "killswitch" in sent and acc.killswitch and not body.killswitch:
+        require_person(ctx, "turns off the kill switch")
+    for field in ("daily_cap_usd", "monthly_cap_usd"):
+        if field in sent and _cap_raised(getattr(acc, field), getattr(body, field)):
+            require_person(ctx, "raises an ad spend cap")
+
+
 @router.patch("/accounts/{account_id}/governance", response_model=ads_repo.AdAccount)
 async def set_governance(
     account_id: UUID, body: GovernanceBody, ctx: AuthCtx = CurrentUser
 ) -> ads_repo.AdAccount:
     kwargs: dict = {}
+    if ctx.agent_id is not None:
+        await _refuse_agent_loosening(account_id, ctx, body)
     if "daily_cap_usd" in body.model_fields_set:
         kwargs["daily_cap_usd"] = body.daily_cap_usd
     if "monthly_cap_usd" in body.model_fields_set:
         kwargs["monthly_cap_usd"] = body.monthly_cap_usd
     if "killswitch" in body.model_fields_set:
         kwargs["killswitch"] = body.killswitch
+    agent = ctx.agent_id is not None
     acc = await ads_repo.set_account_governance(
-        account_id, user_id=ctx.user_id, **kwargs
+        account_id, user_id=ctx.user_id, tighten_only=agent, **kwargs
     )
     if acc is None:
+        if agent and await ads_repo.get_account(account_id, user_id=ctx.user_id) is not None:
+            # A person tightened the account between the check and the write.
+            require_person(ctx, "loosens an ad account's caps or kill switch")
         raise HTTPException(status.HTTP_404_NOT_FOUND, "account not found")
     # Governance changes are audited (kill-switch especially).
     await ad_actions.record(

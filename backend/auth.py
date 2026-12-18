@@ -39,7 +39,7 @@ from fastapi import Depends, HTTPException, Request, status
 from jwt import PyJWKClient
 from limits import parse as parse_limit
 
-from marketer import admetos
+from marketer import actor, admetos
 from marketer.config import settings
 from marketer.repos import admetos as admetos_repo
 from marketer.repos import tokens as tokens_repo
@@ -320,6 +320,12 @@ async def resolve_mcp_caller(request: Request) -> McpCaller:
     """Authenticate a hosted MCP request: a personal access token, or (while
     Sign in with Admetos is configured) an Admetos ``at+jwt`` access token.
     Web sessions and Clerk JWTs are not MCP credentials."""
+    caller = await _resolve_mcp_caller(request)
+    actor.bind(caller.ctx.agent_id, caller.ctx.agent_name)
+    return caller
+
+
+async def _resolve_mcp_caller(request: Request) -> McpCaller:
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
@@ -339,6 +345,15 @@ async def resolve_mcp_caller(request: Request) -> McpCaller:
 
 
 async def require_user(request: Request) -> AuthCtx:
+    """The caller, with the Admetos agent it is (if any) bound for the rest
+    of the request, so what the agent makes is recorded as the agent's
+    (``marketer.actor``)."""
+    ctx = await _require_user(request)
+    actor.bind(ctx.agent_id, ctx.agent_name)
+    return ctx
+
+
+async def _require_user(request: Request) -> AuthCtx:
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing bearer token")
