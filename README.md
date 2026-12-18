@@ -283,9 +283,14 @@ before. Apply migration 0042 first.
   be registered.
 - An agent never releases or loosens a person's hold: it cannot approve a
   post held for approval, decide the approval inbox or ad spend approvals,
-  turn off a niche's approval before posting, raise a niche, account or ad
-  account cap, turn off an ad kill switch, or mint or revoke a personal
-  access token. It can tighten any of them. What an agent makes (campaigns,
+  turn off a niche's approval before posting, raise a niche or ad account
+  cap, turn off an ad kill switch, change the account's spend cap, or mint
+  or revoke a personal access token. It can lower a niche or ad account cap,
+  turn approval before posting on and turn a kill switch on. A niche an
+  agent makes waits for approval before posting, and its cap can be no
+  higher than the highest cap on the person's live niches or the account's
+  cap. Campaign budgets sit under those caps and are not a way around them.
+  What an agent makes (campaigns,
   jobs, articles, image posts, studio assets, ad campaigns), the spend those
   run up and its ad actions carry its `agent_id` (migration 0055).
 - Manifest: `web/public/.well-known/admetos-app.json` (id `marketer`), checked

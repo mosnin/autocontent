@@ -303,3 +303,52 @@ async def test_a_hold_a_person_sets_meanwhile_is_not_undone(pool, monkeypatch):
     assert (row["approve_before_post"], row["daily_spend_cap_usd"]) == (True, Decimal("1"))
     acc = await pool.fetchrow("select killswitch, daily_cap_usd from ad_accounts where id = $1", account)
     assert (acc["killswitch"], acc["daily_cap_usd"]) == (True, Decimal("2"))
+
+
+def _niche_body(**over) -> dict:
+    return {"title": "t", "description": "d", "target_audience": "a", "hashtags": [],
+            "visual_style": "v", "voice": "onyx", "target_duration_sec": 30, "scene_count": 2,
+            "posting_windows": [], "platforms": ["tiktok"], **over}
+
+
+async def test_a_niche_an_agent_makes_starts_under_the_persons_holds(pool, monkeypatch):
+    """Making a new niche is no way around the holds an agent cannot loosen
+    on an existing one."""
+    uid, org = await _account(pool)
+    issuer, client = await _client(monkeypatch)
+    person, agent = _tokens(issuer, uid, org)
+    async with client:
+        # With no cap set by the person yet, the first cap is theirs to set.
+        res = await client.post("/api/v1/niches", json=_niche_body(daily_spend_cap_usd="1"),
+                                headers=h(agent()))
+        assert res.status_code == 403, res.text
+        assert await pool.fetchval("select count(*) from niches where user_id = $1", uid) == 0
+
+        await _niche(pool, uid, approve=False)  # the person's niche, cap 5
+        for over in ({"daily_spend_cap_usd": "999999.99"},
+                     {"daily_spend_cap_usd": "5.01"},
+                     {"daily_spend_cap_usd": "1", "approve_before_post": False}):
+            res = await client.post("/api/v1/niches", json=_niche_body(**over), headers=h(agent()))
+            assert res.status_code == 403, (over, res.text)
+
+        # Within the person's cap it is made, and it waits for approval.
+        res = await client.post("/api/v1/niches", json=_niche_body(daily_spend_cap_usd="5"),
+                                headers=h(agent()))
+        assert res.status_code == 201, res.text
+        made = await pool.fetchrow(
+            "select approve_before_post, daily_spend_cap_usd from niches where id = $1::uuid",
+            res.json()["id"])
+        assert (made["approve_before_post"], made["daily_spend_cap_usd"]) == (True, Decimal("5"))
+
+        # The account's own cap bounds it too.
+        await pool.execute("update users set global_daily_cap_usd = 3 where id = $1", uid)
+        res = await client.post("/api/v1/niches", json=_niche_body(daily_spend_cap_usd="4"),
+                                headers=h(agent()))
+        assert res.status_code == 403, res.text
+
+        # A person sets whatever they choose.
+        res = await client.post("/api/v1/niches",
+                                json=_niche_body(daily_spend_cap_usd="50", approve_before_post=False),
+                                headers=h(person()))
+        assert res.status_code == 201, res.text
+        assert res.json()["approve_before_post"] is False

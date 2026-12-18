@@ -220,8 +220,31 @@ async def _validate_kit_refs(
             )
 
 
+async def _hold_agent_niche(ctx: AuthCtx, body: NicheCreate) -> None:
+    """A niche an agent makes starts under the person's holds, so making a
+    new one is no way around them: what it makes waits for approval before
+    posting, and its spend cap is no higher than one the person already set
+    (the highest cap on their live niches, and never above the account's
+    own cap)."""
+    if "approve_before_post" in body.model_fields_set and not body.approve_before_post:
+        require_person(ctx, "turns off approval before posting")
+    body.approve_before_post = True
+    from marketer.repos import users as users_repo
+
+    caps = [n.daily_spend_cap_usd for n in await niches_repo.list_for_user(ctx.user_id)]
+    user = await users_repo.get(ctx.user_id)
+    if user is not None and user.global_daily_cap_usd is not None:
+        caps = [min(c, user.global_daily_cap_usd) for c in caps] or [user.global_daily_cap_usd]
+    if not caps:
+        require_person(ctx, "sets the first spend cap")
+    if body.daily_spend_cap_usd > max(caps):
+        require_person(ctx, "raises a spend cap")
+
+
 @router.post("", response_model=Niche, status_code=status.HTTP_201_CREATED)
 async def create_niche(body: NicheCreate, ctx: AuthCtx = CurrentUser) -> Niche:
+    if ctx.agent_id is not None:
+        await _hold_agent_niche(ctx, body)
     await _validate_kit_refs(ctx.user_id, body.design_kit_id, body.writing_kit_id)
     _validate_voice_provider(body.voice_provider)
     _validate_video_format(body.video_format)
