@@ -120,8 +120,8 @@ def issuer(monkeypatch):
     enable(monkeypatch, issuer)
     from backend.auth import admetos_repo, tokens_repo, users_repo
 
-    async def user_for_subject(_issuer, subject):
-        return "user_1" if subject == SUBJECT else None
+    async def user_for_subject(_issuer, subject, org_id):
+        return "user_1" if (subject, org_id) == (SUBJECT, ORG["id"]) else None
 
     async def membership_ended(*_a):
         return False
@@ -210,7 +210,7 @@ def test_missing_bearer_is_refused(client, issuer):
     (lambda i: _person(i, aud="urn:admetos:app:scalar"), 401),  # wrong audience
     (lambda i: _person(i, exp=int(time.time()) - 120, iat=int(time.time()) - 400), 401),  # expired
     (lambda i: _person(i, sub="usr_stranger"), 401),  # never signed in to Marketer
-    (lambda i: _person(i, org={**ORG, "id": "org_other"}), 403),  # not a member of that org
+    (lambda i: _person(i, org={**ORG, "id": "org_other"}), 401),  # no account in that org
     (lambda i: _person(i, scope="openid"), 403),  # no context scope at all
     (lambda i: _agent(i, org={**AGENT_ORG, "id": "org_unmapped"}), 403),  # org maps to no account
     (lambda i: "mks_websession", 401),  # a web session is not an MCP credential

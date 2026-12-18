@@ -208,9 +208,13 @@ before. Apply migration 0042 first.
 - A subject's first sign-in links to an existing account only by verified
   email with exactly one match, and ends that account's earlier sessions and
   personal access tokens and disables (does not delete) its outbound
-  webhooks, all in one transaction. There are no workspaces, so the token's `org` is
-  recorded on the user (`users.admetos_org_*`), refreshed each sign-in, and
-  never grants the platform `admin` role.
+  webhooks, all in one transaction. Records are kept per account, so a
+  person has one account per org (migration 0054,
+  `admetos_identities.org_id`): their first sign-in through an org opens that
+  org's account, and nothing ever moves an account, or what is in it, to
+  another org (the `users_admetos_org_pinned` trigger refuses it). The org
+  is recorded on the account (`users.admetos_org_*`) and never grants the
+  platform `admin` role.
 - Back-channel logout: `POST /api/auth/admetos/backchannel-logout`
   (logout+jwt, events claim, no nonce, at most 5 minutes old, `jti` replay
   refused; revokes by `sid`, or every session of `sub`).
@@ -225,8 +229,8 @@ before. Apply migration 0042 first.
   as `admetos:accounts`. The account itself stays the person's.
 - Erasure: `com.admetos.accounts.person.erased` (ADR 0020, one
   `com.admetos.accounts.person.*` subscription per org, same endpoint) ends
-  access in that org as a removal does, then, once, erases the account's
-  copy of the person: Admetos sessions, personal access tokens and OAuth
+  access in that org as a removal does, then, once, erases the copy of the
+  person from every account they hold: Admetos sessions, personal access tokens and OAuth
   grants are deleted, webhooks disabled, notification email off, the
   Ayrshare profile key cleared, the email replaced by an unroutable
   `.invalid` address, and every stored copy of the address in audit, ads
@@ -272,9 +276,10 @@ before. Apply migration 0042 first.
   forwarded by a `next.config.js` rewrite) serves the same tools as
   `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP
   gateway. It accepts a personal access token or an Admetos `at+jwt` access
-  token (same checks as the REST API): a person's token acts as the account
-  that person signed in to, only while that account is recorded in the
-  token's org; an agent's acts for the one account its org maps to.
+  token (same checks as the REST API): a person's token acts as that
+  person's account in the token's org, only while the account is recorded in
+  it; an agent's acts for the one account its org maps to, and is refused,
+  saying why, when no one or more than one person there uses Marketer.
   `context:read` runs read tools, `context:write` everything else, and each
   tool's API call is checked again with the same bearer. Every tool's effect
   (`read`, `write`, `destructive`, `external` for anything that spends or

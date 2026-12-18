@@ -44,8 +44,9 @@ async def test_hosted_mcp_end_to_end(pool, monkeypatch):
     uid, org = f"u_{uuid4().hex[:8]}", f"org_{uuid4().hex[:8]}"
     await pool.execute("insert into users (id, email, admetos_org_id) values ($1, $2, $3)",
                        uid, f"{uid}@mcp-it.test", org)
-    await pool.execute("insert into admetos_identities (issuer, subject, user_id) values ($1, $2, $3)",
-                       ISSUER, f"s-{uid}", uid)
+    await pool.execute(
+        "insert into admetos_identities (issuer, subject, user_id, org_id) values ($1, $2, $3, $4)",
+        ISSUER, f"s-{uid}", uid, org)
     await pool.execute(
         "insert into brand_kits (user_id, brand_name) values ($1, 'Acme Coffee') "
         "on conflict (user_id) do update set brand_name = excluded.brand_name", uid)
@@ -89,5 +90,6 @@ async def test_hosted_mcp_end_to_end(pool, monkeypatch):
             assert await pool.fetchval(
                 "select brand_name from brand_kits where user_id = $1", uid) == "Acme Tea"
 
+            # The person has no account in another org: its token reaches nothing here.
             other = {**org_claim, "id": "org_elsewhere"}
-            assert (await call(person(org=other), "get_brand_kit")).status_code == 403
+            assert (await call(person(org=other), "get_brand_kit")).status_code == 401
