@@ -12,8 +12,9 @@ Acceptable bearer formats:
     person's Marketer account in the token's org (a person has one account
     per org, and records never leave it); an agent's token acts for the one
     account its org maps to, never as an admin. Either way the token's scopes bound it: ``context:read`` to read,
-    ``context:write`` to change anything. A person's token is refused unless
-    that account is recorded in the token's org. The hosted MCP endpoint
+    ``context:write`` to change anything. A person's token is refused (401)
+    unless that person has an account in the token's org, and (403) unless
+    that account is still recorded as a member there. The hosted MCP endpoint
     (``backend/mcp_endpoint.py``) accepts these and PATs only, through
     ``resolve_mcp_caller``.
   - Anything else is treated as a Clerk session JWT, verified against
@@ -210,7 +211,7 @@ _READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 # Why an agent's token reaches no account. Marketer keeps an account per
 # person and has no shared workspace an agent could act in.
-AGENT_REFUSED_NONE = "no one in this workspace has signed in to Marketer yet"
+AGENT_REFUSED_NONE = "no one in this workspace has a Marketer account an agent can act in"
 AGENT_REFUSED_MANY = (
     "more than one person in this workspace uses Marketer, and each keeps their own "
     "account, so an agent has no account to act in"
