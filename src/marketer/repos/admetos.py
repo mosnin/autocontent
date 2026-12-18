@@ -439,6 +439,8 @@ async def apply_member_removed(
         unmapped = False
         if user_id is not None:
             sessions, unmapped = await _end_org_access(conn, issuer, user_id, subject, org_id)
+        # A session opened through this org ends whichever account it is on.
+        sessions += await _end_org_sessions(conn, issuer, subject, org_id)
         outcome = {"user_id": user_id, "sessions_ended": sessions, "org_unmapped": unmapped}
         await _audit(conn, "admetos.member.removed", user_id, {
             **detail, "event_id": event_id, "sessions_ended": sessions, "org_unmapped": unmapped,
@@ -512,6 +514,16 @@ async def _end_org_access(conn, issuer: str, user_id: str, subject: str, org_id:
         user_id, org_id,
     )).endswith(" 1")
     return sessions, unmapped
+
+
+async def _end_org_sessions(conn, issuer: str, subject: str, org_id: str) -> int:
+    """End every session the subject opened through this org, on any account."""
+    result = await conn.execute(
+        """update admetos_sessions set revoked_at = now()
+            where issuer = $1 and subject = $2 and org_id = $3 and revoked_at is null""",
+        issuer, subject, org_id,
+    )
+    return int(result.rsplit(" ", 1)[-1])
 
 
 async def _erase_account(conn, user_id: str) -> bool:

@@ -505,3 +505,34 @@ async def test_erasure_waits_for_a_sign_in_through_another_org(pool):
         await pool.execute("delete from admetos_membership_marks where subject = 's-race'")
     assert outcome is not None and outcome["user_id"] == first.user_id
     assert await pool.fetchval("select erased_at is not null from users where id = $1", first.user_id)
+
+
+async def test_member_removed_ends_that_orgs_sessions_on_any_account(pool):
+    """A session opened through an org before accounts were pinned can sit
+    on an account pinned to another org. Removal from the org it was opened
+    through still ends it."""
+    from datetime import UTC, datetime
+
+    from marketer.repos import admetos as repo
+
+    email = _email()
+    beta = await repo.sign_in(ISSUER, _in("org_beta", _ident("s-legacy-session", email)))
+    # The person's earlier session through org_alpha, carried by migration
+    # 0054 onto the account it pinned to org_beta.
+    stale = await repo.sign_in(ISSUER, _in("org_beta", _ident("s-legacy-session", email)))
+    await pool.execute("update admetos_sessions set org_id = 'org_alpha' where user_id = $1 "
+                       "and token_hash = $2", beta.user_id, repo._hash(stale.session_token))
+    event_id = f"evt_{uuid4().hex[:8]}"
+    try:
+        outcome = await repo.apply_member_removed(
+            ISSUER, org_id="org_alpha", subject="s-legacy-session", event_id=event_id,
+            event_type="com.admetos.accounts.member.removed", removed_at=datetime.now(UTC),
+            detail={})
+    finally:
+        await pool.execute("delete from admetos_inbound_events where event_id = $1", event_id)
+        await pool.execute("delete from admetos_member_removals where subject = 's-legacy-session'")
+        await pool.execute("delete from admetos_membership_marks where subject = 's-legacy-session'")
+    assert outcome is not None and outcome["user_id"] is None and outcome["sessions_ended"] == 1
+    assert await repo.resolve_session(stale.session_token, ISSUER) is None
+    # The session opened through org_beta is untouched.
+    assert await repo.resolve_session(beta.session_token, ISSUER) == beta.user_id

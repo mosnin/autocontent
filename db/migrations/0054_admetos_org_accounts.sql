@@ -14,6 +14,9 @@
 --                               still null (no org was ever recorded) is
 --                               pinned by its next sign-in.
 --
+--   admetos_sessions            a live session opened through an org other
+--                               than its account's is ended.
+--
 --   users_admetos_org_pinned    refuses any update that moves an account to
 --                               a different org. Leaving the org (null) and
 --                               coming back to the same one stay allowed.
@@ -27,6 +30,17 @@ update admetos_identities i
              where s.user_id = i.user_id and s.org_id is not null
              order by s.created_at desc limit 1))
  where i.org_id is null;
+
+-- A live session opened through an org other than the one its account is
+-- now pinned to would keep acting on that account after the person leaves
+-- the org it was opened through. End it; the next sign-in through that org
+-- opens the org's own account.
+update admetos_sessions s
+   set revoked_at = now()
+  from admetos_identities i
+ where i.user_id = s.user_id and i.issuer = s.issuer and i.subject = s.subject
+   and s.revoked_at is null
+   and s.org_id is not null and i.org_id is not null and s.org_id <> i.org_id;
 
 alter table admetos_identities drop constraint if exists admetos_identities_pkey;
 
