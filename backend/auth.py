@@ -9,11 +9,12 @@ Acceptable bearer formats:
   - An Admetos access token (``typ: at+jwt``, ES256, audience
     ``urn:admetos:app:marketer``, at most five minutes long), accepted only
     while Sign in with Admetos is configured. A person's token acts as that
-    person's Marketer account (the one their Admetos subject signed in to);
-    an agent's token acts for the one account its org maps to, never as an
-    admin. Either way the token's scopes bound it: ``context:read`` to read,
-    ``context:write`` to change anything. A person's token is refused unless
-    that account is recorded in the token's org. The hosted MCP endpoint
+    person's Marketer account in the token's org (a person has one account
+    per org, and records never leave it); an agent's token acts for the one
+    account its org maps to, never as an admin. Either way the token's scopes bound it: ``context:read`` to read,
+    ``context:write`` to change anything. A person's token is refused (401)
+    unless that person has an account in the token's org, and (403) unless
+    that account is still recorded as a member there. The hosted MCP endpoint
     (``backend/mcp_endpoint.py``) accepts these and PATs only, through
     ``resolve_mcp_caller``.
   - Anything else is treated as a Clerk session JWT, verified against
@@ -208,6 +209,14 @@ async def _resolve_admetos_session(token: str, request: Request) -> AuthCtx:
 
 _READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 
+# Why an agent's token reaches no account. Marketer keeps an account per
+# person and has no shared workspace an agent could act in.
+AGENT_REFUSED_NONE = "no one in this workspace has a Marketer account an agent can act in"
+AGENT_REFUSED_MANY = (
+    "more than one person in this workspace uses Marketer, and each keeps their own "
+    "account, so an agent has no account to act in"
+)
+
 
 def require_person(ctx: AuthCtx, what: str) -> None:
     """Refuse an Admetos agent token where policy says a person decides."""
@@ -244,7 +253,8 @@ async def _ctx_for_principal(principal: admetos.Principal, request: Request) -> 
         _consume_failure_token(request)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     if principal.kind == "person":
-        user_id = await admetos_repo.user_for_subject(cfg.issuer, principal.subject)
+        user_id = await admetos_repo.user_for_subject(
+            cfg.issuer, principal.subject, principal.org.id)
         user = await users_repo.get(user_id) if user_id else None
         if user is None:
             _consume_failure_token(request)
@@ -266,12 +276,13 @@ async def _ctx_for_principal(principal: admetos.Principal, request: Request) -> 
     if principal.agent_id and await admetos_repo.agent_blocked(principal.org.id, principal.agent_id):
         _consume_failure_token(request)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
+    # Marketer keeps records per person, and an agent token names no person,
+    # so an agent acts only where one person's account is the workspace's.
     users = await admetos_repo.users_for_org(principal.org.id)
-    if len(users) != 1:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace is not mapped to one Marketer account")
-    user = await users_repo.get(users[0])
+    user = await users_repo.get(users[0]) if len(users) == 1 else None
     if user is None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "workspace is not mapped to one Marketer account")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, AGENT_REFUSED_MANY if len(users) > 1
+                            else AGENT_REFUSED_NONE)
     _reject_if_suspended(user)
     # Never an admin: an agent acts with the account's ordinary permissions.
     return AuthCtx(user_id=user.id, email=user.email, role="user",
