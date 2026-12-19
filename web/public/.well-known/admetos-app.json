@@ -66,6 +66,22 @@
         "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
       },
       {
+        "filter": "com.admetos.scalar.deal.corrected",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
+        "filter": "com.admetos.scalar.deal.reopened",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
+        "filter": "com.admetos.scalar.response.attributed",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
+        "filter": "com.admetos.scalar.opportunity.reviewed",
+        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+      },
+      {
         "filter": "com.admetos.accounts.member.*",
         "endpoint": "https://marketer.sh/api/v1/admetos/events"
       },
@@ -132,6 +148,14 @@
         "target": {
           "argument": "campaign_id"
         }
+      },
+      {
+        "name": "campaign_opportunities",
+        "effect": "read"
+      },
+      {
+        "name": "campaign_retest",
+        "effect": "read"
       },
       {
         "name": "campaign_revenue_proof",
@@ -303,6 +327,10 @@
       },
       {
         "name": "list_campaigns",
+        "effect": "read"
+      },
+      {
+        "name": "list_creative_versions",
         "effect": "read"
       },
       {

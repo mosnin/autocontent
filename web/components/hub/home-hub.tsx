@@ -71,7 +71,7 @@ export function HomeHub() {
             pauseDuration={2200}
             text={[
               "Describe the push. It becomes a campaign.",
-              "Content and SEO, under one cap.",
+              "Your content budget covers the full campaign. Ad spend is separate.",
               "Your agents are on the clock.",
             ]}
             typingSpeed={40}
@@ -93,9 +93,9 @@ export function HomeHub() {
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                Daily cap $
+                Campaign credit limit $
                 <Input
-                  aria-label="Daily credit cap in USD"
+                  aria-label="Campaign content credit limit in USD"
                   className="h-8 w-20"
                   min={1}
                   onChange={(e) => setBudget(e.target.value)}

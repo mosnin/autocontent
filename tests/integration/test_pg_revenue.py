@@ -17,7 +17,7 @@ import hmac
 import json
 import os
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -30,7 +30,7 @@ pytestmark = pytest.mark.skipif(
     reason="no MARKETER_DATABASE_URL; integration tests need a real Postgres",
 )
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 PERSON = "urn:admetos:scalar:contact:c1"
 
 
@@ -62,7 +62,7 @@ async def _setup(pool, *, org: str | None = None):
         user_id=uid, platform="google_ads", external_account_id="x", status="active")
     camp = await ads.create_campaign(
         user_id=uid, ad_account_id=acc.id, name="Spring search", status="active",
-        daily_budget_usd=Decimal("10"))
+        daily_budget_usd=Decimal(10))
     return uid, camp, f"urn:admetos:marketer:ad_campaign:{camp.id}"
 
 
@@ -91,7 +91,7 @@ async def test_touch_is_refused_without_consent_or_ownership(pool):
     from backend.routes import revenue as r
 
     uid, _camp, urn = await _setup(pool)
-    other, _c2, other_urn = await _setup(pool)
+    _other, _c2, other_urn = await _setup(pool)
 
     with pytest.raises(HTTPException) as e:
         await _touch(uid, urn)
@@ -111,6 +111,10 @@ async def test_touch_is_refused_without_consent_or_ownership(pool):
     assert first["created"] and first["touch"]["fields"] == {"utm_source": "google"}
     again = await _touch(uid, urn, utm_source="google")
     assert again["created"] is False and again["touch"]["id"] == first["touch"]["id"]
+    await _consent(uid, state="revoked", at=NOW - timedelta(hours=1))
+    with pytest.raises(HTTPException) as denied:
+        await _touch(uid, urn, key="late", at=NOW - timedelta(days=2))
+    assert denied.value.status_code == 409
 
 
 async def test_attribution_proof_and_reconciliation_end_to_end(pool):
@@ -291,10 +295,10 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     origin = "https://marketer.test"
     endpoint = f"{origin}/api/v1/revenue/sources/scalar/events"
     first = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
-    # Deal won, deal lost, the Accounts member and person wildcards, and one
+    # Six Scalar events, the Accounts member and person wildcards, and one
     # per org and agent lifecycle type.
     count = len(admetos_bus.SUBSCRIPTIONS)
-    assert count == 4 + len(admetos_bus.LIFECYCLE_TYPES)
+    assert count == 8 + len(admetos_bus.LIFECYCLE_TYPES)
     assert first.ok and len(first.created) == count and not first.kept
     assert {s["endpoint"] for s in bus.subs.values()} == {endpoint, f"{origin}/api/v1/admetos/events"}
     again = await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin=origin)
@@ -313,7 +317,7 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
 
     secret = f"whsec_{first.created[0]}"
     # The member subscription's secret does not verify a deal.
-    req, sig = _scalar_request(_deal_event(org, "evt_m"), f"whsec_{first.created[2]}")
+    req, sig = _scalar_request(_deal_event(org, "evt_m"), f"whsec_{first.created[6]}")
     with pytest.raises(HTTPException) as e:
         await r.scalar_events(req, admetos_signature=sig)
     assert e.value.status_code == 401
@@ -353,7 +357,7 @@ async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch)
     other = f"org_{uuid4().hex[:8]}"
     await admetos_bus.ensure_subscriptions(other, cfg=cfg, send=bus.send, origin=origin)
     osid = (await pool.fetchval(
-        "select subscription_id from admetos_subscriptions where org_id = $1 and filter like 'com.admetos.scalar.%' limit 1",
+        "select subscription_id from admetos_subscriptions where org_id = $1 and filter = 'com.admetos.scalar.deal.won' limit 1",
         other))
     req, sig = _scalar_request(_deal_event(other, "evt_2"), f"whsec_{osid}")
     assert (await r.scalar_events(req, admetos_signature=sig))["accepted"] is False
@@ -374,7 +378,7 @@ async def test_budget_approval_carries_revenue_proof(pool):
         return {"applied": "stub"}
 
     out = await ex.propose_budget_change(
-        user_id=uid, campaign_id=camp.id, new_daily_budget_usd=Decimal("100"), apply_fn=apply_fn)
+        user_id=uid, campaign_id=camp.id, new_daily_budget_usd=Decimal(100), apply_fn=apply_fn)
     assert out["status"] == "pending_approval"
     approval = await ad_approvals.get(out["approval_id"], user_id=uid)
     proof = approval.payload["revenue_proof"]
@@ -382,3 +386,49 @@ async def test_budget_approval_carries_revenue_proof(pool):
     assert proof["status"] == "not_proven"  # one API-reported deal proves nothing
     assert proof["excluded_unsigned"] == 1 and proof["proven_revenue_minor"] == 0
     assert approval.payload["new_daily_budget_usd"] == "100"
+
+
+async def test_scalar_review_before_receipt_and_withdrawal(pool):
+    """A late form and duplicate delivery must preserve just one eligible response."""
+    from marketer import admetos_bus as bus
+    from marketer.revenue import opportunities as op
+    from marketer.revenue.sources import SourceRefused
+
+    user, campaign, _ = await _setup(pool, org="org_receipt")
+    creative = await pool.fetchval(
+        "insert into ad_creatives(user_id,campaign_id) values($1,$2) returning id",
+        user, campaign.id,
+    )
+    [version] = await op.variants(user)
+    issued = await op.issue(user, campaign.id, creative, version["fingerprint"])
+    start, _ = op.cohort_days(NOW)
+    await pool.execute("update revenue_variant_refs set issued_at=$1 where reference=$2",
+                       start, issued["reference"])
+    occurred = start + timedelta(days=1)
+    payload = dict(reference=str(issued["reference"]), contact=PERSON, responseId=str(uuid4()),
+                   occurredAt=occurred.isoformat(),
+                   consent=dict(purpose="attribution", granted=True, policyVersion="v1"))
+
+    async def deliver(review, **patch):
+        data = dict(payload)
+        if review:
+            data.update(revision=1, decision="qualified", objection="trust",
+                        qualifiedAt=(occurred + timedelta(hours=1)).isoformat())
+        data.update(patch)
+        event = dict(specversion="1.0", id="event_review" if review else "event_form",
+                     type=bus.OPPORTUNITY_TYPES[int(review)], orgid="org_receipt",
+                     source="adm://scalar", time=(occurred + timedelta(days=1)).isoformat(),
+                     subject="urn:admetos:scalar:deal:d1" if review else PERSON, data=data)
+        raw = json.dumps(event).encode()
+        signed = bus.sign_webhook("fixture", raw, now=int(NOW.timestamp()))
+        return await op.ingest(user, *op.parse_receipt(raw, signed, ["fixture"], now=NOW))
+
+    assert (await deliver(True))["accepted"]
+    assert (await deliver(True))["duplicate"]
+    assert (await deliver(False))["accepted"]
+    with pytest.raises(SourceRefused, match="conflicting"):
+        await deliver(True, objection="timing")
+    assert await pool.fetchval("select count(*) from revenue_touches where user_id=$1", user) == 1
+    assert (await op.report(user, campaign.id, NOW))["qualified"] == 1
+    await _consent(user, state="revoked", at=NOW - timedelta(days=1))
+    assert (await op.report(user, campaign.id, NOW))["qualified"] == 0

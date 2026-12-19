@@ -6,7 +6,7 @@ told plus who told it. One interface, two sources today:
 
 - ``api``: a person or an agent posts an outcome over the REST API (the
   provider-neutral path; any CRM can feed it). Recorded as ``api_reported``.
-- ``scalar``: Scalar publishes ``deal.won`` and ``deal.lost`` on the Admetos
+- ``scalar``: Scalar publishes closures, corrections and reopenings on the Admetos
   event bus; Marketer subscribes per org (``marketer.admetos_bus``) and the
   bus delivers them here signed (``admetos-signature``). Recorded as
   ``signed_source``. The deal is ``urn:admetos:scalar:deal:<id>``, its value
@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from ..admetos_bus import CONSUMED_EVENT_TYPES, bus_config, check_signature
@@ -89,10 +89,10 @@ def _parse_time(value: object, field: str) -> datetime:
     if not isinstance(value, str):
         raise SourceRefused(422, f"{field} must be an RFC 3339 time")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     except ValueError as e:
         raise SourceRefused(422, f"{field} must be an RFC 3339 time") from e
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def validate_outcome_fields(
@@ -135,9 +135,12 @@ class ApiSource:
 # Exactly what Scalar publishes for deals (Scalar src/lib/admetos/objects.ts
 # SCALAR_EVENT_TYPES and dealEventData; pinned by tests/test_scalar_contract.py).
 SCALAR_EVENT_TYPES = CONSUMED_EVENT_TYPES
-_STATE = {"com.admetos.scalar.deal.won": "won", "com.admetos.scalar.deal.lost": "lost"}
-# The card state a won or lost deal carries (Scalar dealState).
-_CARD_STATE = {"won": "done", "lost": "canceled"}
+_CARD_STATES: dict[str, dict[str, OutcomeState]] = {
+    "com.admetos.scalar.deal.won": {"done": "won"},
+    "com.admetos.scalar.deal.lost": {"canceled": "lost"},
+    "com.admetos.scalar.deal.corrected": {"done": "won", "canceled": "lost"},
+    "com.admetos.scalar.deal.reopened": {"open": "open", "active": "open"},
+}
 
 
 def verify_admetos_signature(
@@ -224,9 +227,8 @@ class ScalarSource:
         if env.get("source") != "adm://scalar":
             raise SourceRefused(422, "source must be adm://scalar")
         etype = env.get("type")
-        if etype not in _STATE:
+        if not isinstance(etype, str) or etype not in _CARD_STATES:
             raise SourceRefused(422, f"unsupported event type {etype!r}")
-        state: OutcomeState = _STATE[etype]  # type: ignore[assignment]
         event_id = env.get("id")
         if not isinstance(event_id, str) or not event_id or len(event_id) > 128:
             raise SourceRefused(422, "event id missing")
@@ -243,8 +245,10 @@ class ScalarSource:
         card = data.get("object")
         if not isinstance(card, dict) or card.get("is") != "work":
             raise SourceRefused(422, "data.object must be a work card")
-        if card.get("state") != _CARD_STATE[state]:
-            raise SourceRefused(422, f"data.object.state must be {_CARD_STATE[state]} on {etype}")
+        card_state = card.get("state")
+        if not isinstance(card_state, str) or card_state not in _CARD_STATES[etype]:
+            raise SourceRefused(422, f"data.object.state does not match {etype}")
+        state = _CARD_STATES[etype][card_state]
         title = card.get("title")
         title = title.strip()[:200] if isinstance(title, str) and title.strip() else None
         person: str | None = None
@@ -254,17 +258,40 @@ class ScalarSource:
         for link in links:
             if (isinstance(link, dict) and link.get("rel") == "about" and link.get("is") == "person"
                     and isinstance(link.get("urn"), str)):
+                if person is not None and person != link["urn"]:
+                    raise SourceRefused(422, "ambiguous deal contact")
                 person = link["urn"]
-                break
         if person is not None and (why := subject_problem(person)):
             raise SourceRefused(422, why)
         value_minor, currency, not_creditable = creditable_value(data.get("amount"), data.get("currency"))
         observed_at = _parse_time(env.get("time"), "time")
+        corrected = etype.endswith(".corrected")
+        # Scalar's logical revision is a strictly increasing epoch millisecond.
+        # The ledger already stores it without loss in observed_at. A redelivery
+        # must keep this timestamp even when it arrives out of order.
+        if corrected or state == "open" or "revision" in data:
+            revision = data.get("revision")
+            if type(revision) is not int or revision <= 0 or revision > 253402300799999:
+                raise SourceRefused(422, "missing or invalid deal revision")
+            if observed_at != datetime(1970, 1, 1, tzinfo=UTC) + timedelta(milliseconds=revision):
+                raise SourceRefused(422, "revision does not match event time")
+        if state == "open":
+            if any(data.get(k) is not None for k in ("closedAt", "currency", "amount")):
+                raise SourceRefused(422, "a reopened deal cannot carry a closed amount or date")
+            closed_at = None
+        elif corrected and data.get("closedAt") is None:
+            # Old Scalar entries can predate close tracking. Never move these
+            # bookings into the edit period by guessing their close date.
+            closed_at = None
+            not_creditable = "missing_close_time"
+        else:
+            closed_at = _parse_time(data["closedAt"], "closedAt") if "closedAt" in data else observed_at
+            if closed_at > observed_at:
+                raise SourceRefused(422, "close time follows observation")
         return SourceOutcome(
             source=self.name, event_id=event_id, source_ref=subject_urn, subject=person,
             state=state, value_minor=value_minor, currency=currency,
-            # Scalar publishes the moment the deal moved to won or lost.
-            closed_at=observed_at, observed_at=observed_at, evidence_level="signed_source",
+            closed_at=closed_at, observed_at=observed_at, evidence_level="signed_source",
             raw_sha256=hashlib.sha256(body).hexdigest(), org_id=org_id,
             not_creditable=not_creditable, title=title,
         )
