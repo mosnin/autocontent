@@ -170,3 +170,30 @@ async def execute(approval, campaign):
         await _confirm(api, receipt)
     updated = await ads.get_campaign(campaign.id, user_id=uid)
     return {"status": "executed", "campaign": updated.model_dump(mode="json")}
+
+
+async def recover_pending():
+    """Bound simultaneous readbacks. Leave held receipts for the next pass."""
+    import asyncio
+
+    result = {"confirmed": 0, "held": 0}
+    if not settings.ads_enabled or not settings.meta_bindings:
+        return result
+    pool = await get_pool()
+    rows = await pool.fetch("""select user_id,account_id from ad_meta_receipts
+        where confirmed_at is null and dispatched_at < now() - interval '30 seconds'
+        order by dispatched_at""")
+
+    async def confirm(row):
+        account = await ads.get_account(row["account_id"], user_id=row["user_id"])
+        if not account or account.status != "active":
+            return "held"
+        try:
+            return "confirmed" if await recover(account) else "held"
+        except Held:
+            return "held"
+
+    for start in range(0, len(rows), 4):
+        for status in await asyncio.gather(*(confirm(r) for r in rows[start : start + 4])):
+            result[status] += 1
+    return result

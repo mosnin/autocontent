@@ -98,4 +98,15 @@ def _build_functions(inngest, client) -> list:
         result = await ctx.step.run("optimize", _run)
         return result
 
-    return [metrics_sync, optimize]
+    @client.create_function(
+        fn_id="ads-confirm-pending",
+        trigger=inngest.TriggerCron(cron="*/5 * * * *"),
+    )
+    async def reconcile(ctx) -> dict:
+        # Separate from hourly delivery so one slow insights fetch cannot
+        # prevent reconciliation. This step never repeats a provider write.
+        from . import meta_receipts
+
+        return await ctx.step.run("confirm-pending", meta_receipts.recover_pending)
+
+    return [metrics_sync, optimize, reconcile]

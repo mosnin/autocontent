@@ -203,3 +203,21 @@ async def test_link_requires_unused_draft_and_verified_ownership(pilot):
     with pytest.raises(meta_ads.Held):
         await meta_ads.bind_campaign(a, c.id, "99")
     assert not calls
+
+
+async def test_background_recovery_is_read_only(pilot):
+    pool, account, campaign, state, _, calls = pilot
+    approval = await approve(campaign, 8)
+    with pytest.raises(actions.AdSpendDenied):
+        await actions.execute_approved_budget_change(
+            user_id=account.user_id, approval_id=approval.id
+        )
+    await pool.execute(
+        "update ad_meta_receipts set dispatched_at=now()-interval '2 minutes' where approval_id=$1",
+        approval.id,
+    )
+    assert await meta_receipts.recover_pending() == {"held": 1, "confirmed": 0}
+    state["daily_budget"] = "800"
+    assert await meta_receipts.recover_pending() == {"held": 0, "confirmed": 1}
+    assert await meta_receipts.recover_pending() == {"held": 0, "confirmed": 0}
+    assert len(calls) == 1

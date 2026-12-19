@@ -82,7 +82,11 @@ export function CampaignDetailClient({
     try {
       const res = await changeCampaignStatus(id, status);
       if (res.status === "pending_approval") {
-        toast.message("Status change needs approval. Review it under Ads → Approvals.");
+        toast.message(
+          status === "paused"
+            ? "Pause needs approval. Review it under Ads → Approvals."
+            : "Mark active needs approval. Review it under Ads → Approvals.",
+        );
       } else {
         toast.success(`Campaign marked ${status} in Autocontent`);
       }

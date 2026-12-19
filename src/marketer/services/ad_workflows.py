@@ -11,6 +11,7 @@ Two workflows live here for now:
 """
 from __future__ import annotations
 
+import logging
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Awaitable, Callable
@@ -57,7 +58,7 @@ async def sync_account_metrics(
             await meta_receipts.recover(account)
         except meta_ads.Held:
             # Outstanding changes remain blocked. Continue collecting spend.
-            pass
+            logging.getLogger(__name__).warning("Meta receipt remains unconfirmed for %s", account.id)
         rows = await meta_ads.metrics(account)
         await ads_repo.replace_delivery(account, rows)
         return len(rows)
@@ -87,9 +88,12 @@ async def sync_all_accounts_metrics(
     for uid in user_ids:
         for account in await ads_repo.list_accounts(uid):
             if account.status == "active":
-                total += await sync_account_metrics(
-                    user_id=uid, account_id=account.id, fetch_fn=fetch_fn
-                )
+                try:
+                    total += await sync_account_metrics(
+                        user_id=uid, account_id=account.id, fetch_fn=fetch_fn
+                    )
+                except meta_ads.Held:
+                    logging.getLogger(__name__).warning("Meta sync held for %s", account.id)
     return total
 
 

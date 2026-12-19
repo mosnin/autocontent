@@ -388,7 +388,7 @@ async def test_budget_approval_carries_revenue_proof(pool):
     assert approval.payload["new_daily_budget_usd"] == "100"
 
 
-async def test_scalar_review_before_receipt_and_withdrawal(pool):
+async def test_scalar_review_before_receipt_and_withdrawal(pool, monkeypatch):
     """A late form and duplicate delivery must preserve just one eligible response."""
     from marketer import admetos_bus as bus
     from marketer.revenue import opportunities as op
@@ -409,16 +409,16 @@ async def test_scalar_review_before_receipt_and_withdrawal(pool):
                    occurredAt=occurred.isoformat(),
                    consent=dict(purpose="attribution", granted=True, policyVersion="v1"))
 
-    async def deliver(review, **patch):
+    async def deliver(review, key="1", **patch):
         data = dict(payload)
         if review:
             data.update(revision=1, decision="qualified", objection="trust",
                         qualifiedAt=(occurred + timedelta(hours=1)).isoformat())
         data.update(patch)
-        event = dict(specversion="1.0", id="event_review" if review else "event_form",
+        event = dict(specversion="1.0", id=("event_review" if review else "event_form") + key,
                      type=bus.OPPORTUNITY_TYPES[int(review)], orgid="org_receipt",
                      source="adm://scalar", time=(occurred + timedelta(days=1)).isoformat(),
-                     subject="urn:admetos:scalar:deal:d1" if review else PERSON, data=data)
+                     subject=f"urn:admetos:scalar:deal:d{key}" if review else data["contact"], data=data)
         raw = json.dumps(event).encode()
         signed = bus.sign_webhook("fixture", raw, now=int(NOW.timestamp()))
         return await op.ingest(user, *op.parse_receipt(raw, signed, ["fixture"], now=NOW))
@@ -432,3 +432,28 @@ async def test_scalar_review_before_receipt_and_withdrawal(pool):
     assert (await op.report(user, campaign.id, NOW))["qualified"] == 1
     await _consent(user, state="revoked", at=NOW - timedelta(days=1))
     assert (await op.report(user, campaign.id, NOW))["qualified"] == 0
+
+    # A saved competitor lookup is reusable. Buyer evidence is always recomputed.
+    from marketer.research import market
+
+    for key in ("2", "3"):
+        fields = {"contact": f"urn:admetos:scalar:contact:c{key}", "responseId": str(uuid4())}
+        assert (await deliver(False, key, **fields))["accepted"]
+        assert (await deliver(True, key, **fields))["accepted"]
+    requests = []
+
+    async def lookup(owner, request, token):
+        requests.append(request.domain)
+        return "call_demo", 900, {"industry": "Software"}
+
+    monkeypatch.setattr(market, "fetch_company", lookup)
+    request = market.Lookup(request_id=uuid4(), domain="example.com", campaign_id=campaign.id,
+                            max_cost_micros=1000)
+    view = await market.lookup(user, request, "example")
+    assert view["objections"] == [{"objection": "trust", "buyers": 2}]
+    assert view["proposed_test"] and view["cohort"]["qualified"] == 2
+    await _consent(user, state="revoked", subject="urn:admetos:scalar:contact:c2",
+                   at=NOW - timedelta(days=1))
+    saved = await market.lookup(user, request.model_copy(update={"saved_only": True}), "")
+    assert saved["objections"] == [] and saved["proposed_test"] is None
+    assert saved["cohort"]["qualified"] == 1 and requests == ["example.com"]

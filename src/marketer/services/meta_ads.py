@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import UTC, datetime, timedelta, date
 from decimal import Decimal, InvalidOperation
@@ -158,10 +159,14 @@ class Meta:
 
     async def write_once(self, remote, change):
         try:
-            await self.client.post(digits(remote), data=change)
+            response = await self.client.post(digits(remote), data=change)
+            if not response.is_success:
+                logging.getLogger(__name__).warning(
+                    "Meta returned HTTP %s. Verifying the requested state.", response.status_code
+                )
         except httpx.HTTPError:
             # A lost response can be a committed update. Only readback decides.
-            pass
+            logging.getLogger(__name__).warning("Meta dispatch response lost. Checking receipt.")
 
 
 async def metrics(account):
