@@ -1,0 +1,179 @@
+{
+  "id": "marketer",
+  "promise": "Decide which market hypothesis merits a test and confirm the effect of a spend decision.",
+  "audience": "A founder managing a paid campaign and its qualified opportunities.",
+  "workaround": "Compare form exports, pipeline stages, campaign screenshots and research invoices by hand.",
+  "insight": "A repeated objection can justify a copy test. A competitor profile alone cannot establish why a buyer declined.",
+  "outcome": "Track cost per qualified opportunity, unmatched actions, repeated charges and time to reconcile.",
+  "boundary": "Manual research on the user account. A person decides linked spend. Simulation grants no authority.",
+  "distribution": "Open a paid campaign or start with the brief.",
+  "scale": "Test concurrent responses, delayed delivery and duplicate calls before another provider.",
+  "harm": "Crediting withdrawn or duplicated evidence could lead to an unjustified spend increase.",
+  "concepts": {
+    "Campaign": {
+      "mechanism": "Join observations with a campaign cohort on demand.",
+      "moment": "See the domain and the distinct buyer count together.",
+      "sacrifice": "Requires selecting a campaign.",
+      "kill": "Readers mistake external attributes for buyer testimony."
+    },
+    "Digest": {
+      "mechanism": "Send periodic market changes.",
+      "moment": "Notice new activity without opening a campaign.",
+      "sacrifice": "Requires durable research consent.",
+      "kill": "Routine collection costs exceed decision value."
+    },
+    "Approval": {
+      "mechanism": "Insert the market profile into each spend approval.",
+      "moment": "See context when deciding.",
+      "sacrifice": "Interrupts an existing decision.",
+      "kill": "Readers treat a third party profile as proof of revenue."
+    }
+  },
+  "direction": "Campaign",
+  "rationale": "Keeps market context separate from authority while making the hypothesis inspectable.",
+  "experiment": "Give reviewers the same campaign with and without an open claim incident. Reject any design that encourages acting on the incident.",
+  "journeys": {
+    "Reconcile": [
+      "permission",
+      "opportunity",
+      "delivery",
+      "receipt"
+    ],
+    "Research": [
+      "observation",
+      "opportunity",
+      "hypothesis"
+    ]
+  },
+  "map": {
+    "permission": {
+      "name": "Consent history",
+      "area": "Revenue",
+      "owner": "Marketer",
+      "job": "test_pg_revenue",
+      "needs": [],
+      "horizon": "Now",
+      "requirement": "Replay the permission at event time.",
+      "acceptance": "Duplicate events leave one record.",
+      "failure": "Remove withdrawn support."
+    },
+    "opportunity": {
+      "name": "Reviewed opportunities",
+      "area": "Revenue",
+      "owner": "Marketer",
+      "job": "test_opportunity_attribution",
+      "needs": [
+        "permission"
+      ],
+      "horizon": "Now",
+      "requirement": "Count distinct buyers in a mature cohort.",
+      "acceptance": "A late review corrects the comparison.",
+      "failure": "Show missing evidence."
+    },
+    "delivery": {
+      "name": "Daily delivery",
+      "area": "Ads",
+      "owner": "Marketer",
+      "job": "test_pg_meta",
+      "needs": [],
+      "horizon": "Now",
+      "requirement": "Import verified USD daily observations.",
+      "acceptance": "A correction preserves independently recorded revenue.",
+      "failure": "Refuse an unmatched account."
+    },
+    "receipt": {
+      "name": "Approved change",
+      "area": "Ads",
+      "owner": "Marketer",
+      "job": "test_pg_meta",
+      "needs": [
+        "delivery"
+      ],
+      "horizon": "Now",
+      "requirement": "Commit an intent before dispatch.",
+      "acceptance": "Two attempts yield one POST and one confirmed log.",
+      "failure": "Leave uncertain outcomes held."
+    },
+    "observation": {
+      "name": "Company history",
+      "area": "Research",
+      "owner": "Marketer",
+      "job": "test_pg_market",
+      "needs": [],
+      "horizon": "Now",
+      "requirement": "Use only the requesting user account and domain.",
+      "acceptance": "A replay returns the same receipt.",
+      "failure": "Leave unmatched profiles unverified."
+    },
+    "hypothesis": {
+      "name": "Proposed test",
+      "area": "Research",
+      "owner": "Marketer",
+      "job": "test_market_research",
+      "needs": [
+        "observation",
+        "opportunity"
+      ],
+      "horizon": "Now",
+      "requirement": "Ground the suggestion in objections.",
+      "acceptance": "A verified repeated objection suggests a test.",
+      "failure": "Suppress suggestions on an open claim."
+    }
+  },
+  "evidence": {
+    "delivery": {
+      "spec": "a8151b1a4d3712b65ee1184d7dabd08b92f8e3bb71a0ab13e552ff8d33851d25",
+      "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+      "verified": {
+        "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+        "report": "tests/integration/test_pg_meta.py",
+        "observation": "Changed daily spend preserved separate revenue. Account and campaign mismatches were refused in local fixtures."
+      }
+    },
+    "hypothesis": {
+      "spec": "8f49d54aa0f63f5f877753c1a1b2f7bed659d3415f0147de40127c9f9e303420",
+      "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+      "verified": {
+        "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+        "report": "tests/test_market_research.py",
+        "observation": "A pending claim suppressed the copy suggestion. Unreported cost remained unknown."
+      }
+    },
+    "observation": {
+      "spec": "1e6c025949e61b978bcb61e8ba8f4716922d212b76beb3db8e2e41e38872829d",
+      "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+      "verified": {
+        "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+        "report": "tests/integration/test_pg_market.py",
+        "observation": "Saved lookup did not contact the fake provider again. Tenant history remained distinct."
+      }
+    },
+    "opportunity": {
+      "spec": "3a5d8edc5a81caf4456b455eb3515f36b1f08c2aa27637482065619731b1b937",
+      "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+      "verified": {
+        "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+        "report": "tests/integration/test_pg_revenue.py",
+        "observation": "Two independent buyers produced one recurring objection. After withdrawal of one permission the suggestion disappeared."
+      }
+    },
+    "permission": {
+      "spec": "53237a2fc674b03f1add543e856cfeaf5b1f5c9184cbff5b546df0a5b147dadd",
+      "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+      "verified": {
+        "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+        "report": "tests/integration/test_pg_revenue.py",
+        "observation": "Replayed a review before its form and checked withdrawal on the saved view."
+      }
+    },
+    "receipt": {
+      "spec": "95690f72befaf842444e7e5014a24b470b7178161111da86e8246d9b9b7c7ed8",
+      "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+      "verified": {
+        "commit": "99be783c5b4f3fe9209585fe42360e0ea5d0a575",
+        "report": "tests/integration/test_pg_meta.py",
+        "observation": "One simulated dispatch survived a timeout and repeated checks. Local confirmation was atomic."
+      }
+    }
+  }
+}

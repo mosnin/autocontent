@@ -1,0 +1,10 @@
+{
+  "schema": "framework.project.v1",
+  "product": "marketer",
+  "revision": "batches_01_03",
+  "inputs": {
+    "product-pro": "product.json",
+    "agent-core-pro": "workflows.json",
+    "architecture-pro": "source"
+  }
+}

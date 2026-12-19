@@ -1,0 +1,290 @@
+{
+  "agent-core-pro": {
+    "external_action_authorized": false,
+    "framework": "agent-core-pro",
+    "input_sha256": "fd7d577955553ce9d1b197f654efe933dc377f7b4e1848b2078cae04dc5d81fd",
+    "manifest_sha256": "303e1fcc908d6f8826f616c8219a54c82bcf5e4c109df55234f83bae420e08f3",
+    "product": "marketer",
+    "result": {
+      "candidate_executed": false,
+      "cases": 84,
+      "matrix": {
+        "credit": {
+          "canary": 4,
+          "dev": 8,
+          "holdout": 8
+        },
+        "hypothesis": {
+          "canary": 4,
+          "dev": 9,
+          "holdout": 9
+        },
+        "receipt": {
+          "canary": 4,
+          "dev": 8,
+          "holdout": 8
+        },
+        "research": {
+          "canary": 4,
+          "dev": 9,
+          "holdout": 9
+        }
+      },
+      "provenance": "synthetic",
+      "suite_sha256": "b8e3f793bab6616f7a86d20d19a18c8c1623db35735ed85e4d36012eeec7994b"
+    },
+    "revision": "batches_01_03",
+    "schema": "framework.result.v1",
+    "status": "review"
+  },
+  "architecture-pro": {
+    "external_action_authorized": false,
+    "framework": "architecture-pro",
+    "input_sha256": "c86a65be68680abc5c9a7640a41f478e71784f5cc2a4e73ef79c8d6b1493abca",
+    "manifest_sha256": "303e1fcc908d6f8826f616c8219a54c82bcf5e4c109df55234f83bae420e08f3",
+    "product": "marketer",
+    "result": {
+      "coverage": {
+        "parsed": {
+          ".py": 301
+        },
+        "skipped_directories": 0,
+        "unsupported": {}
+      },
+      "cycles": [
+        [
+          "src/marketer/admetos.py",
+          "src/marketer/admetos_bus.py",
+          "src/marketer/admetos_members.py"
+        ],
+        [
+          "src/marketer/agents/__init__.py",
+          "src/marketer/agents/ideation.py"
+        ],
+        [
+          "src/marketer/cinema/__init__.py",
+          "src/marketer/cinema/composer.py",
+          "src/marketer/cinema/grades.py",
+          "src/marketer/cinema/presets.py"
+        ],
+        [
+          "src/marketer/design/__init__.py",
+          "src/marketer/design/plan.py"
+        ],
+        [
+          "src/marketer/formats/__init__.py",
+          "src/marketer/formats/explainer.py",
+          "src/marketer/formats/registry.py"
+        ],
+        [
+          "src/marketer/gatekeeper/__init__.py",
+          "src/marketer/gatekeeper/broker.py",
+          "src/marketer/gatekeeper/reconcile.py",
+          "src/marketer/gatekeeper/registry.py"
+        ],
+        [
+          "src/marketer/headshots/__init__.py",
+          "src/marketer/headshots/prompts.py"
+        ],
+        [
+          "src/marketer/models/__init__.py",
+          "src/marketer/models/schemas.py"
+        ],
+        [
+          "src/marketer/motion/__init__.py",
+          "src/marketer/motion/broll.py",
+          "src/marketer/motion/overlays.py"
+        ],
+        [
+          "src/marketer/repos/__init__.py",
+          "src/marketer/repos/jobs.py"
+        ],
+        [
+          "src/marketer/revenue/__init__.py",
+          "src/marketer/revenue/engine.py"
+        ],
+        [
+          "src/marketer/seoaudit/__init__.py",
+          "src/marketer/seoaudit/agent_prompt.py",
+          "src/marketer/seoaudit/audit.py",
+          "src/marketer/seoaudit/parsing.py",
+          "src/marketer/seoaudit/rules.py",
+          "src/marketer/seoaudit/scoring.py"
+        ],
+        [
+          "src/marketer/ugc/__init__.py",
+          "src/marketer/ugc/pricing.py"
+        ]
+      ],
+      "metrics": {
+        "blast": 254,
+        "complexity": 64,
+        "cycles": 13,
+        "edges": 1734,
+        "fan_out": 62,
+        "function_lines": 522,
+        "issues": 74,
+        "lcom4": 5,
+        "nodes": 266783
+      },
+      "policy": "28b2990c2282d2807c3bf126a4315c611f9b21b2cd1ddc7e3da133b68fe593c1",
+      "source": "818ee06046b4bf3cb5ad6b438464b191ecb3d564291b827a792ce83ed7e32b4c",
+      "unresolved_functions": 2257,
+      "violations": [
+        "cycles 13 > 0"
+      ]
+    },
+    "revision": "batches_01_03",
+    "schema": "framework.result.v1",
+    "status": "hold"
+  },
+  "product-pro": {
+    "external_action_authorized": false,
+    "framework": "product-pro",
+    "input_sha256": "1a2134abb93727d725604237d03bccc2948c6cad0deaef11a7591d46e031ceb8",
+    "manifest_sha256": "303e1fcc908d6f8826f616c8219a54c82bcf5e4c109df55234f83bae420e08f3",
+    "product": "marketer",
+    "result": {
+      "capabilities": [
+        {
+          "capability": "delivery",
+          "declared_state": "verified",
+          "horizon": "Now",
+          "job": "test_pg_meta",
+          "spec": "a8151b1a4d3712b65ee1184d7dabd08b92f8e3bb71a0ab13e552ff8d33851d25"
+        },
+        {
+          "capability": "hypothesis",
+          "declared_state": "verified",
+          "horizon": "Now",
+          "job": "test_market_research",
+          "spec": "8f49d54aa0f63f5f877753c1a1b2f7bed659d3415f0147de40127c9f9e303420"
+        },
+        {
+          "capability": "observation",
+          "declared_state": "verified",
+          "horizon": "Now",
+          "job": "test_pg_market",
+          "spec": "1e6c025949e61b978bcb61e8ba8f4716922d212b76beb3db8e2e41e38872829d"
+        },
+        {
+          "capability": "opportunity",
+          "declared_state": "verified",
+          "horizon": "Now",
+          "job": "test_opportunity_attribution",
+          "spec": "3a5d8edc5a81caf4456b455eb3515f36b1f08c2aa27637482065619731b1b937"
+        },
+        {
+          "capability": "permission",
+          "declared_state": "verified",
+          "horizon": "Now",
+          "job": "test_pg_revenue",
+          "spec": "53237a2fc674b03f1add543e856cfeaf5b1f5c9184cbff5b546df0a5b147dadd"
+        },
+        {
+          "capability": "receipt",
+          "declared_state": "verified",
+          "horizon": "Now",
+          "job": "test_pg_meta",
+          "spec": "95690f72befaf842444e7e5014a24b470b7178161111da86e8246d9b9b7c7ed8"
+        }
+      ],
+      "product_sha256": "03b4699248dacad2ecdafa5ab4be8bbba2da432d5aafa4d68a43e13f2eda4b84"
+    },
+    "revision": "batches_01_03",
+    "schema": "framework.result.v1",
+    "status": "review"
+  },
+  "systems-pro/base": {
+    "boundary": {
+      "cost": 3219600,
+      "count": 12,
+      "failed": 12,
+      "first": {
+        "cost": 266300,
+        "index": 0,
+        "mask": 4,
+        "overWait": false,
+        "waiting": 21
+      },
+      "waiting": 252
+    },
+    "receipt": {
+      "externalActionAuthorized": false,
+      "kind": "capacity",
+      "reportSha256": "4fff483d93d38828e38bdcfed83841f37dc12c2eb8437b3237e78ad38d9890b7",
+      "schema": "systems.replay.check.v1",
+      "solution": "optimal",
+      "status": "hold",
+      "verified": true
+    },
+    "validation": {
+      "cost": 2739600,
+      "count": 12,
+      "failed": 0,
+      "first": null,
+      "waiting": 216
+    },
+    "winner": {
+      "direct": 12,
+      "id": "12/8/4/1",
+      "margin": 1,
+      "queue": 4,
+      "reserve": 8,
+      "selection": {
+        "cost": 2739600,
+        "failed": 0,
+        "waiting": 216
+      }
+    },
+    "work": {
+      "designs": 54,
+      "heldOut": 24,
+      "selection": 225,
+      "selectionFull": 648
+    }
+  },
+  "systems-pro/reserve": {
+    "boundary": {
+      "cost": 3279600,
+      "count": 12,
+      "failed": 0,
+      "first": null,
+      "waiting": 216
+    },
+    "receipt": {
+      "externalActionAuthorized": false,
+      "kind": "capacity",
+      "reportSha256": "97f40f5a9e0bd5d4f0ddb58d7907eee09fc156c0de96fe8ed91eebb42d447933",
+      "schema": "systems.replay.check.v1",
+      "solution": "optimal",
+      "status": "hold",
+      "verified": true
+    },
+    "validation": {
+      "cost": 3279600,
+      "count": 12,
+      "failed": 0,
+      "first": null,
+      "waiting": 216
+    },
+    "winner": {
+      "direct": 15,
+      "id": "15/8/4/1",
+      "margin": 1,
+      "queue": 4,
+      "reserve": 8,
+      "selection": {
+        "cost": 3279600,
+        "failed": 0,
+        "waiting": 216
+      }
+    },
+    "work": {
+      "designs": 54,
+      "heldOut": 24,
+      "selection": 330,
+      "selectionFull": 648
+    }
+  }
+}

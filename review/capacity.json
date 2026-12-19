@@ -1,0 +1,524 @@
+{
+  "schema": "systems.sensitivity.spec.v1",
+  "model": {
+    "schema": "systems.network.v1",
+    "name": "Campaign receipt reconciliation",
+    "source": "intake",
+    "sink": "receipt",
+    "nodes": [
+      {
+        "id": "intake",
+        "name": "Pending receipts",
+        "capacity": 24,
+        "domain": "entry"
+      },
+      {
+        "id": "primary",
+        "name": "Read worker",
+        "capacity": 10,
+        "domain": "worker_a"
+      },
+      {
+        "id": "reserve",
+        "name": "Recovery worker",
+        "capacity": 10,
+        "domain": "worker_b",
+        "standby": true
+      },
+      {
+        "id": "quota",
+        "name": "Local comparison pool",
+        "capacity": 10,
+        "domain": "alpha",
+        "replicable": true
+      },
+      {
+        "id": "receipt",
+        "name": "Confirmed records",
+        "capacity": 24,
+        "domain": "exit"
+      },
+      {
+        "id": "copy1",
+        "name": "Recovery comparison pool",
+        "capacity": 10,
+        "domain": "extra1",
+        "replicable": false
+      }
+    ],
+    "links": [
+      [
+        "intake",
+        "primary"
+      ],
+      [
+        "intake",
+        "reserve"
+      ],
+      [
+        "primary",
+        "quota"
+      ],
+      [
+        "reserve",
+        "copy1"
+      ],
+      [
+        "quota",
+        "receipt"
+      ],
+      [
+        "copy1",
+        "receipt"
+      ],
+      [
+        "primary",
+        "copy1"
+      ]
+    ],
+    "rates": [
+      7
+    ],
+    "horizon": 30,
+    "outage": {
+      "domain": "alpha",
+      "start": 5,
+      "length": 5
+    },
+    "control": {
+      "mode": "adaptive",
+      "trigger": 3,
+      "delay": 0,
+      "startup": 1,
+      "linger": 0,
+      "minOnline": 4,
+      "releaseRule": "standard"
+    },
+    "limits": {
+      "pending": 16,
+      "recovery": 3,
+      "finalPending": 0
+    },
+    "burst": {
+      "start": 0,
+      "length": 5,
+      "extra": 3
+    },
+    "recoveryRule": "drain",
+    "signals": [
+      "queue",
+      "capacity",
+      "arrivals"
+    ],
+    "optionalLinks": [
+      [
+        "reserve",
+        "quota"
+      ]
+    ],
+    "transfer": {
+      "link": [
+        "primary",
+        "copy1"
+      ],
+      "ticks": 2,
+      "priceMilli": 500,
+      "maxInFlight": 12,
+      "sensor": {
+        "mode": "live",
+        "priceMilli": 50,
+        "compareSlots": 8,
+        "gap": {
+          "start": 3,
+          "length": 4,
+          "hold": 0,
+          "budgetMilli": 113500,
+          "queueTicks": 0,
+          "localMilli": 50,
+          "flex": {
+            "minimum": 2,
+            "feeMilli": 1000
+          },
+          "dispatchMilli": 10,
+          "paceTicks": 5,
+          "handoff": true,
+          "backlogWindow": 2,
+          "recheck": true,
+          "waitControl": {
+            "projectedQueue": 6,
+            "arrivalMargin": 1
+          }
+        }
+      }
+    }
+  },
+  "nodes": {
+    "direct": [
+      "primary",
+      "quota"
+    ],
+    "reserve": [
+      "reserve",
+      "copy1"
+    ]
+  },
+  "grid": {
+    "direct": [
+      9,
+      10,
+      12
+    ],
+    "reserve": [
+      8,
+      10,
+      12
+    ],
+    "queue": [
+      4,
+      6,
+      8
+    ],
+    "margin": [
+      1,
+      3
+    ]
+  },
+  "cases": {
+    "selection": [
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 20,
+        "burstLength": 5,
+        "profile": "burst",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 22,
+        "burstLength": 5,
+        "profile": "falling",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 19,
+        "burstLength": 7,
+        "profile": "lowFirst",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 17,
+        "burstLength": 8,
+        "profile": "clusterLow",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 19,
+        "burstLength": 8,
+        "profile": "stepDown",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 21,
+        "burstLength": 5,
+        "profile": "lateFour",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 19,
+        "burstLength": 7,
+        "profile": "rising",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 17,
+        "burstLength": 8,
+        "profile": "highFirst",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 19,
+        "burstLength": 8,
+        "profile": "clusterHigh",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 21,
+        "burstLength": 5,
+        "profile": "stepUp",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 18,
+        "burstLength": 7,
+        "profile": "lateTwo",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 17,
+        "burstLength": 8,
+        "profile": "burst",
+        "budgetMilli": 113500
+      }
+    ],
+    "validation": [
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 20,
+        "burstLength": 5,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 22,
+        "burstLength": 5,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 19,
+        "burstLength": 7,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 17,
+        "burstLength": 8,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 19,
+        "burstLength": 8,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 21,
+        "burstLength": 5,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 18,
+        "burstLength": 7,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 20,
+        "burstLength": 7,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 18,
+        "burstLength": 8,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 20,
+        "burstLength": 5,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 22,
+        "burstLength": 5,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 19,
+        "burstLength": 7,
+        "profile": "lateFive",
+        "budgetMilli": 113500
+      }
+    ],
+    "boundary": [
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 20,
+        "burstLength": 5,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 22,
+        "burstLength": 5,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 19,
+        "burstLength": 7,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 17,
+        "burstLength": 8,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 4,
+        "burstStart": 19,
+        "burstLength": 8,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 21,
+        "burstLength": 5,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 18,
+        "burstLength": 7,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 20,
+        "burstLength": 7,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 5,
+        "burstStart": 18,
+        "burstLength": 8,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 20,
+        "burstLength": 5,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 22,
+        "burstLength": 5,
+        "profile": "last15",
+        "budgetMilli": 113500
+      },
+      {
+        "rate": 7,
+        "outageStart": 5,
+        "outageLength": 6,
+        "burstStart": 19,
+        "burstLength": 7,
+        "profile": "last15",
+        "budgetMilli": 113500
+      }
+    ]
+  },
+  "options": {
+    "directPriceMilli": 500,
+    "totalCapMilli": null,
+    "minDirect": 0,
+    "objective": "cost"
+  }
+}

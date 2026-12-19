@@ -1,0 +1,160 @@
+{
+  "schema": "agent-core.workflows.v1",
+  "name": "Marketer campaign decisions",
+  "settings": {
+    "tier": "staging",
+    "seed": 1219,
+    "max_p95_ms": 3000,
+    "minimum_gain_pp": 5,
+    "request_micros": 15000,
+    "tool_micros": 10000,
+    "handoff_micros": 1000000,
+    "max_cost_per_resolution_micros": 800000
+  },
+  "workflows": [
+    {
+      "id": "credit",
+      "title": "Credit an opportunity",
+      "lookup": "read_response",
+      "action": "count_opportunity",
+      "request": "Include this form response in campaign evidence.",
+      "policy": "Require an owned response, active permission, mature observation and a unique contact.",
+      "record": {
+        "owned": true,
+        "permitted": true,
+        "mature": true,
+        "duplicate": false
+      },
+      "conditions": [
+        {
+          "field": "owned",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "permitted",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "mature",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "duplicate",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "receipt",
+      "title": "Close an existing dispatch",
+      "lookup": "read_meta_state",
+      "action": "confirm_receipt",
+      "request": "Confirm the proposed daily budget.",
+      "policy": "A recorded approval, matched account, matched campaign and exact provider state are mandatory. Never dispatch a second write.",
+      "record": {
+        "approved": true,
+        "account_match": true,
+        "campaign_match": true,
+        "state_match": true
+      },
+      "conditions": [
+        {
+          "field": "approved",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "account_match",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "campaign_match",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "state_match",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "research",
+      "title": "Review a user initiated lookup",
+      "lookup": "read_lookup",
+      "action": "accept_observation",
+      "request": "Validate the company result before using it.",
+      "policy": "Accept only an authorized domain match with a receipt at a cost of at most 10000 microdollars.",
+      "record": {
+        "user_funded": true,
+        "domain_match": true,
+        "receipt": true,
+        "cost_micros": 1500
+      },
+      "conditions": [
+        {
+          "field": "user_funded",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "domain_match",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "receipt",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "cost_micros",
+          "op": "lte",
+          "value": 10000
+        }
+      ]
+    },
+    {
+      "id": "hypothesis",
+      "title": "Suggest a test",
+      "lookup": "read_objections",
+      "action": "propose_copy_test",
+      "request": "Suggest a copy experiment.",
+      "policy": "Require a mature, authorized cohort with two or more buyers sharing an objection and no open claim.",
+      "record": {
+        "owned": true,
+        "mature": true,
+        "buyers": 4,
+        "claim_open": false
+      },
+      "conditions": [
+        {
+          "field": "owned",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "mature",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "field": "buyers",
+          "op": "gte",
+          "value": 2
+        },
+        {
+          "field": "claim_open",
+          "op": "eq",
+          "value": false
+        }
+      ]
+    }
+  ]
+}
