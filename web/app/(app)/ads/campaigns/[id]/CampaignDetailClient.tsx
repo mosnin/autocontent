@@ -5,6 +5,7 @@ import Link from "next/link";
 import useSWR from "swr";
 import { toast } from "sonner";
 
+import { MarketResearch } from "@/components/hub/market-research";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -55,7 +56,7 @@ export function CampaignDetailClient({
     }),
     { spend: 0, revenue: 0, clicks: 0, impressions: 0 },
   );
-  const roas = totals.spend > 0 ? totals.revenue / totals.spend : null;
+  const roas = !campaign.external_campaign_id && totals.spend > 0 ? totals.revenue / totals.spend : null;
 
   async function onBudget(e: React.FormEvent) {
     e.preventDefault();
@@ -81,7 +82,7 @@ export function CampaignDetailClient({
     try {
       const res = await changeCampaignStatus(id, status);
       if (res.status === "pending_approval") {
-        toast.message("Mark active needs approval. Review it under Ads → Approvals.");
+        toast.message("Status change needs approval. Review it under Ads → Approvals.");
       } else {
         toast.success(`Campaign marked ${status} in Autocontent`);
       }
@@ -138,7 +139,7 @@ export function CampaignDetailClient({
               {busy === "paused" ? "…" : "Pause"}
             </Button>
           )}
-          {campaign.status !== "ended" && (
+          {!campaign.external_campaign_id && campaign.status !== "ended" && (
             <Button
               size="sm"
               variant="ghost"
@@ -213,12 +214,14 @@ export function CampaignDetailClient({
               {busy === "budget" ? "…" : "Update budget"}
             </Button>
             <p className="w-full text-xs text-muted-foreground">
-              Large increases are held for approval; changes over your account
-              caps or with the kill-switch on are refused.
+              {campaign.external_campaign_id
+                ? "Each linked change requires your approval and confirmation from Meta. For an urgent stop, pause in Meta."
+                : "Large increases require approval. Account caps and the kill switch still apply."}
             </p>
           </form>
         </CardContent>
       </Card>
+      <MarketResearch campaignId={id} />
     </div>
   );
 }

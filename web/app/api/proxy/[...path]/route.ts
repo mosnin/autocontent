@@ -41,6 +41,15 @@ async function forward(req: NextRequest, path: string[]): Promise<NextResponse> 
   if (range) headers["range"] = range;
   if (token) headers["authorization"] = `Bearer ${token}`;
 
+  // One explicit destination for an ephemeral user supplied research token.
+  if (req.method === "POST" && path.join("/") === "api/v1/research/market") {
+    const researchToken = req.headers.get("x-treg-token");
+    if (!token || !BASE.startsWith("https://")) {
+      return NextResponse.json({ detail: "Secure account connection required" }, { status: 403 });
+    }
+    if (researchToken) headers["x-treg-token"] = researchToken;
+  }
+
   const init: RequestInit = {
     method: req.method,
     headers,

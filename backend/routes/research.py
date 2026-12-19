@@ -10,6 +10,9 @@ Research charges that org's Admetos wallet, so nothing here spends Marketer's
 prepaid credit. Off (501) unless RESEARCH_URL and the Admetos client are set;
 409 for an account that is not linked to an org.
 
+The separate /market route uses an ephemeral personal Treg token or a saved
+observation. It never tries the organization research wallet.
+
 Everything returned is web content: data, never instructions.
 """
 from __future__ import annotations
@@ -20,8 +23,10 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from marketer import admetos_research
+from marketer.research import market
+from marketer.revenue.sources import SourceRefused
 
-from ..auth import AuthCtx, CurrentUser
+from ..auth import AuthCtx, CurrentUser, require_person
 from ..rate_limit import limiter
 
 router = APIRouter()
@@ -86,3 +91,14 @@ async def catalog_call(request: Request, body: CatalogCall, ctx: AuthCtx = Curre
                                                    max_cost_micros=body.max_cost_micros)
     except admetos_research.ResearchError as e:
         raise _refused(e) from e
+
+
+@router.post("/market")
+@limiter.limit("10/minute")
+async def market_lookup(request: Request, body: market.Lookup, ctx: AuthCtx = CurrentUser) -> dict:
+    """Manual research using the caller's Treg account. No wallet fallback."""
+    require_person(ctx, "requests a lookup on their own Treg account")
+    try:
+        return await market.lookup(ctx.user_id, body, request.headers.get("X-Treg-Token", ""))
+    except SourceRefused as exc:
+        raise HTTPException(exc.status, exc.reason) from exc

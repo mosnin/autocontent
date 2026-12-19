@@ -8,6 +8,7 @@ import { toastActionError } from "@/lib/errors";
 
 import TextType from "@/components/reactbits/TextType";
 import { HubHeading, Rise, hubCardClass } from "@/components/hub/primitives";
+import { MarketResearch } from "@/components/hub/market-research";
 import { LatestVideos } from "@/components/latest-videos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -115,6 +116,7 @@ export function HomeHub() {
             </div>
           </div>
         </Rise>
+        <MarketResearch />
         <Rise className="flex flex-wrap gap-2.5" delay={0.12}>
           {[
             { label: "Queue a short", href: "/calendar?view=queue" },

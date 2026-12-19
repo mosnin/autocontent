@@ -423,6 +423,7 @@ _MCP_ALIASES = frozenset({"get_generation_asset"})
 # reads as a per-feature-area worklist.
 
 KNOWN_GAPS: dict[RouteKey, str] = {
+    ("POST", "/api/v1/research/market"): "A person supplies their own Treg account for a single lookup.",
     ("POST", "/api/v1/revenue/variants"): "Human review binds a particular creative fingerprint.",
     ("POST", "/api/v1/revenue/experiments/{campaign_id}"): "A person registers the prospective comparison.",
     ("POST", "/api/v1/revenue/claims/{campaign_id}/{incident}/review"): "Only a person can retire a verified hold.",
