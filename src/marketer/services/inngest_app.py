@@ -71,9 +71,9 @@ def _build_functions(inngest, client) -> list:
     )
     async def metrics_sync(ctx) -> dict:  # pragma: no cover - runtime wrapper
         async def _run():
-            # Fan out over accounts the platform knows about. In production this
-            # would page all active users; kept minimal here.
             user_ids = ctx.event.data.get("user_ids", []) if ctx.event else []
+            if not user_ids:
+                user_ids = sorted({key.rsplit(":", 2)[0] for key in settings.meta_bindings})
             return await ad_workflows.sync_all_accounts_metrics(user_ids=user_ids)
 
         written = await ctx.step.run("sync", _run)

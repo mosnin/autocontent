@@ -20,7 +20,7 @@ from .. import admetos_connections
 from ..config import settings
 from ..repos import ads as ads_repo
 from ..repos.ads import AdAccount, AdCampaign
-from . import composio_client
+from . import composio_client, meta_ads, meta_receipts
 from .ad_actions_exec import AdSpendDenied, propose_budget_change
 
 # A metrics fetcher returns a list of daily rows per campaign:
@@ -50,6 +50,17 @@ async def sync_account_metrics(
     account = await ads_repo.get_account(account_id, user_id=user_id)
     if account is None or account.status != "active":
         return 0
+    if fetch_fn is None and account.platform == "meta_ads":
+        if not settings.ads_enabled or meta_ads.binding(account) not in settings.meta_bindings:
+            return 0
+        try:
+            await meta_receipts.recover(account)
+        except meta_ads.Held:
+            # Outstanding changes remain blocked. Continue collecting spend.
+            pass
+        rows = await meta_ads.metrics(account)
+        await ads_repo.replace_delivery(account, rows)
+        return len(rows)
     fetch = fetch_fn or _composio_metrics
     rows = await fetch(account)
     written = 0
@@ -171,6 +182,8 @@ async def optimize_campaign(
     campaign = await ads_repo.get_campaign(campaign_id, user_id=user_id)
     if campaign is None:
         return {"status": "skipped", "reason": "not found"}
+    if campaign.external_campaign_id:
+        return {"status": "skipped", "reason": "delivery does not establish revenue"}
     cutoff = date.today() - timedelta(days=lookback_days)
     metrics = [
         m

@@ -453,3 +453,26 @@ async def list_creatives(
             user_id,
         )
     return [AdCreative(**dict(r)) for r in rows]
+
+
+async def replace_delivery(account: AdAccount, rows: list[dict]) -> None:
+    """Atomic delivery corrections. Never replace independently sourced outcomes."""
+    pool = await get_pool()
+    async with pool.acquire() as conn, conn.transaction():
+        for row in rows:
+            saved = await conn.fetchval(
+                """insert into ad_metrics_daily
+                  (user_id, ad_account_id, campaign_id, date, impressions, clicks, spend_usd)
+                  select user_id, ad_account_id, id, $4, $5, $6, $7 from ad_campaigns
+                  where user_id=$1 and ad_account_id=$2 and id=$3 and external_campaign_id=$8
+                  on conflict (campaign_id,date) do update set
+                    impressions=excluded.impressions, clicks=excluded.clicks,
+                    spend_usd=excluded.spend_usd
+                  where ad_metrics_daily.user_id=excluded.user_id
+                    and ad_metrics_daily.ad_account_id=excluded.ad_account_id
+                  returning true""",
+                account.user_id, account.id, row["campaign_id"], row["date"],
+                row["impressions"], row["clicks"], row["spend_usd"], row["remote"],
+            )
+            if not saved:
+                raise ValueError("Campaign mapping changed during metrics sync")

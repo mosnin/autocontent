@@ -6,9 +6,8 @@ action. Every such action funnels through here so it is uniformly:
                  until a human approves; the approved action re-enters here.
   3. AUDITED   — an append-only ad_actions_log row is written for allow, deny,
                  approval-request, and execution alike.
-  4. APPLIED   — only then is the platform call made, via an injectable
-                 ``apply_fn`` (default: the Composio executor). Tests inject a
-                 stub so no real spend happens.
+  4. APPLIED   — only then is the platform call made, for a linked campaign.
+                 The injectable apply_fn applies only to local drafts.
 
 Nothing else in the codebase may call the Composio executor for a spend action
 directly. Reads and drafts are unrestricted; money is not.
@@ -24,6 +23,8 @@ from ..config import settings
 from ..repos import ad_actions, ad_approvals
 from ..repos import ads as ads_repo
 from ..repos.ads import AdCampaign
+from . import meta_receipts
+from .meta_ads import Held
 from .ad_spend_guard import AccountGovernance, evaluate_budget_change
 from .revenue_signal import proof_for_ad_campaign
 
@@ -167,7 +168,7 @@ async def propose_budget_change(
         )
         raise
 
-    if requires_approval:
+    if requires_approval or campaign.external_campaign_id:
         # The approver sees the closed revenue behind the campaign (the
         # Revenue product's proof) next to the money it asks for. Evidence
         # only: it cannot allow or deny anything.
@@ -178,7 +179,7 @@ async def propose_budget_change(
             dollar_delta_usd=delta, ad_account_id=campaign.ad_account_id,
             campaign_id=campaign.id,
             payload={"new_daily_budget_usd": str(new_daily_budget_usd),
-                     "revenue_proof": revenue_proof},
+                     "revenue_proof": revenue_proof, **meta_receipts.snapshot(campaign)},
             requested_by=actor,
         )
         await ad_actions.record(
@@ -221,6 +222,9 @@ async def execute_approved_budget_change(
     # can be retried after the blocker clears — we do not silently execute).
     delta, _requires, _ = await _gather_and_guard(campaign, new_budget)
 
+    if campaign.external_campaign_id or "meta_target" in approval.payload:
+        return await _remote(approval, campaign)
+
     updated = await _apply_budget(
         campaign, new_budget, delta, "user", actor_email,
         apply_fn or _noop_apply, None, None,
@@ -242,7 +246,29 @@ async def guard_activation(campaign: AdCampaign) -> tuple[Decimal, bool]:
     delta, requires_approval, _ = await _gather_and_guard(
         campaign, budget, prev_daily_budget_usd=Decimal("0"),
     )
-    return delta, requires_approval
+    return delta, requires_approval or bool(campaign.external_campaign_id)
+
+
+async def _remote(approval, campaign):
+    try:
+        return await meta_receipts.execute(approval, campaign)
+    except Held as exc:
+        await ad_actions.record(
+            user_id=campaign.user_id, action="provider.held", actor="user",
+            target_type="ad_campaign", target_id=str(campaign.id),
+            after={"reason": str(exc), "approval_id": str(approval.id)},
+        )
+        raise AdSpendDenied(str(exc)) from exc
+
+
+async def execute_approved_pause(*, user_id: str, approval_id: UUID, actor_email: str = ""):
+    approval = await ad_approvals.get(approval_id, user_id=user_id)
+    if not approval or approval.action != "campaign.paused" or not approval.campaign_id:
+        raise AdSpendDenied("missing pause approval")
+    campaign = await ads_repo.get_campaign(approval.campaign_id, user_id=user_id)
+    if not campaign:
+        raise AdSpendDenied("campaign not found")
+    return await _remote(approval, campaign)
 
 
 async def execute_activation(
@@ -261,6 +287,8 @@ async def execute_activation(
     if campaign is None:
         raise AdSpendDenied("campaign not found")
 
+    if campaign.external_campaign_id:
+        raise AdSpendDenied("linked campaigns require an approved action")
     delta, _requires = await guard_activation(campaign)
     budget = campaign.daily_budget_usd or Decimal("0")
     fn = apply_fn or _noop_apply
@@ -303,6 +331,9 @@ async def execute_approved_activation(
     # Re-guard at execution time; a hard deny aborts and leaves the approval
     # 'approved' so it can be retried once the blocker clears.
     delta, _requires = await guard_activation(campaign)
+
+    if campaign.external_campaign_id or "meta_target" in approval.payload:
+        return await _remote(approval, campaign)
 
     result = await execute_activation(
         user_id=user_id,

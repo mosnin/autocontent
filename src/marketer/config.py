@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -156,6 +156,9 @@ class Settings(BaseSettings):
     # no Inngest workflows, no spend-affecting actions. Off by default so the
     # feature can ship dark and be enabled per-deploy once keys are set.
     ads_enabled: bool = False
+    meta_bindings: dict[str, SecretStr] = Field(default_factory=dict)
+    meta_writes_enabled: bool = False
+    meta_growth_enabled: bool = False
     # Spend-affecting actions whose dollar delta meets/exceeds this threshold
     # require explicit human approval before the safe-execute layer runs them.
     ads_approval_threshold_usd: float = 50.0

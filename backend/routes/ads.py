@@ -18,12 +18,13 @@ from pydantic import BaseModel, Field
 from marketer.config import settings
 from marketer.repos import ad_actions, ad_approvals
 from marketer.repos import ads as ads_repo
-from marketer.services import ad_connections
+from marketer.services import ad_connections, meta_receipts
 from marketer.services.ad_actions_exec import (
     AdSpendDenied,
     execute_activation,
     execute_approved_activation,
     execute_approved_budget_change,
+    execute_approved_pause,
     guard_activation,
     propose_budget_change,
 )
@@ -239,6 +240,21 @@ async def change_status(
     if not decision.allowed:
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, decision.reason)
 
+    if camp.external_campaign_id and body.status != "active":
+        if body.status != "paused" or camp.status != "active":
+            raise HTTPException(409, "Only an active linked campaign can be paused here")
+        approval = await ad_approvals.create(
+            user_id=ctx.user_id, action="campaign.paused", ad_account_id=camp.ad_account_id,
+            campaign_id=camp.id, payload=meta_receipts.snapshot(camp),
+            summary=f"Pause linked campaign {camp.name}", requested_by="user",
+        )
+        await ad_actions.record(
+            user_id=ctx.user_id, actor="user", actor_email=ctx.email or "",
+            action="campaign.pause.approval_requested", target_type="ad_campaign",
+            target_id=str(campaign_id), after={"approval_id": str(approval.id)},
+        )
+        return {"status": "pending_approval", "approval_id": str(approval.id)}
+
     if body.status == "active":
         try:
             delta, requires_approval = await guard_activation(camp)
@@ -251,7 +267,7 @@ async def change_status(
                         f"${camp.daily_budget_usd or Decimal('0')}",
                 dollar_delta_usd=delta, ad_account_id=camp.ad_account_id,
                 campaign_id=camp.id,
-                payload={"revenue_proof": await proof_for_ad_campaign(ctx.user_id, camp.id)},
+                payload={**meta_receipts.snapshot(camp), "revenue_proof": await proof_for_ad_campaign(ctx.user_id, camp.id)},
                 requested_by="user",
             )
             await ad_actions.record(
@@ -342,6 +358,7 @@ async def decide_approval(
         execute = (
             execute_approved_activation
             if decided.action == "campaign.activate"
+            else execute_approved_pause if decided.action == "campaign.paused"
             else execute_approved_budget_change
         )
         try:
