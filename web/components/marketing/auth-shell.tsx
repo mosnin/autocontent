@@ -1,4 +1,6 @@
-import { Logo } from "@/components/marketing/nav/logo";
+import Link from "next/link";
+import { BrandMark } from "@/components/brand-logo";
+import "./account.css";
 import { SkipToContent } from "@/components/marketing/skip-to-content";
 import { ThemeSwitch } from "@/components/marketing/theme-switch";
 import type { ReactNode } from "react";
@@ -10,14 +12,13 @@ export function AuthShell({ children }: { children: ReactNode }) {
     <div className="marketing-site flex min-h-screen flex-col">
       <IntroDone />
       <SkipToContent />
-      <header className="flex h-20 items-center px-5 sm:px-8">
-        <Logo />
-      </header>
-      <main
-        id="main-content"
-        className="flex flex-1 items-center justify-center px-4 pb-20"
-      >
-        {children}
+      <main id="main-content" className="ad-account">
+        <section className="ad-panel" aria-label="Marketer account">
+          <Link href="/" className="ad-mark" aria-label="Marketer home">
+            <BrandMark priority className="w-8 dark:invert" />
+          </Link>
+          {children}
+        </section>
       </main>
       <ThemeSwitch />
     </div>

@@ -4,7 +4,7 @@
   "id": "marketer",
   "name": "Marketer",
   "description": "Autonomous marketing for AI agents: short-form video, SEO articles and paid ads, ideated, produced, published and learned from.",
-  "homepage": "https://marketer.sh",
+  "homepage": "https://www.marketer.sh",
   "publisher": {
     "name": "Admetos",
     "url": "https://admetos.org",
@@ -12,12 +12,12 @@
   },
   "auth": {
     "redirectUris": [
-      "https://marketer.sh/api/auth/admetos/callback"
+      "https://www.marketer.sh/api/auth/admetos/callback"
     ],
     "postLogoutRedirectUris": [
-      "https://marketer.sh/"
+      "https://www.marketer.sh/"
     ],
-    "backchannelLogoutUri": "https://marketer.sh/api/auth/admetos/backchannel-logout",
+    "backchannelLogoutUri": "https://www.marketer.sh/api/auth/admetos/backchannel-logout",
     "scopes": [
       "openid",
       "profile",
@@ -59,44 +59,44 @@
     "subscribes": [
       {
         "filter": "com.admetos.scalar.deal.won",
-        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+        "endpoint": "https://www.marketer.sh/api/v1/revenue/sources/scalar/events"
       },
       {
         "filter": "com.admetos.scalar.deal.lost",
-        "endpoint": "https://marketer.sh/api/v1/revenue/sources/scalar/events"
+        "endpoint": "https://www.marketer.sh/api/v1/revenue/sources/scalar/events"
       },
       {
         "filter": "com.admetos.accounts.member.*",
-        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+        "endpoint": "https://www.marketer.sh/api/v1/admetos/events"
       },
       {
         "filter": "com.admetos.accounts.person.*",
-        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+        "endpoint": "https://www.marketer.sh/api/v1/admetos/events"
       },
       {
         "filter": "com.admetos.accounts.installation.removed",
-        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+        "endpoint": "https://www.marketer.sh/api/v1/admetos/events"
       },
       {
         "filter": "com.admetos.accounts.organization.deleted",
-        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+        "endpoint": "https://www.marketer.sh/api/v1/admetos/events"
       },
       {
         "filter": "com.admetos.accounts.agent.revoked",
-        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+        "endpoint": "https://www.marketer.sh/api/v1/admetos/events"
       },
       {
         "filter": "com.admetos.govern.agent.status_changed",
-        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+        "endpoint": "https://www.marketer.sh/api/v1/admetos/events"
       },
       {
         "filter": "com.admetos.govern.agent.deleted",
-        "endpoint": "https://marketer.sh/api/v1/admetos/events"
+        "endpoint": "https://www.marketer.sh/api/v1/admetos/events"
       }
     ]
   },
   "mcp": {
-    "url": "https://marketer.sh/api/mcp",
+    "url": "https://www.marketer.sh/api/mcp",
     "tools": [
       {
         "name": "ads_overview",
@@ -487,31 +487,31 @@
     {
       "kind": "campaign",
       "is": "work",
-      "url": "https://marketer.sh/campaigns/{id}",
+      "url": "https://www.marketer.sh/campaigns/{id}",
       "description": "A marketing push: video, articles and ads run together over a window and a budget."
     },
     {
       "kind": "ad_campaign",
       "is": "work",
-      "url": "https://marketer.sh/ads/campaigns/{id}",
+      "url": "https://www.marketer.sh/ads/campaigns/{id}",
       "description": "A paid campaign on an ad platform, governed by its spend guard."
     },
     {
       "kind": "article",
       "is": "document",
-      "url": "https://marketer.sh/articles/{id}",
+      "url": "https://www.marketer.sh/articles/{id}",
       "description": "An SEO article, from draft to published."
     },
     {
       "kind": "video",
       "is": "file",
-      "url": "https://marketer.sh/queue/{id}",
+      "url": "https://www.marketer.sh/queue/{id}",
       "description": "A short-form video, from script to posted."
     },
     {
       "kind": "asset",
       "is": "file",
-      "url": "https://marketer.sh/campaigns/assets/{id}",
+      "url": "https://www.marketer.sh/campaigns/assets/{id}",
       "description": "An image, video, voice or piece of copy made in the Studio, with its prompt, model and cost."
     }
   ],

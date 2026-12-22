@@ -1,0 +1,29 @@
+.ad-account{
+  display:grid;place-items:center;min-height:100svh;width:100%;padding:24px 16px;
+  font:15px/1.5 system-ui,-apple-system,sans-serif;background:#f5f6f8;color:#17191d;
+  --ad-surface:#fff;--ad-muted:#626874;--ad-rule:rgb(26 33 43 / .12);--ad-action:#18191b;--ad-label:#fff;
+}
+.ad-account .ad-panel{box-sizing:border-box;width:min(100%,476px);min-width:0;margin:auto;padding:44px 46px 40px;border-radius:26px;background:var(--ad-surface);border:1px solid var(--ad-rule);box-shadow:0 4px 22px rgb(0 0 0 / .03)}
+.ad-account .ad-mark{display:flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0 0 34px;color:inherit}
+.ad-account h1{font-size:30px;letter-spacing:-.043em;line-height:1.13;font-weight:580;margin:0;text-wrap:balance}
+.ad-account h1+p{font-size:15px;color:var(--ad-muted);margin:10px 0 28px}
+.ad-account input:not([type=hidden],[type=checkbox],[type=radio]){font-size:16px;min-height:48px;border:1px solid var(--ad-rule);border-radius:12px}
+.ad-account button[type=submit]{min-height:46px;border-radius:999px}
+.ad-account button[type=submit]:only-child:not([data-variant=outline]):not([data-variant=ghost]){background:var(--ad-action);color:var(--ad-label)}
+.ad-account :focus-visible{outline:3px solid #507ac9;outline-offset:3px}
+.dark .ad-account,[data-theme=dark] .ad-account{background:#101113;color:#f3f3f3;--ad-surface:#1b1c1f;--ad-muted:#b7bac4;--ad-rule:rgb(255 255 255 / .14);--ad-action:#f3f3f3;--ad-label:#18191b}
+@media(max-width:540px){
+ .ad-account,.dark .ad-account,[data-theme=dark] .ad-account{align-items:start;padding:0;background:var(--ad-surface)}
+ .ad-account .ad-panel{max-width:446px;margin:0 auto;border:0;box-shadow:none;border-radius:0;padding:clamp(32px,9svh,82px) clamp(10px,calc((100vw - 302px)/2),30px) 40px}
+}
+@media(prefers-reduced-motion:reduce){.ad-account *{animation:none!important;transition:none!important}}
+.ad-account,.ad-account *{box-sizing:border-box}
+.ad-account .ad-mark :is(img,svg){display:block;width:30px;height:30px;object-fit:contain}
+.ad-account .ad-panel>footer{margin-top:30px;font-size:13px;color:var(--ad-muted)}
+.ad-account .ad-panel>footer a{text-decoration:underline;text-underline-offset:3px}
+.ad-account .cl-rootBox,.ad-account .cl-cardBox,.ad-account .cl-card{min-width:0;width:100%;box-shadow:none;border:0;background:transparent}
+.ad-account .cl-card{padding-inline:0}
+.ad-account .cl-logoBox{display:none}
+.ad-account[data-anchor=top]{align-items:start;padding-top:9svh}
+.ad-account[data-anchor=top] .ad-panel{margin-top:0}
+@media(max-width:540px){.ad-account[data-anchor=top]{padding-top:0}}

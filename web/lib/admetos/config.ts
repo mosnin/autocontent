@@ -51,7 +51,7 @@ export function appAudience(appId: string = ADMETOS_APP_ID): string {
 
 /** Canonical public origin; same variable the sitemap uses. */
 export function appOrigin(source: EnvSource = process.env): string {
-  return (source.NEXT_PUBLIC_SITE_URL || "https://marketer.sh").trim().replace(/\/+$/, "");
+  return (source.NEXT_PUBLIC_SITE_URL || "https://www.marketer.sh").trim().replace(/\/+$/, "");
 }
 
 export function admetosConfig(source: EnvSource = process.env): AdmetosConfig | null {
