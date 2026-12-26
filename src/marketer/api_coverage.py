@@ -352,6 +352,9 @@ COVERAGE_MANIFEST: dict[RouteKey, Coverage] = {
     ("POST", "/api/v1/failures/replay/{kind}/{item_id}"): Coverage(
         "replay_failure", "replay_failure"
     ),
+    ("GET", "/api/v1/revenue/variants"): Coverage("list_creative_versions", "list_creative_versions"),
+    ("GET", "/api/v1/revenue/opportunities/{campaign_id}"): Coverage("campaign_opportunities", "campaign_opportunities"),
+    ("GET", "/api/v1/revenue/experiments/{campaign_id}"): Coverage("campaign_retest", "campaign_retest"),
     # ---- revenue: the revenue-proof product (all routes covered) ----------
     ("GET", "/api/v1/revenue/overview"): Coverage("revenue_overview", "revenue_overview"),
     ("GET", "/api/v1/revenue/sources"): Coverage("list_revenue_sources", "list_revenue_sources"),
@@ -420,6 +423,9 @@ _MCP_ALIASES = frozenset({"get_generation_asset"})
 # reads as a per-feature-area worklist.
 
 KNOWN_GAPS: dict[RouteKey, str] = {
+    ("POST", "/api/v1/revenue/variants"): "Human review binds a particular creative fingerprint.",
+    ("POST", "/api/v1/revenue/experiments/{campaign_id}"): "A person registers the prospective comparison.",
+    ("POST", "/api/v1/revenue/claims/{campaign_id}/{incident}/review"): "Only a person can retire a verified hold.",
     # ---- users: no SDK/MCP coverage at all ----------------------------------
     ("GET", "/api/v1/users/me"): "no SDK/MCP coverage yet",
     ("PATCH", "/api/v1/users/me"): "no SDK/MCP coverage yet",

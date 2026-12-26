@@ -7,7 +7,7 @@ only rows that change are the user's policy and a conversion's approval.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -140,8 +140,8 @@ def _json(d: dict, *keys: str) -> dict:
 # ------------------------------------------------------------------ policy
 
 
-async def get_policy(user_id: str) -> RevenuePolicy:
-    pool = await get_pool()
+async def get_policy(user_id: str, *, connection=None) -> RevenuePolicy:
+    pool = connection if connection is not None else await get_pool()
     row = await pool.fetchrow("select * from revenue_policies where user_id = $1", user_id)
     if row is None:
         return RevenuePolicy()
@@ -218,7 +218,7 @@ async def consent_in_force(user_id: str, subject: str, purpose: str, at: datetim
         select id, subject, purpose, state, policy_version, captured_at
         from revenue_consents
         where user_id = $1 and subject = $2 and purpose = $3 and captured_at <= $4
-        order by captured_at desc, id desc limit 1
+        order by captured_at desc, (state <> 'granted') desc, id desc limit 1
         """,
         user_id, subject, purpose, at,
     )
@@ -320,16 +320,26 @@ async def list_outcomes(user_id: str, *, limit: int = 200) -> list[OutcomeRow]:
     pool = await get_pool()
     rows = await pool.fetch(
         """
-        select distinct on (source, source_ref)
-            id, source, event_id, source_ref, subject, state, value_minor, currency,
-            closed_at, observed_at, evidence_level, created_at, not_creditable_reason, title
-        from revenue_outcomes where user_id = $1
-        order by source, source_ref, observed_at desc, id desc
+        with ranked as (
+            select *,
+                row_number() over (partition by source, source_ref order by observed_at desc, id desc) as rn,
+                source = 'scalar' and count(*) over (
+                    partition by source, source_ref, observed_at) > 1 as conflicted
+            from revenue_outcomes where user_id = $1
+        )
+        select id, source, event_id, source_ref, subject,
+            case when conflicted then 'open' else state end as state,
+            case when not conflicted then value_minor end as value_minor,
+            case when not conflicted then currency end as currency,
+            case when not conflicted then closed_at end as closed_at,
+            observed_at, evidence_level, created_at,
+            case when conflicted then 'conflicting_revision' else not_creditable_reason end as not_creditable_reason,
+            title
+        from ranked where rn = 1 order by observed_at desc, id desc limit $2
         """,
-        user_id,
+        user_id, limit,
     )
-    out = sorted((OutcomeRow(**dict(r)) for r in rows), key=lambda o: o.observed_at, reverse=True)
-    return out[:limit]
+    return [OutcomeRow(**dict(r)) for r in rows]
 
 
 async def get_outcome(outcome_id: UUID, *, user_id: str) -> OutcomeRow | None:
@@ -348,21 +358,54 @@ async def get_outcome(outcome_id: UUID, *, user_id: str) -> OutcomeRow | None:
 # --------------------------------------------------- ledgers for the engine
 
 
-async def load_ledgers(user_id: str) -> tuple[list[Touch], list[Outcome], list[Consent], bool]:
+async def load_ledgers(user_id: str, *, as_of: datetime | None = None) -> tuple[list[Touch], list[Outcome], list[Consent], bool]:
     """Everything one run reads, as engine records. The bool is True when a
     ledger hit MAX_LEDGER_ROWS (the run then refuses rather than lies)."""
     pool = await get_pool()
     limit = MAX_LEDGER_ROWS + 1
     t_rows = await pool.fetch(
         "select id, subject, campaign_urn, channel, occurred_at from revenue_touches "
-        "where user_id = $1 order by occurred_at desc limit $2", user_id, limit)
+        "where user_id = $1 and ($3::timestamptz is null or (created_at <= $3 and occurred_at <= $3)) "
+        "order by occurred_at desc limit $2", user_id, limit, as_of)
     o_rows = await pool.fetch(
         "select id, source, source_ref, subject, state, value_minor, currency, closed_at, "
         "observed_at, evidence_level, not_creditable_reason from revenue_outcomes where user_id = $1 "
-        "order by observed_at desc limit $2", user_id, limit)
+        "and ($3::timestamptz is null or (created_at <= $3 and observed_at <= $3)) "
+        "order by observed_at desc limit $2", user_id, limit, as_of)
     c_rows = await pool.fetch(
         "select id, subject, purpose, state, policy_version, captured_at from revenue_consents "
-        "where user_id = $1 order by captured_at desc limit $2", user_id, limit)
+        "where user_id = $1 and ($3::timestamptz is null or (created_at <= $3 and captured_at <= $3)) "
+        "order by captured_at desc limit $2", user_id, limit, as_of)
+    return _ledger_records(t_rows, o_rows, c_rows)
+
+
+async def creative_ledgers(conn, user_id: str, *, subjects: set[str], deals: set[str], now: datetime):
+    """All competing touches for cohort buyers, all revisions for their exact linked deals.
+
+    Read in the caller's snapshot. Filter deals by reference before reducing revisions.
+    A correction that changes a contact must suppress the old credit too.
+    """
+    limit = MAX_LEDGER_ROWS + 1
+    people = json.dumps(sorted(subjects))
+    touches = await conn.fetch(
+        """select id,subject,campaign_urn,channel,occurred_at from revenue_touches
+           where user_id=$1 and subject in (select jsonb_array_elements_text($2::jsonb))
+             and occurred_at <= $3 limit $4""", user_id, people, now, limit)
+    outcomes = await conn.fetch(
+        """select id,source,source_ref,subject,state,value_minor,currency,closed_at,
+                  observed_at,evidence_level,not_creditable_reason from revenue_outcomes
+           where user_id=$1 and source='scalar'
+             and source_ref in (select jsonb_array_elements_text($2::jsonb))
+             and observed_at <= $3 limit $4""", user_id, json.dumps(sorted(deals)), now, limit)
+    consents = await conn.fetch(
+        """select id,subject,purpose,state,policy_version,captured_at from revenue_consents
+           where user_id=$1 and purpose='attribution'
+             and subject in (select jsonb_array_elements_text($2::jsonb))
+             and captured_at <= $3 limit $4""", user_id, people, now, limit)
+    return _ledger_records(touches, outcomes, consents)
+
+
+def _ledger_records(t_rows, o_rows, c_rows) -> tuple[list[Touch], list[Outcome], list[Consent], bool]:
     truncated = any(len(x) > MAX_LEDGER_ROWS for x in (t_rows, o_rows, c_rows))
     touches = [Touch(id=str(r["id"]), subject=r["subject"], campaign_urn=r["campaign_urn"],
                      channel=r["channel"], occurred_at=r["occurred_at"]) for r in t_rows]
@@ -440,7 +483,7 @@ async def get_run(run_id: UUID, *, user_id: str) -> RunRow | None:
 async def latest_run(user_id: str) -> RunRow | None:
     pool = await get_pool()
     row = await pool.fetchrow(
-        "select * from revenue_runs where user_id = $1 order by created_at desc limit 1", user_id)
+        "select * from revenue_runs where user_id = $1 order by as_of desc, created_at desc limit 1", user_id)
     if row is None:
         return None
     d = _summary(_json(dict(row), "result"))
@@ -464,6 +507,14 @@ async def upsert_conversion(
     """One decision per idempotency key. Re-evaluating refreshes a blocked or
     preview decision; an approved one is never reopened by re-evaluation."""
     pool = await get_pool()
+    # Reuse any decision created before keys included the exact revision.
+    existing = await pool.fetchval(
+        """select idempotency_key from revenue_conversions
+           where user_id = $1 and outcome_id = $2 and destination = $3
+           order by created_at asc limit 1""",
+        user_id, outcome_id, destination,
+    )
+    idempotency_key = existing or idempotency_key
     row = await pool.fetchrow(
         """
         insert into revenue_conversions (user_id, outcome_id, run_id, destination, state,
@@ -518,6 +569,14 @@ async def approve_conversion(conversion_id: UUID, *, user_id: str, approved_by: 
         update revenue_conversions
         set state = 'approved', approved_by = $3, approved_at = now(), updated_at = now()
         where id = $1 and user_id = $2 and state = 'preview'
+          and exists (
+              select 1 from revenue_outcomes o
+              where o.user_id = $2 and o.id = revenue_conversions.outcome_id and o.state = 'won'
+              and not exists (
+                  select 1 from revenue_outcomes newer
+                  where newer.user_id = o.user_id and newer.source = o.source
+                    and newer.source_ref = o.source_ref and newer.id <> o.id
+                    and newer.observed_at >= o.observed_at))
         returning *
         """,
         conversion_id, user_id, approved_by,
@@ -631,10 +690,36 @@ async def campaign_names(user_id: str, urns: list[str]) -> dict[str, str]:
     return names
 
 
-async def campaign_spend_minor(user_id: str, urn: str, *, days: int) -> int | None:
-    """What Marketer knows was spent on a campaign over `days`, in USD cents:
-    ad platform spend for an ad campaign, content-generation spend for the
-    rest. None when the campaign is not one of the caller's."""
+async def outcome_is_current(user_id: str, outcome: OutcomeRow) -> bool:
+    """A later or conflicting report invalidates evidence for this exact row."""
+    pool = await get_pool()
+    return bool(await pool.fetchval(
+        """select not exists (
+              select 1 from revenue_outcomes
+              where user_id = $1 and source = $2 and source_ref = $3
+                and observed_at >= $4 and id <> $5)""",
+        user_id, outcome.source, outcome.source_ref, outcome.observed_at, outcome.id,
+    ))
+
+
+async def evidence_changed(user_id: str, cutoff: datetime) -> bool:
+    """Late reports and attribution permission changes require fresh proof."""
+    pool = await get_pool()
+    return bool(await pool.fetchval(
+        """select exists (select 1 from revenue_outcomes where user_id = $1
+                            and (created_at > $2 or observed_at > $2))
+            or exists (select 1 from revenue_touches where user_id = $1
+                            and (created_at > $2 or occurred_at > $2))
+            or exists (select 1 from revenue_consents where user_id = $1
+                            and purpose = 'attribution' and (created_at > $2 or captured_at > $2))""",
+        user_id, cutoff,
+    ))
+
+
+async def campaign_spend_minor(user_id: str, urn: str, *, days: int, as_of: datetime | None = None) -> int | None:
+    """Spend over completed UTC days at the same cutoff as the proof."""
+    from ..revenue.engine import reporting_period
+
     p = parse_urn(urn)
     if p is None or p.app != "marketer":
         return None
@@ -644,31 +729,31 @@ async def campaign_spend_minor(user_id: str, urn: str, *, days: int) -> int | No
         return None
     if not await campaign_owned(user_id, urn):
         return None
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since, until = reporting_period(as_of or datetime.now(UTC), days)
     pool = await get_pool()
     if p.kind == "ad_campaign":
         total = await pool.fetchval(
             "select coalesce(sum(spend_usd), 0) from ad_metrics_daily "
-            "where user_id = $1 and campaign_id = $2 and date >= $3::date",
-            user_id, local, since.date(),
+            "where user_id = $1 and campaign_id = $2 and date >= $3::date and date < $4::date",
+            user_id, local, since.date(), until.date(),
         )
     elif p.kind == "campaign":
         total = await pool.fetchval(
             """
             select coalesce(sum(sl.cost_usd), 0) from spend_ledger sl
             left join jobs j on j.id = sl.job_id
-            where sl.user_id = $1 and j.campaign_id = $2 and sl.created_at >= $3
+            where sl.user_id = $1 and j.campaign_id = $2 and sl.created_at >= $3 and sl.created_at < $4
             """,
-            user_id, local, since,
+            user_id, local, since, until,
         )
     elif p.kind == "video":
         total = await pool.fetchval(
             "select coalesce(sum(cost_usd), 0) from spend_ledger "
-            "where user_id = $1 and job_id = $2 and created_at >= $3",
-            user_id, local, since,
+            "where user_id = $1 and job_id = $2 and created_at >= $3 and created_at < $4",
+            user_id, local, since, until,
         )
     else:
         # Article spend is metered per niche, not per article; there is no
         # honest per-article figure to report.
         return None
-    return int((Decimal(total) * 100).quantize(Decimal("1")))
+    return int((Decimal(total) * 100).quantize(Decimal(1)))

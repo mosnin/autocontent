@@ -41,7 +41,7 @@ def test_every_registered_tool_is_declared_in_the_manifest():
 
 def test_manifest_tools_are_the_policy_table():
     assert _manifest_tools() == mcp_policy.manifest_tools()
-    assert json.loads(MANIFEST.read_text())["mcp"]["url"] == "https://marketer.sh/api/mcp"
+    assert json.loads(MANIFEST.read_text())["mcp"]["url"] == "https://www.marketer.sh/api/mcp"
 
 
 def test_an_undeclared_tool_cannot_be_registered():

@@ -4,6 +4,7 @@
 // arrive. It never shows sample data.
 
 import { DashHeading, DashPanel } from "@/components/hub/dashboard-kit";
+import { Opportunities } from "@/components/revenue/opportunities";
 import { RunAttributionButton } from "@/components/revenue/actions";
 import { Cell, DataTable, EmptyCard, ProofBadge, RecordLink, Row, TextLink, ToneBadge, when } from "@/components/revenue/kit";
 import { api } from "@/lib/api";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RevenuePage() {
   const ov = await api<RevenueOverview>("/api/v1/revenue/overview");
-  const run = ov.latest_run;
+  const run = ov.needs_refresh ? null : ov.latest_run;
   const hasLedger = ov.counts.touches > 0 || ov.counts.deals > 0;
 
   return (
@@ -33,6 +34,7 @@ export default async function RevenuePage() {
       >
         Revenue
       </DashHeading>
+      <Opportunities />
 
       <DashPanel
         delay={0.1}
@@ -51,6 +53,10 @@ export default async function RevenuePage() {
               <TextLink href="/revenue/policy">Policy and sources</TextLink>, or
               report deals through the API, the CLI or your agent over MCP.
             </p>
+          </EmptyCard>
+        ) : ov.needs_refresh ? (
+          <EmptyCard title="Refresh attribution">
+            <p>Deals, permissions or attribution settings have changed. Run attribution to update the figures.</p>
           </EmptyCard>
         ) : !run ? (
           <EmptyCard title="Not attributed yet">

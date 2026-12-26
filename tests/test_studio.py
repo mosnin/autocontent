@@ -290,7 +290,7 @@ def test_studio_asset_card_carries_no_prompt_or_copy():
 
 def test_manifest_declares_the_asset_object():
     objects = {o["kind"]: o for o in json.loads(MANIFEST.read_text())["objects"]}
-    assert objects["asset"]["url"] == "https://marketer.sh/campaigns/assets/{id}"
+    assert objects["asset"]["url"] == "https://www.marketer.sh/campaigns/assets/{id}"
     assert objects["campaign"]["is"] == "work"
     page = ROOT / "web" / "app" / "(app)" / "campaigns" / "assets" / "[id]" / "page.tsx"
     assert page.is_file()

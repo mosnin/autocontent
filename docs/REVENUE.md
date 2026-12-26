@@ -20,8 +20,8 @@ policy.
 
 ## Objects
 
-All tables are user-scoped, in migrations `0043_revenue.sql` and
-`0044_admetos_bus.sql`.
+The user-scoped tables come from `0043_revenue.sql`, `0044_admetos_bus.sql`,
+`0052_opportunity_attribution.sql` and `0053_retests.sql`.
 
 | Table | What a row is | Mutability |
 |---|---|---|
@@ -89,11 +89,38 @@ available, recorded as `api_reported`.
 
 ### `scalar`
 
-Scalar owns deals and publishes `com.admetos.scalar.deal.won` and
-`com.admetos.scalar.deal.lost` on the Admetos event bus when a pipeline
-entry moves into Won or Lost (Scalar `src/lib/admetos/objects.ts`,
-`dealEventData`). Marketer consumes exactly that shape at
-`POST /api/v1/revenue/sources/scalar/events`.
+Scalar owns contacts, deal history and qualification decisions. Marketer
+owns campaign variants, spend and attribution. Admetos carries six signed
+events to `POST /api/v1/revenue/sources/scalar/events`. All six types begin
+with `com.admetos.scalar.`.
+
+| Event suffix | Ledger action |
+|---|---|
+| `deal.won` | Record a closed win with the reported value and currency. |
+| `deal.lost` | Retain the outcome and exclude it from booked revenue. |
+| `deal.corrected` | Apply the newer observation at the original close date. Holds without a known close date earn no credit. |
+| `deal.reopened` | Return to open state and withdraw previously booked credit. |
+| `response.attributed` | Record a single campaign touch for a valid creative reference and an explicit attribution grant. |
+| `opportunity.reviewed` | Bind a response to one deal. The highest valid review revision controls qualification. |
+
+**Ordering and permission.** A review may arrive before the form. Both carry
+the same receipt. The reference must already have been issued in that org
+when the form was completed. Marketer rejects conflicting bindings and
+excludes withdrawn permission. Attribution never grants outreach or feedback
+permission. An agent can inspect `list_creative_versions`,
+`campaign_opportunities` and `campaign_retest`. A person issues a reference
+for a specific campaign, creative and fingerprint. An edited creative needs
+a new reference. Reports compare mature cohorts and require complete spend
+coverage before quoting a cost per qualified opportunity.
+
+**Release check.** Apply the two additional migrations before enabling the
+new receiver. Register the updated manifest and refresh installation grants
+before creating subscriptions. Set the public origin to
+`https://www.marketer.sh`. Verify a single active account maps to each
+receiving organization. Test in a disposable environment with the lab
+described in Scalar's `scripts/admetos-lab/README.md`. The optional second
+checkout exercises this receiver with the original signed bytes, reversed
+arrival and a second copy of each delivery.
 
 **Subscribing.** The bus delivers only to subscriptions an app made through
 its API, per org. `marketer.admetos_bus.ensure_subscriptions(org)` gets a
@@ -120,7 +147,7 @@ sign-in) continues the trace its own `traceparent` names
 **Verifying.** Header
 `admetos-signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>." + body)>`
 (Admetos `docs/specs/events.md`), accepted for five minutes, against the
-secrets of the delivering org's own subscriptions only. Bus not configured:
+key for the exact event type and delivering org. Bus not configured:
 503. Missing, malformed, stale or wrong signature: 401. Over 128 KiB: 413.
 `source` must be `adm://scalar` and the card state must agree with the type
 (`done` for won, `canceled` for lost), or 422.
@@ -131,7 +158,7 @@ any other org is acknowledged (`202`, `accepted: false`) and dropped, so the
 bus does not retry it into a dead letter. Redeliveries are no-ops (deduped
 on the envelope `id`).
 
-What Marketer reads from each event:
+Marketer reads these fields from deal events.
 
 | Envelope | Marketer |
 |---|---|
@@ -140,7 +167,8 @@ What Marketer reads from each event:
 | `data.links[]` with `rel: about`, `is: person` | `subject` (the contact URN) |
 | `data.amount` (integer minor units), `data.currency` | `value_minor`, `currency` |
 | `data.object.title` | `title`, for display only |
-| `time` (when the stage changed) | `closed_at` and `observed_at` |
+| `time` and `data.revision` | `observed_at` identifies the logical revision, in integer epoch milliseconds |
+| `data.closedAt` | `closed_at` remains fixed when a value changes. A reopened deal has no close time. |
 
 **Money.** Scalar's `amount` is in the minor units of its currency (ISO
 4217 exponent). Marketer counts hundredths, so the amount is scaled by the

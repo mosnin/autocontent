@@ -13,6 +13,7 @@ import * as React from "react";
 import useSWR from "swr";
 import { toast } from "sonner";
 
+import { BudgetEvidenceDetails } from "@/components/revenue/budget-evidence";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -137,6 +138,9 @@ export function ApprovalsClient({
                         >
                           {campaignNames[a.campaign_id] ?? "View campaign"}
                         </Link>
+                      )}
+                      {a.action === "budget.change" && a.campaign_id && (
+                        <BudgetEvidenceDetails campaignId={a.campaign_id} />
                       )}
                     </TableCell>
                     <TableCell className="py-3 text-sm text-muted-foreground whitespace-nowrap">
