@@ -1,5 +1,7 @@
 # Deploy runbook
 
+For a managed Admetos organization, use the [Admetos and Orbit release checklist](ORBIT-UPGRADE.md) for sign-in, database rehearsal, API and web configuration, verification and recovery. Use the same private Marketer registration on both surfaces and set `ADMETOS_REQUIRED=true`. The Clerk-specific steps below apply to legacy deployments.
+
 Order matters: Modal and Vercel each need a value the other produces, so
 the backend goes up first, then the web app, then the backend is updated
 with the web app's domain.
@@ -18,7 +20,8 @@ https://<your-modal-workspace>--marketer-sh-api.modal.run
 | Service | What you need from it |
 |---|---|
 | Neon | Postgres **pooled** connection string, and the **direct** one |
-| Clerk | publishable key, secret key, JWKS URL, issuer |
+| Admetos | Registered Marketer application, HTTPS issuer, confidential client ID and secret |
+| Clerk (legacy only) | publishable key, secret key, JWKS URL, issuer |
 | OpenAI | API key |
 | xAI | API key (the default video backend) |
 | Modal | account, for `modal token set` |
@@ -114,6 +117,8 @@ seven, and a missing one fails the deploy.
 
 ## Step 4 — run migrations, then deploy the backend
 
+Before upgrading an existing installation, verify the backup and inspect the migration identifiers with `modal run modal_app.py::orbit_readiness`. Follow [the upgrade procedure](ORBIT-UPGRADE.md) for any differences.
+
 Migrations run on Modal, so no local database access is needed. This
 order is required — schema before code:
 
@@ -136,7 +141,7 @@ curl https://<workspace>--marketer-sh-api.modal.run/healthz
 
 Import the repo. **Set the root directory to `web/`.**
 
-Environment variables (Production and Preview both):
+Configure Production and Preview separately. Use separate registrations for separate origins. The following example is for the legacy sign-in mode.
 
 ```
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = pk_...
@@ -147,7 +152,7 @@ NEXT_PUBLIC_API_BASE_URL          = https://<workspace>--marketer-sh-api.modal.r
 NEXT_PUBLIC_SITE_URL              = https://<your-domain>
 ```
 
-No `MARKETER_*` variable belongs here. Deploy, then copy the domain.
+Vercel can use the server-only `MARKETER_API_BASE_URL` instead of the public API variable. Set one HTTPS API origin and build again when it changes. Keep all database and provider settings in Modal. Deploy, then copy the domain.
 
 ---
 
@@ -192,7 +197,7 @@ Do **not** set `MARKETER_BILLING_ENABLED=true` or `MARKETER_ADS_ENABLED=true`
 until this rehearsal is green on the production deploy. Extra suite flags
 (`MARKETER_UGC_ENABLED`, `MARKETER_AD_CREATIVE_ENABLED`, …) stay false.
 
-1. One operator Clerk account.
+1. One operator account with the configured identity provider.
 2. Onboarding: create a niche → `/onboarding/next` → add a $5 pack →
    connect TikTok or Reels via Ayrshare.
 3. Generate one video. It must park at `awaiting_approval`.
