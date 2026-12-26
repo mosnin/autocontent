@@ -1,20 +1,20 @@
 # Environment variables
 
-Environment lives in **five** places, and they do not overlap. A key set
-in one is not visible to the others — which is the single most common way
-this stack half-works.
+There are five independent settings surfaces. A key in one does not automatically reach another. Configure managed sign-in consistently on both the API and web app. Follow the [Admetos release procedure](ORBIT-UPGRADE.md) before upgrading an existing deployment.
 
-| # | Surface | Where it is set | Count |
+| # | Surface | Where it is set | Scope |
 |---|---|---|---|
-| 1 | FastAPI backend | `.env` / Modal secrets | 100 settings, `MARKETER_` prefix |
-| 2 | Next.js web app | `web/.env.local` / Vercel | 4 |
+| 1 | FastAPI backend | `.env` / Modal secrets | `MARKETER_` settings and unprefixed Admetos fields |
+| 2 | Next.js web app | `web/.env.local` / Vercel | Web origin, API origin and sign-in |
 | 3 | SDK / CLI / MCP client | the caller's shell | 2 |
-| 4 | Modal deployment | `modal secret create` | 5 named secrets |
+| 4 | Modal deployment | `modal secret create` | 7 named secrets |
 | 5 | Tests / CI | GitHub Actions | 4 |
 
 ---
 
 ## 1. Minimum to boot
+
+For managed sign-in, set `ADMETOS_REQUIRED=true`, `ADMETOS_ISSUER`, `ADMETOS_CLIENT_ID` and `ADMETOS_CLIENT_SECRET` on both the API and web services. In Modal, use `marketer-extra`. The web service reads them as private build and runtime variables. The database, provider and origin settings still apply. Clerk keys are only used in legacy sign-in mode.
 
 Every setting in `config.py` has a default and nothing raises at import,
 so the app **starts with nothing set** and features fail closed instead.
@@ -108,20 +108,21 @@ Composio as before.
 
 ---
 
-## 3. Web app — 4
+## 3. Web app
 
 Set in `web/.env.local` locally, or the Vercel project env.
 
 | Variable | Read by | Notes |
 |---|---|---|
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `@clerk/nextjs` | Needed at **build** time, not just runtime |
-| `CLERK_SECRET_KEY` | `middleware.ts` | Without it every protected route 500s |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `@clerk/nextjs` | Legacy sign-in requires this at build time |
+| `CLERK_SECRET_KEY` | `middleware.ts` | Required for legacy sign-in |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` | `middleware.ts` / Clerk | `/sign-in`. Unset, `auth.protect()` rewrites to `/_not-found` (logged-out `/dashboard` 404). Hardcoded in middleware too. |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | Clerk | `/sign-up` |
-| `NEXT_PUBLIC_API_BASE_URL` | `lib/api.ts`, `app/api/proxy/[...path]/route.ts` | Also re-exported in `next.config.js` |
+| `NEXT_PUBLIC_API_BASE_URL` | Public backend origin | Takes precedence if both settings exist |
+| `MARKETER_API_BASE_URL` | Backend origin for the server, MCP, OAuth, event rewrites and sign-in | Vercel can use this setting alone. Use a plain HTTPS origin. No paths, credentials or queries. Rebuild after changing it. |
 | `NEXT_PUBLIC_SITE_URL` | `app/robots.ts`, `app/sitemap.ts` | Canonical origin for SEO output |
 
-`web/.env.local.example` covers the first three.
+For managed deployments configure the four private Admetos fields in section 1 and the canonical `NEXT_PUBLIC_SITE_URL`. Rebuild when the API origin changes.
 
 ---
 
@@ -141,7 +142,7 @@ shown once at creation and cannot be recovered.
 
 ---
 
-## 5. Modal deployment — and a real gap
+## 5. Modal deployment
 
 Modal auth is not an env var:
 
@@ -158,7 +159,7 @@ modal token set --token-id <id> --token-secret <secret>
 | `marketer-ayrshare` | `MARKETER_AYRSHARE_API_KEY` |
 | `marketer-database` | `MARKETER_DATABASE_URL`, `MARKETER_DATABASE_DIRECT_URL` |
 | `marketer-clerk` | `MARKETER_CLERK_JWKS_URL`, `MARKETER_CLERK_ISSUER` |
-| `marketer-extra` | `MARKETER_WEB_ORIGIN`, `MARKETER_APP_URL`, billing/Stripe, Clerk audience, hosted-safety flags, Resend, Sentry, bootstrap admin |
+| `marketer-extra` | Private managed sign-in and event settings, `MARKETER_WEB_ORIGIN`, `MARKETER_APP_URL`, billing/Stripe, Clerk audience, hosted-safety flags, Resend, Sentry, bootstrap admin |
 | `marketer-providers` | fal, ElevenLabs, OpenRouter, Exa, Wasabi, Composio, Inngest, Context.dev, MuAPI, Pexels, Pixabay |
 
 ```bash

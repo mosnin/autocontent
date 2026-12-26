@@ -11,6 +11,8 @@
  * share one answer.
  */
 
+import { backendOrigin, verifyDeploymentIdentity } from "../backend-origin";
+
 /** This app's id in its manifest (public/.well-known/admetos-app.json). */
 export const ADMETOS_APP_ID = "marketer";
 
@@ -55,6 +57,7 @@ export function appOrigin(source: EnvSource = process.env): string {
 }
 
 export function admetosConfig(source: EnvSource = process.env): AdmetosConfig | null {
+  verifyDeploymentIdentity(source);
   const issuer = source.ADMETOS_ISSUER?.trim().replace(/\/+$/, "");
   const clientId = source.ADMETOS_CLIENT_ID?.trim();
   const clientSecret = source.ADMETOS_CLIENT_SECRET?.trim();
@@ -67,7 +70,7 @@ export function admetosConfig(source: EnvSource = process.env): AdmetosConfig | 
     audience: appAudience(),
     redirectUri: `${origin}${ADMETOS_CALLBACK_PATH}`,
     postLogoutRedirectUri: `${origin}/`,
-    apiBase: (source.NEXT_PUBLIC_API_BASE_URL ?? "").trim().replace(/\/+$/, ""),
+    apiBase: backendOrigin(source),
   };
 }
 

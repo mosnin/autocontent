@@ -860,6 +860,8 @@ html.dark:has(.marketing-site) body {
   color: #fafafa;
 }
 
+/* The signed-in app mounts dialogs and menus on body. Share the workspace theme. */
+body:has(.app-window),
 .marketing-site {
   /* Raw tokens stay HSL so leftover `hsl(var(--token))` rules stay valid.
      Tailwind utilities read --color-*, which are the exact template hex. */
@@ -914,6 +916,7 @@ html.dark:has(.marketing-site) body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.dark body:has(.app-window),
 .dark .marketing-site {
   --background: 0 0% 3.92%;
   --foreground: 0 0% 98.04%;

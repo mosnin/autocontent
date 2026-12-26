@@ -3,10 +3,11 @@
 // or the httpOnly Admetos session). We need this because the bearer is only
 // readable server-side, but our SWR hooks fetch from the browser.
 
+import { backendOrigin } from "@/lib/backend-origin";
 import { backendToken } from "@/lib/identity-server";
 import { NextRequest, NextResponse } from "next/server";
 
-const BASE = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+const BASE = backendOrigin();
 
 function isSafeProxyPath(path: string[]): boolean {
   if (path.length === 0) return false;

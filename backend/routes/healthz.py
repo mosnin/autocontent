@@ -7,8 +7,8 @@
 
 Critical checks (failures → 503):
   db         — asyncpg pool fetchval("select 1") with a 2 s timeout.
-  clerk_jwks — HTTP HEAD to the configured JWKS URL with a 2 s timeout
-               (skipped when MARKETER_CLERK_JWKS_URL is unset).
+  identity   — Admetos discovery and usable verification keys when enabled.
+               In Clerk deployments, check the configured Clerk JWKS endpoint.
   migrations — pending migration count via yoyo; pending > 0 means the
                deploy was not preceded by ``marketer-migrate up`` and
                is treated as a configuration error (503).
@@ -26,6 +26,7 @@ import httpx
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
+from marketer import admetos
 from marketer.config import settings
 from marketer.db import get_pool
 
@@ -45,7 +46,7 @@ async def healthz() -> dict:
 
 @router.get("/healthz/deep")
 async def healthz_deep() -> JSONResponse:
-    """Deep readiness probe — validates DB connectivity and Clerk JWKS."""
+    """Check the database, migration bundle and selected sign-in provider."""
     checks: dict = {}
     all_critical_ok = True
 
@@ -61,8 +62,22 @@ async def healthz_deep() -> JSONResponse:
         checks["db"] = {"ok": False, "latency_ms": latency_ms, "error": _public_error(exc)}
         all_critical_ok = False
 
-    # ── Clerk JWKS probe ──────────────────────────────────────────────────────
-    if settings.clerk_jwks_url:
+    # Check only the active identity provider. No credential or bearer is sent.
+    cfg = admetos.config()
+    if cfg is not None:
+        t0 = time.monotonic()
+        try:
+            valid = await asyncio.wait_for(admetos.keyset(cfg.issuer).ready(), timeout=3.0)
+            checks["admetos_jwks"] = {
+                "ok": valid,
+                "latency_ms": round((time.monotonic() - t0) * 1000),
+            }
+            if not valid:
+                all_critical_ok = False
+        except Exception as exc:  # noqa: BLE001
+            checks["admetos_jwks"] = {"ok": False, "error": _public_error(exc)}
+            all_critical_ok = False
+    elif settings.clerk_jwks_url:
         t0 = time.monotonic()
         try:
             async with httpx.AsyncClient(timeout=2.0) as client:

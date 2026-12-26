@@ -462,7 +462,7 @@ export interface CampaignItem {
   id: string;
   campaign_id: string;
   user_id: string;
-  kind: "video" | "article" | "ad";
+  kind: "video" | "article" | "ad" | "image";
   ref_id: string;
   enabled: boolean;
   cadence_per_week: number;
@@ -472,6 +472,7 @@ export interface CampaignItem {
 
 export interface CampaignOverview {
   campaign: Campaign;
+  launch_revision?: string;
   items: CampaignItem[];
   spent_usd: string;
   videos_total: number;

@@ -90,6 +90,34 @@ async def test_hosted_mcp_end_to_end(pool, monkeypatch):
             assert await pool.fetchval(
                 "select brand_name from brand_kits where user_id = $1", uid) == "Acme Tea"
 
+            # This disposable API has no runner, providers or lanes.
+            write = person("context:read context:write")
+            created = await call(write, "create_campaign", {
+                "name": "Synthetic review", "budget_usd": "8.50", "request_id": str(uuid4()),
+            })
+            campaign = json.loads(created.json()["result"]["content"][0]["text"])
+            ref = {"campaign_id": campaign["id"]}
+            snapshot = await call(write, "get_campaign", ref)
+            revision = json.loads(snapshot.json()["result"]["content"][0]["text"])["launch_revision"]
+            await pool.execute(
+                "update campaigns set budget_usd=10 where id=$1::uuid", campaign["id"]
+            )
+            stale = await call(write, "start_campaign", {**ref, "expected_revision": revision})
+            assert stale.json()["result"]["isError"]
+            assert await pool.fetchval(
+                "select status from campaigns where id=$1::uuid", campaign["id"]
+            ) == "draft"
+            current = await call(write, "get_campaign", ref)
+            new_revision = json.loads(current.json()["result"]["content"][0]["text"])["launch_revision"]
+            assert new_revision != revision
+            denied = await call(agent(), "start_campaign", {**ref, "expected_revision": new_revision})
+            assert denied.json()["result"]["isError"]
+            started = await call(write, "start_campaign", {**ref, "expected_revision": new_revision})
+            assert not started.json()["result"]["isError"]
+            assert await pool.fetchval(
+                "select status from campaigns where id=$1::uuid", campaign["id"]
+            ) == "running"
+
             # The person has no account in another org: its token reaches nothing here.
             other = {**org_claim, "id": "org_elsewhere"}
             assert (await call(person(org=other), "get_brand_kit")).status_code == 401

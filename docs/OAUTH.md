@@ -37,8 +37,9 @@ erasure cascade.
   human sign-in. The sign-in page turns the absolute `redirect_url` back
   into a path so Admetos returns the visitor to the consent screen.
 
-There is no second implementation in the Next app. If
-`NEXT_PUBLIC_API_BASE_URL` is unset the rewrites are simply not installed.
+Next forwards OAuth traffic to the API origin. It uses
+`NEXT_PUBLIC_API_BASE_URL` if configured, then `MARKETER_API_BASE_URL`.
+The rewrites require one of these settings at build time.
 
 ## Endpoints
 
@@ -233,8 +234,7 @@ The script talks to the same database as the app, so it needs
 The server also needs what the rest of the app already needs:
 `MARKETER_DATABASE_URL` for storage and `MARKETER_CLERK_JWKS_URL` (plus
 `MARKETER_CLERK_ISSUER`) to recognise the session on the consent screen. On
-the web side, `NEXT_PUBLIC_API_BASE_URL` is what the `/oauth/*` rewrites
-point at. No client secret of ours lives in any of these: a public client
+the web side, the configured API origin receives the `/oauth/*` rewrites. No client secret of ours lives in any of these: a public client
 holds only its `client_id`.
 
 ## Tests

@@ -120,7 +120,7 @@ def test_object_declarations_name_one_kind_each_on_marketer_sh():
     kinds = [o["kind"] for o in ob.OBJECTS]
     assert len(set(kinds)) == len(kinds)
     for o in ob.OBJECTS:
-        assert o["url"].startswith("https://marketer.sh/") and o["url"].count("{id}") == 1
+        assert o["url"].startswith("https://www.marketer.sh/") and o["url"].count("{id}") == 1
         assert o["is"] in {"work", "document", "file"}
     # Every URN kind Revenue already names a campaign by is declared.
     assert {"ad_campaign", "article", "video", "campaign"} <= set(kinds)

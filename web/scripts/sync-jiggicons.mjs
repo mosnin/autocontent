@@ -6,7 +6,7 @@
 //   - with JIGGICONS_LICENSE_KEY set (hosts, CI with the secret, a maintainer's
 //     machine after `npx jiggicons login`), every icon is fetched with the CLI;
 //   - without a key (a fork, a contributor, offline CI), free icons come from the
-//     runtime package and paid ones become a neutral placeholder of the same size,
+//     runtime package and the rest use Lucide geometry,
 //     so the app still builds, types and tests the same way.
 // Runs before dev, build, typecheck and test. Never prints the key.
 import { createRequire } from "node:module";
@@ -25,13 +25,7 @@ const pascal = (id) => id.split("-").map((p) => p.charAt(0).toUpperCase() + p.sl
 const ext = manifest.typescript === false ? "js" : "tsx";
 
 const require = createRequire(join(root, "package.json"));
-const free = new Set();
-try {
-  const data = require("jiggicons/icons.json");
-  for (const icon of Array.isArray(data) ? data : data.icons ?? []) free.add(icon.id);
-} catch {
-  // The runtime is not installed yet: every icon is treated as paid.
-}
+const free = require(runtime);
 
 const storedKey = () => {
   const path = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "jiggicons", "config.json");
@@ -43,7 +37,8 @@ const storedKey = () => {
 };
 const licensed = Boolean(process.env.JIGGICONS_LICENSE_KEY?.trim()) || storedKey();
 const stamp = join(dir, ".jiggicons-stamp");
-const wanted = JSON.stringify({ ids, variants, runtime, licensed });
+const shapes = licensed ? null : readFileSync(new URL("./icon-fallback.mjs", import.meta.url), "utf8");
+const wanted = JSON.stringify({ ids, variants, runtime, licensed, shapes });
 if (existsSync(stamp) && readFileSync(stamp, "utf8") === wanted) process.exit(0);
 
 rmSync(dir, { recursive: true, force: true });
@@ -57,31 +52,19 @@ if (licensed) {
     { stdio: ["ignore", "ignore", "inherit"], env: { NODE_USE_ENV_PROXY: "1", ...process.env } },
   );
 } else {
+  const { fallback } = await import("./icon-fallback.mjs");
   const lines = [
-    "// Placeholders: no Jiggicons licence key here. Free icons are real; paid ones are a neutral square.",
+    '"use client";',
+    "// Generated. Lucide geometry is covered by /licenses/lucide.txt.",
     "/* eslint-disable */",
-    `import * as Free from "${runtime}";`,
-    `import { forwardRef } from "react";`,
-    `import type { JiggiconComponent } from "${runtime}";`,
-    "",
-    "const Shape = forwardRef<SVGSVGElement, { size?: number | string; className?: string; title?: string }>(",
-    "  function Placeholder({ size = 24, className, title }, ref) {",
-    "    return (",
-    '      <svg ref={ref} width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden={title ? undefined : true} role={title ? "img" : undefined}>',
-    "        {title ? <title>{title}</title> : null}",
-    '        <rect x="4.75" y="4.75" width="14.5" height="14.5" rx="3.25" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.35" />',
-    "      </svg>",
-    "    );",
-    "  },",
-    ");",
-    "const Placeholder = Shape as unknown as JiggiconComponent;",
-    "",
+    `import { createJiggicon } from "${runtime}";`,
   ];
   for (const id of ids) {
     const name = pascal(id);
-    lines.push(free.has(id) ? `export const ${name} = (Free as unknown as Record<string, JiggiconComponent | undefined>).${name} ?? Placeholder;` : `export const ${name}: JiggiconComponent = Placeholder;`);
+    lines.push(free[name] ? `export { ${name} } from "${runtime}";`
+      : `export const ${name} = createJiggicon(${JSON.stringify(fallback(id, name))});`);
   }
   writeFileSync(join(dir, `index.${ext}`), lines.join("\n") + "\n");
 }
 writeFileSync(stamp, wanted);
-console.log(`jiggicons: ${ids.length} icons (${licensed ? "licensed" : "placeholders for paid icons"})`);
+console.log(`jiggicons: ${ids.length} icons (${licensed ? "licensed" : "free icons with Lucide fallbacks"})`);

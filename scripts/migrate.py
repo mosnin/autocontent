@@ -130,13 +130,30 @@ def _get_database_url() -> str:
     return url
 
 
+def bundled_migrations():
+    """Reject a missing or partial release before any DDL or status check."""
+    from yoyo import read_migrations  # noqa: PLC0415
+
+    from scripts.release_migrations import REQUIRED  # noqa: PLC0415
+
+    if not MIGRATIONS_DIR.is_dir():
+        raise RuntimeError("Migration files are unavailable in this image.")
+    migrations = read_migrations(str(MIGRATIONS_DIR))
+    names = {m.id for m in migrations}
+    if not REQUIRED.issubset(names) or any(
+        not (MIGRATIONS_DIR / f"{name}.rollback.sql").is_file() for name in REQUIRED
+    ):
+        raise RuntimeError("Incomplete SQL migration bundle. Rebuild the deployment image.")
+    return migrations
+
+
 def _get_backend_and_migrations(database_url: str):
     """Return a (backend, migrations) tuple ready for yoyo operations."""
-    from yoyo import get_backend, read_migrations  # noqa: PLC0415
+    from yoyo import get_backend  # noqa: PLC0415
 
     _install_empty_sql_skip()
+    migrations = bundled_migrations()
     backend = get_backend(database_url)
-    migrations = read_migrations(str(MIGRATIONS_DIR))
     return backend, migrations
 
 

@@ -239,3 +239,121 @@ async def test_old_rows_are_pruned(pool):
     await pool.execute("update admetos_outbox set published_at = now() - interval '8 days'")
     await ob.drain(cfg=_cfg(), send=Bus().send)
     assert await _rows(pool) == []
+
+
+async def test_repeated_draft_delivery_is_one_campaign_and_one_outbox_event(pool):
+    from marketer import actor
+    from marketer.repos import campaigns
+
+    uid, other, request_id = await _user(pool), await _user(pool, "other"), uuid4()
+    fields = dict(user_id=uid, name="Review", budget_usd=Decimal("10"), request_id=request_id,
+                  goal={"metric": "clicks", "value": 4}, objective="Approved objective")
+    actor.bind("agt_fixture")
+    try:
+        drafts = await asyncio.gather(*(campaigns.create(**fields) for _ in range(16)))
+        assert len({draft.id for draft in drafts}) == 1
+        assert all(draft.status == "draft" for draft in drafts)
+        assert len(await _rows(pool)) == 1
+        assert len(await campaigns.list_for_user(uid, request_id=request_id)) == 1
+        assert await campaigns.list_for_user(other, request_id=request_id) == []
+        again = await campaigns.create(**(fields | {"budget_usd": Decimal("10.00")}))
+        assert again.id == drafts[0].id
+        for delta in ({"name": "New"}, {"budget_usd": Decimal("11")}, {"goal": None}):
+            with pytest.raises(campaigns.CampaignRequestConflict):
+                await campaigns.create(**(fields | delta))
+        actor.bind("agt_different")
+        with pytest.raises(campaigns.CampaignRequestConflict):
+            await campaigns.create(**fields)
+        assert len(await _rows(pool)) == 1
+        second = await campaigns.create(**(fields | {"user_id": other}))
+        assert second.id != drafts[0].id
+        await pool.execute("delete from campaigns where id=$1 and user_id=$2", second.id, other)
+        with pytest.raises(campaigns.CampaignRequestConflict):
+            await campaigns.create(**(fields | {"user_id": other}))
+        assert await campaigns.list_for_user(other, request_id=request_id) == []
+    finally:
+        actor.bind(None)
+
+
+async def test_draft_reservation_rolls_back_with_outbox_failure(pool, monkeypatch):
+    from marketer.repos import campaigns
+
+    async def unavailable(*args):
+        raise RuntimeError("simulated rollback")
+
+    uid, key = await _user(pool), uuid4()
+    fields = dict(user_id=uid, name="Plan", budget_usd=Decimal("1.00"), request_id=key)
+    with monkeypatch.context() as mp:
+        mp.setattr(ob, "queue_campaign", unavailable)
+        with pytest.raises(RuntimeError, match="rollback"):
+            await campaigns.create(**fields)
+    assert await campaigns.list_for_user(uid) == []
+    assert not await pool.fetchval("select 1 from campaign_requests where request_id=$1", key)
+    draft = await campaigns.create(**fields)
+    assert (await campaigns.list_for_user(uid, request_id=key))[0].id == draft.id
+    assert len(await _rows(pool)) == 1
+
+
+async def test_revision_pins_budget_plan_and_lanes_until_commit(pool):
+    import asyncio
+
+    from marketer.repos import campaigns
+
+    uid = await _user(pool)
+    row = await campaigns.create(
+        user_id=uid, name="Synthetic review", request_id=uuid4(), budget_usd=Decimal("13.00")
+    )
+    niche = await _niche(pool, uid)
+
+    async def revision():
+        campaign = await campaigns.get(row.id, user_id=uid)
+        items = await campaigns.list_items(row.id, user_id=uid)
+        assert campaigns.launch_revision(campaign, items) == campaigns.launch_revision(
+            campaign, list(reversed(items))
+        )
+        return campaigns.launch_revision(campaign, items)
+
+    async def start(expected):
+        return await campaigns.set_status(
+            row.id, user_id=uid, status="running", expected_revision=expected
+        )
+
+    old = [await revision()]
+    lane = await campaigns.add_item(
+        campaign_id=row.id, user_id=uid, kind="video", ref_id=niche
+    )
+    old.append(await revision())
+    await campaigns.add_item(
+        campaign_id=row.id, user_id=uid, kind="video", ref_id=niche, cadence_per_week=6
+    )
+    old.append(await revision())
+    await campaigns.set_item_enabled(lane.id, user_id=uid, enabled=False)
+    old.append(await revision())
+    await campaigns.add_item(
+        campaign_id=row.id, user_id=uid, kind="article", ref_id=niche
+    )
+    old.append(await revision())
+    await campaigns.update_plan(row.id, user_id=uid, channels=["article"])
+    old.append(await revision())
+    await pool.execute("update campaigns set budget_usd=15 where id=$1", row.id)
+    expected = await revision()
+    assert len(set([*old, expected])) == len(old) + 1
+    for stale in old:
+        with pytest.raises(campaigns.StaleCampaign):
+            await start(stale)
+    assert (await campaigns.get(row.id, user_id=uid)).status == "draft"
+    assert len(await _rows(pool)) == 1
+    assert await campaigns.set_status(
+        row.id, user_id=await _user(pool), status="running", expected_revision=expected
+    ) is None
+    outcomes = await asyncio.gather(*(start(expected) for _ in range(16)), return_exceptions=True)
+    assert sum(isinstance(o, campaigns.StaleCampaign) for o in outcomes) == 15
+    assert sum(getattr(o, "status", None) == "running" for o in outcomes) == 1
+    assert [r["type"] for r in await _rows(pool)] == [
+        "com.admetos.marketer.campaign.created",
+        "com.admetos.marketer.campaign.updated",
+    ]
+    await campaigns.set_status(row.id, user_id=uid, status="completed")
+    with pytest.raises(campaigns.StaleCampaign):
+        await campaigns.set_status(row.id, user_id=uid, status="running")
+    assert (await campaigns.get(row.id, user_id=uid)).status == "completed"

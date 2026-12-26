@@ -74,6 +74,21 @@ def config() -> AdmetosConfig | None:
     return AdmetosConfig(issuer=issuer, client_id=client_id, client_secret=client_secret)
 
 
+def verify_deployment_identity() -> None:
+    """An opted-in managed API cannot start in the legacy sign-in mode."""
+    if not settings.admetos_required:
+        return
+    from urllib.parse import urlsplit  # noqa: PLC0415
+
+    cfg = config()
+    if cfg is None:
+        raise RuntimeError("Admetos sign-in is required. Check the three identity settings.")
+    url = urlsplit(cfg.issuer)
+    if (url.scheme != "https" or not url.hostname or url.username is not None
+            or url.password is not None or url.query or url.fragment):
+        raise RuntimeError("Admetos sign-in requires a trusted HTTPS issuer.")
+
+
 def enabled() -> bool:
     return config() is not None
 
@@ -161,6 +176,12 @@ class KeySet:
         self._jwks_uri = jwks_uri
         self._keys = keys
         self._loaded_at = self._last_fetch = time.monotonic()
+
+    async def ready(self) -> bool:
+        """Reuse the issuer and key checks used by real signed-in sessions."""
+        if not self._keys or time.monotonic() - self._loaded_at > _CACHE_TTL_S:
+            await self._load()
+        return bool(self._keys)
 
     async def key(self, kid: str | None) -> Any:
         if not kid:

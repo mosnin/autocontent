@@ -188,7 +188,7 @@ pill glides via shared-layout spring. All motion honors
   `scripts/sync-jiggicons.mjs` before dev, build, typecheck and test, and is
   never committed: the paid drawings are licensed to the key holder. Add an
   icon by adding its id to the manifest. Hosts need `JIGGICONS_LICENSE_KEY`
-  at build time; without it paid icons render as a neutral square.
+  at build time for premium drawings. Without it, the build renders free icons and static Lucide drawings through the same component API. The Lucide notice ships in `public/licenses/lucide.txt`.
 - Platform and vendor logos are not icons: they live in
   `components/vendor-logo.tsx` (`BrandLogo`), the one file allowed to draw
   them. Marketer's own mark is `components/brand-logo.tsx`.

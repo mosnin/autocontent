@@ -2,12 +2,13 @@
 // caller's backend bearer (a Clerk session JWT, or the Admetos session when
 // Sign in with Admetos is on); the backend verifies it.
 
+import { backendOrigin } from "@/lib/backend-origin";
 import { redirect } from "next/navigation";
 
 import { isAdmetosEnabled } from "@/lib/admetos/config";
 import { backendToken } from "@/lib/identity-server";
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+const BASE = backendOrigin();
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await backendToken();

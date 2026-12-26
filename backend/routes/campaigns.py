@@ -42,6 +42,7 @@ def _channels(v: list[str] | None) -> list[str] | None:
 
 
 class CampaignCreate(BaseModel):
+    request_id: UUID | None = None
     name: str = Field(min_length=1, max_length=120)
     objective: str = ""
     # The budget, once: dollars (budget_usd) or integer minor units
@@ -95,8 +96,13 @@ class CreativeRef(BaseModel):
     variant_of: UUID | None = None
 
 
+class CampaignStart(BaseModel):
+    expected_revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class CampaignOverview(BaseModel):
     campaign: Campaign
+    launch_revision: str
     items: list[CampaignItem]
     spent_usd: Decimal
     videos_total: int
@@ -109,8 +115,10 @@ class CampaignOverview(BaseModel):
 
 
 @router.get("", response_model=list[Campaign])
-async def list_campaigns(ctx: AuthCtx = CurrentUser) -> list[Campaign]:
-    return await campaigns_repo.list_for_user(ctx.user_id)
+async def list_campaigns(ctx: AuthCtx = CurrentUser, request_id: UUID | None = None) -> list[Campaign]:
+    if request_id is None:
+        return await campaigns_repo.list_for_user(ctx.user_id)
+    return await campaigns_repo.list_for_user(ctx.user_id, request_id=request_id)
 
 
 @router.post("", response_model=Campaign, status_code=status.HTTP_201_CREATED)
@@ -137,7 +145,14 @@ async def create_campaign(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, detail="ends_at must be after starts_at"
         )
-    return await campaigns_repo.create(user_id=ctx.user_id, **data)
+    if body.request_id is None:
+        data.pop("request_id")
+    try:
+        return await campaigns_repo.create(user_id=ctx.user_id, **data)
+    except campaigns_repo.CampaignRequestConflict as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Request ID already used. Check the existing campaign."
+        ) from exc
 
 
 @router.get("/{campaign_id}", response_model=CampaignOverview)
@@ -153,6 +168,7 @@ async def get_campaign(
     creative = await studio_repo.campaign_creative(campaign_id, user_id=ctx.user_id)
     return CampaignOverview(
         campaign=campaign,
+        launch_revision=campaigns_repo.launch_revision(campaign, items),
         items=items,
         spent_usd=spent,
         videos_total=sum(v["total"] for v in counts["video"].values()),
@@ -201,7 +217,9 @@ async def run_campaign_audience(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -
 
 
 @router.post("/{campaign_id}/start", response_model=Campaign)
-async def start_campaign(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> Campaign:
+async def start_campaign(
+    campaign_id: UUID, ctx: AuthCtx = CurrentUser, body: CampaignStart | None = None
+) -> Campaign:
     campaign = await campaigns_repo.get(campaign_id, user_id=ctx.user_id)
     if campaign is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND)
@@ -209,9 +227,19 @@ async def start_campaign(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> Campa
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="completed campaigns cannot restart"
         )
-    return await campaigns_repo.set_status(
-        campaign_id, user_id=ctx.user_id, status="running"
-    )
+    try:
+        updated = await campaigns_repo.set_status(
+            campaign_id, user_id=ctx.user_id, status="running",
+            expected_revision=body.expected_revision if body is not None else None,
+        )
+    except campaigns_repo.StaleCampaign as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Campaign changed. Review the latest plan and budget before starting.",
+        ) from exc
+    if updated is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return updated
 
 
 @router.post("/{campaign_id}/pause", response_model=Campaign)

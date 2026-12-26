@@ -235,6 +235,39 @@ def _deal_event(org: str, event_id: str = "evt_1", **data) -> dict:
     }
 
 
+async def test_scalar_republished_with_new_delivery_key_counts_once(pool, monkeypatch):
+    """The stable CloudEvent ID ties the old and current publisher deliveries together."""
+    from pathlib import Path
+
+    from backend.routes import revenue as r
+    from marketer import admetos_bus
+    from marketer.repos import revenue as repo
+
+    org = f"org_{uuid4().hex[:8]}"
+    uid, _, _ = await _setup(pool, org=org)
+    cfg = admetos_bus.BusConfig(
+        issuer="https://issuer.test", client_id="marketer-web", client_secret="s",
+        events_url="https://events.test", secret_key=b"k" * 32,
+    )
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
+    admetos_bus.reset_token_cache()
+    bus = FakeBus()
+    result = await admetos_bus.ensure_subscriptions(
+        org, cfg=cfg, send=bus.send, origin="https://marketer.test"
+    )
+    secret = f"whsec_{result.created[0]}"
+    pin = Path(__file__).parents[1] / "fixtures/scalar/deal_events.json"
+    current = json.loads(pin.read_text())["won"] | {"orgid": org}
+    old = current | {"idempotencykey": "scalar_f67d94906a4e62c36c52b2bd0e0e692e7b91fe6f"}
+    assert current["idempotencykey"] != old["idempotencykey"]
+    for i, envelope in enumerate((old, current, old, current)):
+        request, signature = _scalar_request(envelope, secret)
+        outcome = await r.scalar_events(request, admetos_signature=signature)
+        assert outcome == {"accepted": True, "duplicate": i > 0}
+    [outcome] = await repo.list_outcomes(uid)
+    assert outcome.value_minor == current["data"]["amount"]
+
+
 class FakeBus:
     """The Admetos token endpoint and subscriptions API, in memory."""
 

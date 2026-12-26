@@ -13,6 +13,8 @@ Deploy:
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import modal
 
 # Initialise JSON logging + Sentry at import time so any error during
@@ -32,6 +34,13 @@ image = (
     .apt_install("ffmpeg")
     .pip_install_from_pyproject("pyproject.toml")
     .add_local_python_source("marketer", "backend", "scripts")
+    # Python source mounts omit SQL. Both the API readiness probe and the
+    # one-shot migration function resolve this path relative to /root/scripts.
+    .add_local_dir(
+        Path(__file__).resolve().parent / "db" / "migrations",
+        remote_path="/root/db/migrations",
+        ignore=lambda path: path.is_file() and not path.name.endswith(".sql"),
+    )
 )
 
 artifacts = modal.Volume.from_name("marketer-artifacts", create_if_missing=True)
@@ -772,6 +781,18 @@ def ensure_admetos_subscriptions() -> dict:
 def api():
     from backend.main import create_app
     return create_app()
+
+
+@app.function(timeout=60)
+def orbit_readiness() -> dict:
+    """Check migration IDs, receipt schema and local settings without applying changes."""
+    import json
+
+    from scripts.orbit_readiness import check
+
+    result = check()
+    print(json.dumps(result, indent=2))
+    return result
 
 
 @app.function(
