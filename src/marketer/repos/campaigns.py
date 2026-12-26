@@ -152,15 +152,45 @@ async def list_for_user(user_id: str, *, request_id: UUID | None = None) -> list
     return [_row_to_campaign(r) for r in rows]
 
 
+class StaleCampaign(Exception):
+    """The reviewed plan is no longer current."""
+
+
+def launch_revision(campaign: Campaign, items: list[CampaignItem]) -> str:
+    """Concurrency token for one campaign and all lanes. It carries no authority."""
+    payload = {
+        "version": 1,
+        "campaign": campaign.model_dump(mode="json"),
+        "lanes": [i.model_dump(mode="json") for i in sorted(items, key=lambda item: item.id)],
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 async def set_status(
-    campaign_id: UUID, *, user_id: str, status: str
+    campaign_id: UUID, *, user_id: str, status: str, expected_revision: str | None = None
 ) -> Campaign | None:
     pool = await get_pool()
     async with pool.acquire() as conn, conn.transaction():
-        before = await conn.fetchval(
-            "select status from campaigns where id = $1 and user_id = $2 for update",
+        current = await conn.fetchrow(
+            "select * from campaigns where id = $1 and user_id = $2 for update",
             campaign_id, user_id,
         )
+        if current is None:
+            return None
+        before = current["status"]
+        if status == "running" and before == "completed":
+            raise StaleCampaign()
+        if expected_revision is not None:
+            # The parent lock also serializes FK inserts. Lock existing lanes in
+            # a stable order so edits cannot slip between comparison and commit.
+            rows = await conn.fetch(
+                "select * from campaign_items where campaign_id = $1 and user_id = $2 "
+                "order by id for update", campaign_id, user_id,
+            )
+            revision = launch_revision(_row_to_campaign(current), [_row_to_item(r) for r in rows])
+            if revision != expected_revision or before == "running":
+                raise StaleCampaign()
         row = await conn.fetchrow(
             """
             update campaigns set status = $3, updated_at = now()

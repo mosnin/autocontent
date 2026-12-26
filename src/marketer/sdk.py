@@ -195,8 +195,11 @@ class MarketerClient:
         resp = await self._request("POST", "/api/v1/campaigns", json=fields)
         return resp.json()
 
-    async def start_campaign(self, campaign_id: UUID | str) -> dict:
-        resp = await self._request("POST", f"/api/v1/campaigns/{campaign_id}/start")
+    async def start_campaign(
+        self, campaign_id: UUID | str, *, expected_revision: str | None = None
+    ) -> dict:
+        options = {"json": {"expected_revision": expected_revision}} if expected_revision is not None else {}
+        resp = await self._request("POST", f"/api/v1/campaigns/{campaign_id}/start", **options)
         return resp.json()
 
     async def pause_campaign(self, campaign_id: UUID | str) -> dict:

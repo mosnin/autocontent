@@ -523,11 +523,13 @@ def build_server(
 
     @mcp.tool(description=(
         "Start a content campaign so the hourly runner can spawn work. "
-        "Confirm with the user — this will spend prepaid credit."
+        "Confirm with the user as this spends prepaid credit. Pass launch_revision from "
+        "get_campaign as expected_revision. On conflict, request a new review."
     ))
-    async def start_campaign(campaign_id: str) -> str:
+    async def start_campaign(campaign_id: str, expected_revision: str | None = None) -> str:
+        options = {"expected_revision": expected_revision} if expected_revision is not None else {}
         async with _client() as c:
-            return json.dumps(await c.start_campaign(campaign_id), indent=2, default=str)
+            return json.dumps(await c.start_campaign(campaign_id, **options), indent=2, default=str)
 
     @mcp.tool(description=(
         "Pause a running content campaign. In-flight jobs finish; no new "

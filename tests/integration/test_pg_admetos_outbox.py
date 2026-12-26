@@ -292,3 +292,68 @@ async def test_draft_reservation_rolls_back_with_outbox_failure(pool, monkeypatc
     draft = await campaigns.create(**fields)
     assert (await campaigns.list_for_user(uid, request_id=key))[0].id == draft.id
     assert len(await _rows(pool)) == 1
+
+
+async def test_revision_pins_budget_plan_and_lanes_until_commit(pool):
+    import asyncio
+
+    from marketer.repos import campaigns
+
+    uid = await _user(pool)
+    row = await campaigns.create(
+        user_id=uid, name="Synthetic review", request_id=uuid4(), budget_usd=Decimal("13.00")
+    )
+    niche = await _niche(pool, uid)
+
+    async def revision():
+        campaign = await campaigns.get(row.id, user_id=uid)
+        items = await campaigns.list_items(row.id, user_id=uid)
+        assert campaigns.launch_revision(campaign, items) == campaigns.launch_revision(
+            campaign, list(reversed(items))
+        )
+        return campaigns.launch_revision(campaign, items)
+
+    async def start(expected):
+        return await campaigns.set_status(
+            row.id, user_id=uid, status="running", expected_revision=expected
+        )
+
+    old = [await revision()]
+    lane = await campaigns.add_item(
+        campaign_id=row.id, user_id=uid, kind="video", ref_id=niche
+    )
+    old.append(await revision())
+    await campaigns.add_item(
+        campaign_id=row.id, user_id=uid, kind="video", ref_id=niche, cadence_per_week=6
+    )
+    old.append(await revision())
+    await campaigns.set_item_enabled(lane.id, user_id=uid, enabled=False)
+    old.append(await revision())
+    await campaigns.add_item(
+        campaign_id=row.id, user_id=uid, kind="article", ref_id=niche
+    )
+    old.append(await revision())
+    await campaigns.update_plan(row.id, user_id=uid, channels=["article"])
+    old.append(await revision())
+    await pool.execute("update campaigns set budget_usd=15 where id=$1", row.id)
+    expected = await revision()
+    assert len(set([*old, expected])) == len(old) + 1
+    for stale in old:
+        with pytest.raises(campaigns.StaleCampaign):
+            await start(stale)
+    assert (await campaigns.get(row.id, user_id=uid)).status == "draft"
+    assert len(await _rows(pool)) == 1
+    assert await campaigns.set_status(
+        row.id, user_id=await _user(pool), status="running", expected_revision=expected
+    ) is None
+    outcomes = await asyncio.gather(*(start(expected) for _ in range(16)), return_exceptions=True)
+    assert sum(isinstance(o, campaigns.StaleCampaign) for o in outcomes) == 15
+    assert sum(getattr(o, "status", None) == "running" for o in outcomes) == 1
+    assert [r["type"] for r in await _rows(pool)] == [
+        "com.admetos.marketer.campaign.created",
+        "com.admetos.marketer.campaign.updated",
+    ]
+    await campaigns.set_status(row.id, user_id=uid, status="completed")
+    with pytest.raises(campaigns.StaleCampaign):
+        await campaigns.set_status(row.id, user_id=uid, status="running")
+    assert (await campaigns.get(row.id, user_id=uid)).status == "completed"
