@@ -41,7 +41,7 @@ def test_every_registered_tool_is_declared_in_the_manifest():
 
 def test_manifest_tools_are_the_policy_table():
     assert _manifest_tools() == mcp_policy.manifest_tools()
-    assert json.loads(MANIFEST.read_text())["mcp"]["url"] == "https://marketer.sh/api/mcp"
+    assert json.loads(MANIFEST.read_text())["mcp"]["url"] == "https://www.marketer.sh/api/mcp"
 
 
 def test_an_undeclared_tool_cannot_be_registered():
@@ -296,6 +296,14 @@ def test_an_agent_with_write_still_cannot_decide_a_spend_approval(client, issuer
 
 
 def test_tool_calls_continue_the_callers_trace():
+    import contextvars
+
+    # A real request has its own context. Keep its inbound trace local so
+    # independently ordered test runs never inherit this example span.
+    contextvars.copy_context().run(_check_caller_trace)
+
+
+def _check_caller_trace():
     from backend import mcp_endpoint
     from backend.auth import AuthCtx, McpCaller
 
@@ -312,3 +320,42 @@ def test_tool_calls_continue_the_callers_trace():
         assert c._client.headers["authorization"] == f"Bearer {PAT}"
     finally:
         mcp_endpoint._current.reset(token)
+
+
+def test_campaign_request_id_flows_through_sdk_api_and_read_scope(client, issuer, monkeypatch):
+    from decimal import Decimal
+    from uuid import UUID, uuid4
+
+    from marketer.models import Campaign
+    from marketer.repos import campaigns
+
+    key = uuid4()
+    draft = Campaign(id=uuid4(), user_id="user_1", name="Study", objective="Review",
+                     budget_usd=Decimal("12.50"))
+    creations = []
+
+    async def create(**fields):
+        assert fields["user_id"] == "user_1" and fields["request_id"] == key
+        if fields["budget_usd"] != draft.budget_usd:
+            raise campaigns.CampaignRequestConflict()
+        creations.append(fields)
+        return draft
+
+    async def lookup(user_id, *, request_id: UUID):
+        assert user_id == "user_1" and request_id == key
+        return [draft]
+
+    monkeypatch.setattr(campaigns, "create", create)
+    monkeypatch.setattr(campaigns, "list_for_user", lookup)
+    granted = _agent(issuer, scope="context:read context:write")
+    args = {"request_id": str(key), "name": "Study", "objective": "Review", "budget_usd": "12.50"}
+    assert _call(client, _agent(issuer), "create_campaign", args)["isError"]
+    result = _call(client, granted, "create_campaign", args)
+    assert not result["isError"], result
+    assert json.loads(result["content"][0]["text"])["status"] == "draft"
+    conflict = _call(client, granted, "create_campaign", args | {"budget_usd": "22.50"})
+    assert conflict["isError"] and "409" in conflict["content"][0]["text"]
+    lookup_result = _call(client, _agent(issuer), "list_campaigns", {"request_id": str(key)})
+    assert not lookup_result["isError"], lookup_result
+    assert json.loads(lookup_result["content"][0]["text"])[0]["id"] == str(draft.id)
+    assert len(creations) == 1

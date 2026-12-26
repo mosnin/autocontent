@@ -42,6 +42,7 @@ def _channels(v: list[str] | None) -> list[str] | None:
 
 
 class CampaignCreate(BaseModel):
+    request_id: UUID | None = None
     name: str = Field(min_length=1, max_length=120)
     objective: str = ""
     # The budget, once: dollars (budget_usd) or integer minor units
@@ -109,8 +110,10 @@ class CampaignOverview(BaseModel):
 
 
 @router.get("", response_model=list[Campaign])
-async def list_campaigns(ctx: AuthCtx = CurrentUser) -> list[Campaign]:
-    return await campaigns_repo.list_for_user(ctx.user_id)
+async def list_campaigns(ctx: AuthCtx = CurrentUser, request_id: UUID | None = None) -> list[Campaign]:
+    if request_id is None:
+        return await campaigns_repo.list_for_user(ctx.user_id)
+    return await campaigns_repo.list_for_user(ctx.user_id, request_id=request_id)
 
 
 @router.post("", response_model=Campaign, status_code=status.HTTP_201_CREATED)
@@ -137,7 +140,14 @@ async def create_campaign(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, detail="ends_at must be after starts_at"
         )
-    return await campaigns_repo.create(user_id=ctx.user_id, **data)
+    if body.request_id is None:
+        data.pop("request_id")
+    try:
+        return await campaigns_repo.create(user_id=ctx.user_id, **data)
+    except campaigns_repo.CampaignRequestConflict as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Request ID already used. Check the existing campaign."
+        ) from exc
 
 
 @router.get("/{campaign_id}", response_model=CampaignOverview)

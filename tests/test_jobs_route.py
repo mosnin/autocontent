@@ -295,8 +295,20 @@ def test_enqueue_job_refuses_when_unbilled_usage_disabled(monkeypatch):
 
 
 def test_enqueue_job_rate_limited_after_twenty(monkeypatch):
-    """21st generate in a minute is 429 — the public-abuse guard."""
+    """The 21st generate in a minute is refused before it reaches the job queue."""
     _reset_limiter()
+    from marketer.repos import feature_flags
+
+    # This unit test uses a fake database hostname. A real feature flag lookup
+    # can consume the entire one-minute window in DNS waits. Keep the limiter
+    # and the full HTTP path live and stub only that extra repository call.
+    flag_checks = []
+
+    async def allowed(key):
+        flag_checks.append(key)
+        return True
+
+    monkeypatch.setattr(feature_flags, "allowed", allowed)
     import marketer.repos.jobs as jobs_repo
     import marketer.repos.niches as niches_repo
     from types import SimpleNamespace
@@ -334,6 +346,7 @@ def test_enqueue_job_rate_limited_after_twenty(monkeypatch):
     ]
     assert statuses[:20] == [202] * 20
     assert statuses[20] == 429
+    assert flag_checks == ["generate"] * 20
 
 
 def test_enqueue_job_without_auth_returns_401(monkeypatch):

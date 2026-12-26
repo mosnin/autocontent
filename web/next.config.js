@@ -61,7 +61,8 @@ const nextConfig = {
   // when the request is same-origin. Nothing is reimplemented here - the
   // request is forwarded verbatim, headers and all.
   async rewrites() {
-    const api = process.env.NEXT_PUBLIC_API_BASE_URL;
+    const { backendOrigin } = await import("./lib/backend-origin.js");
+    const api = backendOrigin();
     if (!api) return [];
     return [
       { source: "/oauth/:path*", destination: `${api}/oauth/:path*` },

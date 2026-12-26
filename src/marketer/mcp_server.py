@@ -214,11 +214,13 @@ def build_server(
 
     @mcp.tool(description=(
         "List content campaigns (video/article/image lanes on a budget). "
+        "Optional request_id UUID returns only the corresponding draft or its current state. "
         "Cheap, read-only."
     ))
-    async def list_campaigns() -> str:
+    async def list_campaigns(request_id: str | None = None) -> str:
         async with _client() as c:
-            return json.dumps(await c.list_campaigns(), indent=2, default=str)
+            rows = await c.list_campaigns(request_id=request_id) if request_id is not None else await c.list_campaigns()
+            return json.dumps(rows, indent=2, default=str)
 
     @mcp.tool(description=(
         "List media-library assets (finals, clips, keyframes). Cheap, read-only."
@@ -499,15 +501,17 @@ def build_server(
         "Create a content campaign (video/article/image lanes). Cheap until "
         "start_campaign is called. Confirm the budget with the user first. "
         "Optional goal, audience and channels take the shapes update_campaign "
-        "describes."
+        "describes. Supply a fresh request_id UUID per approved draft and keep "
+        "the same ID and input on retry. Check list_campaigns by request_id before retrying."
     ))
     async def create_campaign(
         name: str, budget_usd: str, objective: str = "",
         goal: dict | None = None, audience: dict | None = None,
         channels: list[str] | None = None,
+        request_id: str | None = None,
     ) -> str:
         plan = {k: v for k, v in {"goal": goal, "audience": audience,
-                                  "channels": channels}.items() if v is not None}
+                                  "channels": channels, "request_id": request_id}.items() if v is not None}
         async with _client() as c:
             return json.dumps(
                 await c.create_campaign(

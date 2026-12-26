@@ -5,6 +5,7 @@
 import "server-only";
 
 import { auth } from "@clerk/nextjs/server";
+import { backendOrigin } from "@/lib/backend-origin";
 import { cookies } from "next/headers";
 
 import { isAdmetosEnabled, SESSION_COOKIE } from "@/lib/admetos/config";
@@ -31,7 +32,7 @@ export async function signedInUserId(): Promise<string | null> {
     }
   }
   const token = await backendToken();
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+  const base = backendOrigin();
   if (!token || !base) return null;
   try {
     const res = await fetch(`${base}/api/v1/users/me`, {

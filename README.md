@@ -272,7 +272,8 @@ before. Apply migration 0042 first.
   manifest's `objects` name campaign, ad_campaign, article, video and
   asset (a Studio asset), each opening its own page. Reading a campaign's
   audience from the Admetos Graph uses a machine token with `events:read`.
-- Hosted MCP: `POST /api/mcp` (public URL `https://marketer.sh/api/mcp`,
+- [Orbit campaign deliveries](docs/ORBIT.md) use optional account-scoped draft request IDs. One request creates one campaign and one outbox event, even across concurrent deliveries.
+- Hosted MCP: `POST /api/mcp` (public URL `https://www.marketer.sh/api/mcp`,
   forwarded by a `next.config.js` rewrite) serves the same tools as
   `marketer-mcp` over Streamable HTTP, stateless JSON, for the Admetos MCP
   gateway. It accepts a personal access token or an Admetos `at+jwt` access

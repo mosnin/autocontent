@@ -182,8 +182,9 @@ class MarketerClient:
 
     # --------------------------------------------------------------- campaigns
 
-    async def list_campaigns(self) -> list[dict]:
-        resp = await self._request("GET", "/api/v1/campaigns")
+    async def list_campaigns(self, *, request_id: UUID | str | None = None) -> list[dict]:
+        params = {"request_id": str(request_id)} if request_id is not None else None
+        resp = await self._request("GET", "/api/v1/campaigns", params=params)
         return resp.json()
 
     async def get_campaign(self, campaign_id: UUID | str) -> dict:

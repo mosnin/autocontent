@@ -239,3 +239,56 @@ async def test_old_rows_are_pruned(pool):
     await pool.execute("update admetos_outbox set published_at = now() - interval '8 days'")
     await ob.drain(cfg=_cfg(), send=Bus().send)
     assert await _rows(pool) == []
+
+
+async def test_repeated_draft_delivery_is_one_campaign_and_one_outbox_event(pool):
+    from marketer import actor
+    from marketer.repos import campaigns
+
+    uid, other, request_id = await _user(pool), await _user(pool, "other"), uuid4()
+    fields = dict(user_id=uid, name="Review", budget_usd=Decimal("10"), request_id=request_id,
+                  goal={"metric": "clicks", "value": 4}, objective="Approved objective")
+    actor.bind("agt_fixture")
+    try:
+        drafts = await asyncio.gather(*(campaigns.create(**fields) for _ in range(16)))
+        assert len({draft.id for draft in drafts}) == 1
+        assert all(draft.status == "draft" for draft in drafts)
+        assert len(await _rows(pool)) == 1
+        assert len(await campaigns.list_for_user(uid, request_id=request_id)) == 1
+        assert await campaigns.list_for_user(other, request_id=request_id) == []
+        again = await campaigns.create(**(fields | {"budget_usd": Decimal("10.00")}))
+        assert again.id == drafts[0].id
+        for delta in ({"name": "New"}, {"budget_usd": Decimal("11")}, {"goal": None}):
+            with pytest.raises(campaigns.CampaignRequestConflict):
+                await campaigns.create(**(fields | delta))
+        actor.bind("agt_different")
+        with pytest.raises(campaigns.CampaignRequestConflict):
+            await campaigns.create(**fields)
+        assert len(await _rows(pool)) == 1
+        second = await campaigns.create(**(fields | {"user_id": other}))
+        assert second.id != drafts[0].id
+        await pool.execute("delete from campaigns where id=$1 and user_id=$2", second.id, other)
+        with pytest.raises(campaigns.CampaignRequestConflict):
+            await campaigns.create(**(fields | {"user_id": other}))
+        assert await campaigns.list_for_user(other, request_id=request_id) == []
+    finally:
+        actor.bind(None)
+
+
+async def test_draft_reservation_rolls_back_with_outbox_failure(pool, monkeypatch):
+    from marketer.repos import campaigns
+
+    async def unavailable(*args):
+        raise RuntimeError("simulated rollback")
+
+    uid, key = await _user(pool), uuid4()
+    fields = dict(user_id=uid, name="Plan", budget_usd=Decimal("1.00"), request_id=key)
+    with monkeypatch.context() as mp:
+        mp.setattr(ob, "queue_campaign", unavailable)
+        with pytest.raises(RuntimeError, match="rollback"):
+            await campaigns.create(**fields)
+    assert await campaigns.list_for_user(uid) == []
+    assert not await pool.fetchval("select 1 from campaign_requests where request_id=$1", key)
+    draft = await campaigns.create(**fields)
+    assert (await campaigns.list_for_user(uid, request_id=key))[0].id == draft.id
+    assert len(await _rows(pool)) == 1

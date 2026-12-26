@@ -6,9 +6,10 @@ spend_ledger through those foreign keys.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
@@ -35,6 +36,18 @@ def _row_to_item(row) -> CampaignItem:
     return CampaignItem(**d)
 
 
+class CampaignRequestConflict(Exception):
+    """The request ID belongs to different input, another actor or a deleted draft."""
+
+
+def _stamp(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat()
+
+
 async def create(
     *,
     user_id: str,
@@ -46,10 +59,39 @@ async def create(
     goal: dict | None = None,
     audience: dict | None = None,
     channels: list[str] | None = None,
+    request_id: UUID | None = None,
 ) -> Campaign:
     pool = await get_pool()
     # The campaign and its Admetos event commit together (admetos_outbox).
     async with pool.acquire() as conn, conn.transaction():
+        if request_id is not None:
+            # Omitted starts_at means "on first commit". Never hash a generated
+            # timestamp or mutable campaign state when reconciling an operation.
+            payload = [actor.current_id(), name, objective, format(budget_usd, ".2f"),
+                       _stamp(starts_at), _stamp(ends_at), goal, audience, channels or []]
+            encoded = json.dumps(payload, separators=(",", ":"), sort_keys=True,
+                                 allow_nan=False).encode("utf8")
+            fingerprint = hashlib.sha256(encoded).hexdigest()
+            reserved = await conn.fetchval(
+                """
+                insert into campaign_requests (user_id, request_id, request_hash)
+                values ($1, $2, $3) on conflict (user_id, request_id) do nothing
+                returning request_id
+                """, user_id, request_id, fingerprint,
+            )
+            if reserved is None:
+                # A concurrent insert waited for the first transaction to settle.
+                # In READ COMMITTED this next statement sees its final row.
+                prior = await conn.fetchrow(
+                    """
+                    select c.* from campaigns c join campaign_requests r
+                      on c.id = r.campaign_id and c.user_id = r.user_id
+                     where r.user_id = $1 and r.request_id = $2 and r.request_hash = $3
+                    """, user_id, request_id, fingerprint,
+                )
+                if prior is None:
+                    raise CampaignRequestConflict()
+                return _row_to_campaign(prior)
         if goal is None and audience is None and not channels:
             row = await conn.fetchrow(
                 """
@@ -74,6 +116,11 @@ async def create(
                 json.dumps(audience) if audience is not None else None, channels,
                 actor.current_id(),
             )
+        if request_id is not None:
+            await conn.execute(
+                "update campaign_requests set campaign_id = $3 where user_id = $1 and request_id = $2",
+                user_id, request_id, row["id"],
+            )
         await admetos_outbox.queue_campaign(conn, row["id"], "campaign.created")
     return _row_to_campaign(row)
 
@@ -87,8 +134,17 @@ async def get(campaign_id: UUID, *, user_id: str) -> Campaign | None:
     return _row_to_campaign(row) if row else None
 
 
-async def list_for_user(user_id: str) -> list[Campaign]:
+async def list_for_user(user_id: str, *, request_id: UUID | None = None) -> list[Campaign]:
     pool = await get_pool()
+    if request_id is not None:
+        row = await pool.fetchrow(
+            """
+            select c.* from campaigns c join campaign_requests r
+              on c.id = r.campaign_id and c.user_id = r.user_id
+             where r.user_id = $1 and r.request_id = $2
+            """, user_id, request_id,
+        )
+        return [_row_to_campaign(row)] if row else []
     rows = await pool.fetch(
         "select * from campaigns where user_id = $1 order by created_at desc",
         user_id,

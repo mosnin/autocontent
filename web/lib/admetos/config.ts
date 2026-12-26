@@ -11,6 +11,8 @@
  * share one answer.
  */
 
+import { backendOrigin } from "../backend-origin";
+
 /** This app's id in its manifest (public/.well-known/admetos-app.json). */
 export const ADMETOS_APP_ID = "marketer";
 
@@ -67,7 +69,7 @@ export function admetosConfig(source: EnvSource = process.env): AdmetosConfig | 
     audience: appAudience(),
     redirectUri: `${origin}${ADMETOS_CALLBACK_PATH}`,
     postLogoutRedirectUri: `${origin}/`,
-    apiBase: (source.NEXT_PUBLIC_API_BASE_URL ?? "").trim().replace(/\/+$/, ""),
+    apiBase: backendOrigin(source),
   };
 }
 
