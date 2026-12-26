@@ -547,6 +547,23 @@ class MarketerClient:
         resp = await self._request("GET", f"/api/v1/revenue/runs/{run_id}")
         return resp.json()
 
+    async def list_creative_versions(self) -> list[dict]:
+        """List immutable versions of paid creative for attribution."""
+        response = await self._request("GET", "/api/v1/revenue/variants")
+        return response.json()
+
+    async def campaign_opportunities(self, campaign_id: str) -> dict:
+        """Read qualified opportunities, objections and descriptive booking evidence. No spend is authorized."""
+        campaign_id = str(UUID(campaign_id))
+        response = await self._request("GET", f"/api/v1/revenue/opportunities/{campaign_id}")
+        return response.json()
+
+    async def campaign_retest(self, campaign_id: str) -> dict:
+        """Read the registered comparison and its observation windows. This is not a causal estimate."""
+        campaign_id = str(UUID(campaign_id))
+        response = await self._request("GET", f"/api/v1/revenue/experiments/{campaign_id}")
+        return response.json()
+
     async def campaign_revenue_proof(self, campaign_urn: str) -> dict:
         """What closed revenue stands behind one campaign, with its spend.
         Read before proposing a budget increase."""

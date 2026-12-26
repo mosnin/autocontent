@@ -71,6 +71,82 @@
     "actorid": "scalar",
     "idempotencykey": "scalar_2fafabd9891ed54c8822ab64d57d3c40ec95950f"
   },
+  "corrected": {
+    "specversion": "1.0",
+    "id": "01M7YRRT80S1W23BGJQ7RMYPJR",
+    "source": "adm://scalar",
+    "type": "com.admetos.scalar.deal.corrected",
+    "time": "2026-11-21T10:00:00.000Z",
+    "subject": "urn:admetos:scalar:deal:deal_1",
+    "datacontenttype": "application/json",
+    "data": {
+      "object": {
+        "is": "work",
+        "title": "Ada Lovelace in Enterprise",
+        "state": "done"
+      },
+      "links": [
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:contact:cnt_ada",
+          "is": "person",
+          "title": "Ada Lovelace"
+        },
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:company:ent_analytical",
+          "is": "organization",
+          "title": "Analytical Engines"
+        }
+      ],
+      "amount": 750000,
+      "currency": "USD",
+      "revision": 1795255200000,
+      "closedAt": "2026-11-20T10:00:00.000Z"
+    },
+    "orgid": "org_acme",
+    "actortype": "system",
+    "actorid": "scalar",
+    "idempotencykey": "scalar_df6662476f3f2d8ee45982181118f2cb74ef0d98"
+  },
+  "reopened": {
+    "specversion": "1.0",
+    "id": "01M81B5H80WA0WXAN13T8Z525J",
+    "source": "adm://scalar",
+    "type": "com.admetos.scalar.deal.reopened",
+    "time": "2026-11-22T10:00:00.000Z",
+    "subject": "urn:admetos:scalar:deal:deal_1",
+    "datacontenttype": "application/json",
+    "data": {
+      "object": {
+        "is": "work",
+        "title": "Ada Lovelace in Enterprise",
+        "state": "active"
+      },
+      "links": [
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:contact:cnt_ada",
+          "is": "person",
+          "title": "Ada Lovelace"
+        },
+        {
+          "rel": "about",
+          "urn": "urn:admetos:scalar:company:ent_analytical",
+          "is": "organization",
+          "title": "Analytical Engines"
+        }
+      ],
+      "amount": null,
+      "currency": null,
+      "revision": 1795341600000,
+      "closedAt": null
+    },
+    "orgid": "org_acme",
+    "actortype": "system",
+    "actorid": "scalar",
+    "idempotencykey": "scalar_6b7610c85721631b59437e1e39578a5b35fea001"
+  },
   "lost": {
     "specversion": "1.0",
     "id": "01M7W6C380VWEGD47ZBW0M2ZYT",

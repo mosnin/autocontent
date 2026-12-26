@@ -12,7 +12,7 @@ import hashlib
 import hmac
 import json
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -30,7 +30,7 @@ from marketer.revenue.contracts import (
 )
 from marketer.revenue.sources import ScalarSource, SourceRefused
 
-T0 = datetime(2026, 11, 1, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 1, tzinfo=UTC)
 PERSON = "urn:admetos:scalar:contact:c1"
 OTHER = "urn:admetos:scalar:contact:c2"
 ADS = "urn:admetos:marketer:ad_campaign:11111111-1111-1111-1111-111111111111"
@@ -55,7 +55,10 @@ def outcome(oid="o1", state="won", value=250_000, subject=PERSON, ref=DEAL,
                    observed_at=observed or closed, evidence_level=level)
 
 
-def run(touches, outcomes, consents, policy=Policy(), as_of=T0 + timedelta(days=10)):
+DEFAULT_POLICY = Policy()
+
+
+def run(touches, outcomes, consents, policy=DEFAULT_POLICY, as_of=T0 + timedelta(days=10)):
     return engine.attribute(touches=touches, outcomes=outcomes, consents=consents,
                             policy=policy, as_of=as_of)
 
@@ -210,6 +213,7 @@ def test_proof_needs_enough_signed_closed_deals():
     stored = engine.run_to_dict(run([touch("t1")], _deals(2), [consent()]))
     p = engine.campaign_proof(campaign_urn=ADS, run=stored, policy=policy, spend_minor=50_00)
     assert p.status == "insufficient_evidence" and p.proven_revenue_minor == 200_00
+    assert p.return_on_spend is None
     stored = engine.run_to_dict(run([touch("t1")], _deals(3), [consent()]))
     p = engine.campaign_proof(campaign_urn=ADS, run=stored, policy=policy, spend_minor=50_00)
     assert p.status == "proven" and p.return_on_spend == "6.00"
@@ -250,9 +254,9 @@ def test_conversion_needs_consent_evidence_and_a_person():
     d = engine.evaluate_conversion(outcome=outcome(level="api_reported"), evidence=None,
                                    conversion_consent=None, policy=on, destination="google_ads")
     assert set(d.blocked_reasons) == {"conversion_consent_missing", "evidence_missing", "source_not_signed"}
-    args = dict(outcome=outcome(), evidence={"attributed": True},
-                conversion_consent=consent(purpose="conversion_feedback"), policy=on,
-                destination="google_ads")
+    args = {"outcome": outcome(), "evidence": {"attributed": True},
+                "conversion_consent": consent(purpose="conversion_feedback"), "policy": on,
+                "destination": "google_ads"}
     assert engine.evaluate_conversion(**args).state == "preview"
     approved = engine.evaluate_conversion(**args, approved_by="owner@example.com")
     assert approved.state == "approved"
@@ -335,7 +339,7 @@ def test_scalar_source_fails_closed():
 
 
 def test_a_won_deal_without_a_value_is_never_credited():
-    t0 = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    t0 = datetime(2026, 11, 1, tzinfo=UTC)
     o = Outcome(id="o1", source="scalar", source_ref=DEAL, subject=PERSON, state="won",
                 value_minor=None, currency=None, closed_at=t0, observed_at=t0,
                 evidence_level="signed_source", not_creditable="no_amount")
@@ -352,3 +356,82 @@ def test_a_won_deal_without_a_value_is_never_credited():
     d = engine.evaluate_conversion(outcome=o, evidence=None, conversion_consent=None,
                                    policy=Policy(deliveries_enabled=True), destination="google_ads")
     assert "not_creditable" in d.blocked_reasons and d.state == "blocked"
+
+
+@pytest.mark.parametrize(("day", "expected"), [(4, 0), (5, 1250000), (6, 750000), (7, 0), (8, 0)])
+def test_replay_is_independent_of_delivery_order_and_duplicates(day, expected):
+    from itertools import permutations
+
+    observations = [
+        outcome("win", value=1250000),
+        outcome("correct", value=750000, observed=T0 + timedelta(days=6)),
+        outcome("reopen", state="open", value=None, currency=None, closed=None,
+                observed=T0 + timedelta(days=7)),
+        outcome("lose", state="lost", closed=T0 + timedelta(days=8)),
+    ]
+    for order in permutations(observations):
+        result = run([touch("t1")], [*order, observations[0]], [consent()], as_of=T0 + timedelta(days=day))
+        assert result.revenue.get("USD", {}).get("attributed_minor", 0) == expected
+        assert len(result.outcomes) == int(day >= 5)
+
+
+def test_conflicting_revisions_never_credit_a_win():
+    a, b = outcome("a"), outcome("b", value=1)
+    for records in ([a, b, a], [b, a, b]):
+        result = run([touch("t")], records, [consent()])
+        assert result.outcomes[0].reason == "conflicting_revision"
+        assert not result.rows
+    final = outcome("c", observed=T0 + timedelta(days=6))
+    assert engine.latest_outcomes([a, final, b]) == [final]
+
+
+def test_revenue_and_spend_use_the_same_completed_utc_days():
+    deals = [outcome(str(i), value=100000, ref=DEAL + str(i)) for i in range(3)]
+    for day, count, ratio in [(5, 0, None), (6, 3, "3.00"), (35, 3, "3.00"), (36, 0, None)]:
+        stored = engine.run_to_dict(run([touch("t")], deals, [consent()], policy=Policy(window_days=7),
+                                        as_of=T0 + timedelta(days=day, hours=12)))
+        proof = engine.campaign_proof(campaign_urn=ADS, run=stored, policy=Policy(window_days=7),
+                                      spend_minor=100000)
+        assert proof.counted_outcomes == count
+        assert proof.proven_revenue_minor == count * 100000
+        assert proof.return_on_spend == ratio
+        assert proof.conversion is None
+
+
+def test_corrections_keep_the_original_close_period():
+    old = outcome("before")
+    corrected = outcome("after", value=2000, observed=T0 + timedelta(days=42))
+    stored = engine.run_to_dict(run([touch("t")], [old, corrected], [consent()], as_of=T0 + timedelta(days=43)))
+    assert stored["revenue"]["USD"]["attributed_minor"] == 2000
+    proof = engine.campaign_proof(campaign_urn=ADS, run=stored, policy=Policy(), spend_minor=100)
+    assert not proof.counted_outcomes and proof.return_on_spend is None
+
+
+@pytest.mark.parametrize("currency", ["EUR", "USD"])
+def test_no_ratio_for_inconsistent_evidence_or_mismatched_currency(currency):
+    stored = engine.run_to_dict(run([touch("t")], [outcome(currency=currency)], [consent()]))
+    if currency == "USD":
+        stored["rows"][0]["revenue_minor"] += 1
+    proof = engine.campaign_proof(campaign_urn=ADS, run=stored, policy=Policy(), spend_minor=1)
+    assert proof.return_on_spend is None
+    if currency == "USD":
+        assert proof.status == "not_proven" and not proof.counted_outcomes
+    else:
+        assert proof.currency == "EUR"
+
+
+def test_rewon_deal_at_same_price_requires_its_own_decision():
+    args = {"destination": "google_ads", "policy": Policy(deliveries_enabled=True),
+                "evidence": {"attributed": True}, "conversion_consent": consent(purpose="conversion_feedback")}
+    first = engine.evaluate_conversion(outcome=outcome("v1"), **args)
+    second = engine.evaluate_conversion(outcome=outcome("v2", closed=T0 + timedelta(days=8)), **args)
+    assert first.idempotency_key != second.idempotency_key
+
+
+@pytest.mark.parametrize("state", ["denied", "revoked"])
+def test_permission_ties_never_grant_attribution(state):
+    grant = consent(cid="zz")
+    refusal = consent(cid="aa", state=state)
+    for order in ([grant, refusal], [refusal, grant]):
+        assert engine.consent_at(order, PERSON, "attribution", T0) == refusal
+        assert not run([touch("t1")], [outcome()], order).rows

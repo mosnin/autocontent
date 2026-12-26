@@ -192,3 +192,18 @@ def register(mcp: Any, client_factory: ClientFactory) -> None:
     async def revenue_audit() -> str:
         async with client_factory() as c:
             return _out(await c.revenue_audit())
+
+    @mcp.tool(description="List immutable versions of paid creative for attribution.")
+    async def list_creative_versions() -> str:
+        async with client_factory() as c:
+            return _out(await c.list_creative_versions())
+
+    @mcp.tool(description="Read qualified opportunities, objections and descriptive booking evidence. No spend is authorized.")
+    async def campaign_opportunities(campaign_id: str) -> str:
+        async with client_factory() as c:
+            return _out(await c.campaign_opportunities(campaign_id))
+
+    @mcp.tool(description="Read the registered comparison and its observation windows. This is not a causal estimate.")
+    async def campaign_retest(campaign_id: str) -> str:
+        async with client_factory() as c:
+            return _out(await c.campaign_retest(campaign_id))

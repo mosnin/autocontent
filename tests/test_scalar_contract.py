@@ -39,11 +39,13 @@ def _parse(env: dict):
     return ScalarSource().parse(body, sig, [SECRET], now=1_800_000_000 + 5)
 
 
-@pytest.mark.skipif(not PUBLISHER.is_file() or shutil.which("npx") is None,
+@pytest.mark.skipif(not PUBLISHER.is_file() or shutil.which("node") is None,
                     reason="no Scalar checkout or node here; the vendored fixture still runs below")
 def test_fixture_is_what_scalar_publishes_today():
+    major = int(subprocess.check_output(["node", "-p", "process.versions.node.split('.')[0]"], text=True))
+    runner = ["node"] if major >= 24 else ["npx", "--yes", "tsx"]
     out = subprocess.run(
-        ["npx", "--yes", "tsx", str(SCRIPT)], cwd=ROOT, capture_output=True, text=True,
+        [*runner, str(SCRIPT)], cwd=ROOT, capture_output=True, text=True,
         env={**os.environ, "SCALAR_REPO": str(SCALAR)}, timeout=180, check=True,
     )
     assert json.loads(out.stdout) == _events(), (
@@ -108,5 +110,45 @@ def test_the_card_state_must_agree_with_the_event_type():
 def test_another_app_cannot_pass_as_scalar():
     env = json.loads(json.dumps(_events()["won"]))
     env["source"] = "adm://marketer"
+    with pytest.raises(SourceRefused):
+        _parse(env)
+
+
+def test_correction_keeps_the_original_close_and_reopening_removes_credit():
+    events = _events()
+    original = _parse(events["won"])
+    update = _parse(events["corrected"])
+    reopened = _parse(events["reopened"])
+    assert update.source_ref == reopened.source_ref == original.source_ref
+    assert update.closed_at == original.closed_at < update.observed_at < reopened.observed_at
+    assert update.state == "won" and update.value_minor == 750000
+    assert reopened.state == "open"
+    assert reopened.closed_at is reopened.value_minor is reopened.currency is None
+
+
+@pytest.mark.parametrize(("name", "field", "value"), [
+    ("corrected", "revision", True), ("corrected", "revision", 1),
+    ("corrected", "revision", None), ("reopened", "revision", 10**30),
+    ("corrected", "closedAt", "2099-01-01T00:00:00Z"),
+    ("reopened", "amount", 0), ("reopened", "currency", "USD"),
+    ("reopened", "closedAt", "2026-11-20T10:00:00Z"),
+])
+def test_inconsistent_revisions_are_rejected_even_when_signed(name, field, value):
+    env = _events()[name]
+    env["data"][field] = value
+    with pytest.raises(SourceRefused):
+        _parse(env)
+
+
+def test_a_legacy_correction_without_a_close_never_credits_its_edit_date():
+    env = _events()["corrected"]
+    del env["data"]["closedAt"]
+    update = _parse(env)
+    assert update.closed_at is None and update.not_creditable == "missing_close_time"
+
+
+def test_ambiguous_contact_cannot_receive_the_credit():
+    env = _events()["corrected"]
+    env["data"]["links"].append({"is": "person", "rel": "about", "urn": "urn:admetos:scalar:contact:c9"})
     with pytest.raises(SourceRefused):
         _parse(env)

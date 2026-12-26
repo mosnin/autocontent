@@ -19,9 +19,9 @@ route: it is signed by the Admetos event bus instead.
 """
 from __future__ import annotations
 
+import json
 import logging
-from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -31,7 +31,7 @@ from pydantic import BaseModel, Field
 from marketer import admetos_bus
 from marketer.db import get_pool
 from marketer.repos import revenue as repo
-from marketer.revenue import engine
+from marketer.revenue import claims, engine, experiments, opportunities
 from marketer.revenue.capture import CAPTURE_POLICY_VERSION, apply_capture_policy
 from marketer.revenue.contracts import (
     ENGINE_VERSION,
@@ -46,6 +46,7 @@ from marketer.revenue.sources import (
     scalar_source,
     validate_outcome_fields,
 )
+from marketer.services.revenue_signal import campaign_evidence, inputs_changed
 
 from ..auth import AuthCtx, CurrentUser, require_person
 
@@ -58,11 +59,11 @@ MAX_EVENT_BYTES = 128 * 1024
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _aware(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 def _refuse(e: SourceRefused) -> HTTPException:
@@ -90,7 +91,8 @@ async def overview(ctx: AuthCtx = CurrentUser) -> dict:
         ctx.user_id,
     )
     campaigns: list[dict] = []
-    if run is not None:
+    stale = run is not None and await inputs_changed(ctx.user_id, run, policy)
+    if run is not None and not stale:
         rows = run.result.get("rows", [])[:12]
         names = await repo.campaign_names(ctx.user_id, [r["campaign_urn"] for r in rows])
         pol = policy.engine()
@@ -111,6 +113,7 @@ async def overview(ctx: AuthCtx = CurrentUser) -> dict:
             })
     return {
         "engine": ENGINE_VERSION,
+        "needs_refresh": stale,
         "policy": policy.model_dump(mode="json"),
         "sources": [s.describe() for s in all_sources()],
         "counts": {k: int(counts[k]) for k in ("touches", "deals", "subjects", "awaiting")},
@@ -224,6 +227,8 @@ async def record_touch(body: TouchBody, ctx: AuthCtx = CurrentUser) -> dict:
     """Record one consented touch between a subject and a campaign. Refused
     (409) without attribution consent in force at the time of the touch;
     refused (404) when the campaign is not one of yours."""
+    if body.idempotency_key.startswith("scalar-response:"):
+        raise HTTPException(422, "reserved response key")
     if why := subject_problem(body.subject):
         raise HTTPException(422, why)
     channel = campaign_channel(body.campaign_urn)
@@ -238,12 +243,17 @@ async def record_touch(body: TouchBody, ctx: AuthCtx = CurrentUser) -> dict:
     consent = await repo.consent_in_force(ctx.user_id, body.subject, "attribution", occurred)
     if consent is None or consent.state != "granted":
         raise HTTPException(status.HTTP_409_CONFLICT, "no attribution consent in force for this subject")
+    current = await repo.consent_in_force(ctx.user_id, body.subject, "attribution", _now())
+    if current is None or current.state != "granted":
+        raise HTTPException(status.HTTP_409_CONFLICT, "attribution consent is no longer active")
     kept, decisions = apply_capture_policy(body.fields, consent_granted=True)
     row, created = await repo.add_touch(
         user_id=ctx.user_id, subject=body.subject, campaign_urn=body.campaign_urn,
         channel=channel, occurred_at=occurred, fields=kept,
         field_decisions=[d.__dict__ for d in decisions], idempotency_key=body.idempotency_key,
     )
+    if not created and (row.subject != body.subject or row.campaign_urn != body.campaign_urn):
+        raise HTTPException(status.HTTP_409_CONFLICT, "touch key already used for a different subject or campaign")
     return {
         "touch": row.model_dump(mode="json"),
         "created": created,
@@ -330,7 +340,7 @@ async def create_run(body: RunBody | None = None, ctx: AuthCtx = CurrentUser) ->
     if as_of > _now():
         raise HTTPException(422, "as_of cannot be in the future")
     policy = await repo.get_policy(ctx.user_id)
-    touches, outcomes, consents, truncated = await repo.load_ledgers(ctx.user_id)
+    touches, outcomes, consents, truncated = await repo.load_ledgers(ctx.user_id, as_of=as_of)
     if truncated:
         raise HTTPException(
             413, f"more than {repo.MAX_LEDGER_ROWS} rows in a ledger; narrow the window before running")
@@ -373,7 +383,7 @@ async def get_run(run_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
     run = await repo.get_run(run_id, user_id=ctx.user_id)
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "run not found")
-    touches, outcomes, _consents, _ = await repo.load_ledgers(ctx.user_id)
+    touches, outcomes, _consents, _ = await repo.load_ledgers(ctx.user_id, as_of=run.as_of)
     issues = engine.reconcile(run.result, outcomes=outcomes, touches=touches)
     urns = {r["campaign_urn"] for r in run.result.get("rows", [])}
     for ev in run.result.get("outcomes", []):
@@ -399,23 +409,13 @@ async def campaign_proof(
     campaign_urn: str = Query(..., min_length=1, max_length=256), ctx: AuthCtx = CurrentUser
 ) -> dict:
     """What the latest run proves about one campaign, with Marketer's own
-    spend on it over the policy window. Read this before scaling a budget:
+    spend over 30 completed UTC days. Read this before scaling a budget:
     it never says "scale", only what closed revenue stands behind it."""
     if campaign_channel(campaign_urn) is None:
         raise HTTPException(422, "campaign_urn must be a Marketer campaign URN")
     if not await repo.campaign_owned(ctx.user_id, campaign_urn):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "campaign not found")
-    policy = await repo.get_policy(ctx.user_id)
-    run = await repo.latest_run(ctx.user_id)
-    spend = await repo.campaign_spend_minor(ctx.user_id, campaign_urn, days=policy.window_days)
-    proof = engine.campaign_proof(
-        campaign_urn=campaign_urn, run=run.result if run else None,
-        policy=policy.engine(), spend_minor=spend,
-    )
-    out = asdict(proof)
-    out["run_id"] = str(run.id) if run else None
-    out["spend_window_days"] = policy.window_days
-    return out
+    return await campaign_evidence(ctx.user_id, campaign_urn)
 
 
 # --------------------------------------------------------------- conversions
@@ -433,10 +433,13 @@ async def _evaluate(ctx: AuthCtx, outcome_id: UUID, destination: str, approved_b
     policy = await repo.get_policy(ctx.user_id)
     run = await repo.latest_run(ctx.user_id)
     evidence = None
-    if run is not None:
+    if (run is not None and not await inputs_changed(ctx.user_id, run, policy)
+            and await repo.outcome_is_current(ctx.user_id, outcome)):
         evidence = next(
             (e for e in run.result.get("outcomes", [])
-             if e.get("source_ref") == outcome.source_ref and e.get("attributed")),
+             if e.get("outcome_id") == str(outcome.id) and e.get("source_ref") == outcome.source_ref
+             and e.get("source") == outcome.source and e.get("attributed") and e.get("state") == "won"
+             and e.get("value_minor") == outcome.value_minor and e.get("currency") == outcome.currency),
             None,
         )
     consent = (
@@ -539,7 +542,7 @@ async def list_audit(
 async def scalar_events(
     request: Request, admetos_signature: str | None = Header(default=None),
 ) -> dict:
-    """Scalar deal events (deal.won, deal.lost) from the Admetos event bus.
+    """Scalar closures, corrections and reopenings from the Admetos event bus.
     Signed with the secret of the delivering org's own subscription, never
     authenticated by a user token. Off (503) unless the bus is configured.
     The event's org must map to exactly one Marketer account; a verified
@@ -555,20 +558,34 @@ async def scalar_events(
     if len(body) > MAX_EVENT_BYTES:
         raise HTTPException(413, "event too large")
     org_id = peek_org(body)
-    secrets = (
-        await admetos_bus.held_secrets(org_id, cfg, admetos_bus.CONSUMED_EVENT_TYPES) if org_id else []
-    )
     try:
-        report = source.parse(body, admetos_signature, secrets)
-    except SourceRefused as e:
-        raise _refuse(e) from e
+        peek = json.loads(body)
+    except ValueError:
+        peek = None
+    kind = peek.get("type") if isinstance(peek, dict) else None
+    # The untrusted type only narrows the candidate secrets. Verify the
+    # complete body and enforce the exact signature scope before any write.
+    allowed = (*admetos_bus.CONSUMED_EVENT_TYPES, *admetos_bus.OPPORTUNITY_TYPES)
+    filters = (kind,) if kind in allowed else ()
+    secrets = await admetos_bus.held_secrets(org_id, cfg, filters) if org_id and filters else []
+    try:
+        if kind in admetos_bus.OPPORTUNITY_TYPES:
+            event, data = opportunities.parse_receipt(body, admetos_signature, secrets, now=_now())
+        else:
+            report = source.parse(body, admetos_signature, secrets)
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
     pool = await get_pool()
-    users = await pool.fetch(
-        "select id from users where admetos_org_id = $1 limit 2", report.org_id)
+    users = await pool.fetch("select id from users where admetos_org_id = $1 limit 2", org_id)
     if len(users) != 1:
-        log.warning("revenue.scalar: org %s maps to %d accounts; ignored trace=%s", report.org_id, len(users), trace_id)
+        log.warning("revenue.scalar: org %s maps to %d accounts; ignored trace=%s", org_id, len(users), trace_id)
         return {"accepted": False, "ignored": "org is not mapped to exactly one account"}
     user_id = users[0]["id"]
+    if kind in admetos_bus.OPPORTUNITY_TYPES:
+        try:
+            return await opportunities.ingest(user_id, event, data)
+        except SourceRefused as exc:
+            raise _refuse(exc) from exc
     row, created = await repo.add_outcome(
         user_id=user_id, source=report.source, event_id=report.event_id,
         source_ref=report.source_ref, subject=report.subject, state=report.state,
@@ -577,6 +594,14 @@ async def scalar_events(
         raw_sha256=report.raw_sha256, not_creditable_reason=report.not_creditable,
         title=report.title,
     )
+    if not created and (
+        row.source_ref, row.subject, row.state, row.value_minor, row.currency,
+        row.closed_at, row.observed_at, row.not_creditable_reason,
+    ) != (
+        report.source_ref, report.subject, report.state, report.value_minor, report.currency,
+        report.closed_at, report.observed_at, report.not_creditable,
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "event id reused for a different outcome")
     if created:
         detail = {"source": "scalar", "source_ref": report.source_ref, "state": report.state}
         if report.not_creditable:
@@ -586,3 +611,66 @@ async def scalar_events(
             target_type="outcome", target_id=str(row.id), detail=detail,
         )
     return {"accepted": True, "duplicate": not created}
+
+
+class VariantBody(BaseModel):
+    campaign_id: UUID
+    creative_id: UUID
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+@router.get("/variants")
+async def list_variants(ctx: AuthCtx = CurrentUser) -> list[dict]:
+    return await opportunities.variants(ctx.user_id)
+
+
+@router.post("/variants", status_code=201)
+async def issue_variant(body: VariantBody, ctx: AuthCtx = CurrentUser) -> dict:
+    require_person(ctx, "issues campaign references")
+    try:
+        return await opportunities.issue(ctx.user_id, body.campaign_id, body.creative_id, body.fingerprint)
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+@router.get("/opportunities/{campaign_id}")
+async def opportunity_report(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
+    try:
+        return await opportunities.report(ctx.user_id, campaign_id, _now())
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+class RetestBody(BaseModel):
+    candidate: UUID
+    control: UUID
+
+
+@router.get("/experiments/{campaign_id}")
+async def experiment_status(campaign_id: UUID, ctx: AuthCtx = CurrentUser) -> dict:
+    try:
+        return await experiments.track(ctx.user_id, campaign_id, _now())
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+@router.post("/experiments/{campaign_id}")
+async def register_experiment(campaign_id: UUID, body: RetestBody, ctx: AuthCtx = CurrentUser) -> dict:
+    require_person(ctx, "registers prospective observations")
+    try:
+        return await experiments.track(ctx.user_id, campaign_id, _now(), (body.candidate, body.control))
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc
+
+
+class ApprovalBody(BaseModel):
+    build: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/claims/{campaign_id}/{incident}/review")
+async def review_repair(campaign_id: UUID, incident: UUID, body: ApprovalBody, ctx: AuthCtx = CurrentUser) -> dict:
+    require_person(ctx, "reviews product evidence")
+    try:
+        return await claims.approve(ctx.user_id, campaign_id, incident, body.build, _now())
+    except SourceRefused as exc:
+        raise _refuse(exc) from exc

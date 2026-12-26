@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import asdict
+from datetime import UTC, datetime
 from uuid import UUID
 
 from ..repos import revenue as repo
@@ -26,20 +27,47 @@ def ad_campaign_urn(campaign_id: UUID | str) -> str:
     return format_urn("marketer", "ad_campaign", str(campaign_id))
 
 
+async def inputs_changed(user_id: str, run: repo.RunRow, policy: repo.RevenuePolicy) -> bool:
+    return (
+        run.model != policy.attribution_model or run.window_days != policy.window_days
+        or run.version != engine.ENGINE_VERSION or run.as_of > datetime.now(UTC)
+        or await repo.evidence_changed(user_id, run.as_of)
+    )
+
+
+async def campaign_evidence(user_id: str, urn: str, *, days: int = engine.REPORT_DAYS) -> dict:
+    """Use one run and one UTC interval. Touch eligibility remains independent."""
+    policy = await repo.get_policy(user_id)
+    run = await repo.latest_run(user_id)
+    now = datetime.now(UTC)
+    cutoff = run.as_of if run else now
+    start, end = engine.reporting_period(cutoff, days)
+    metadata = {
+        "run_id": str(run.id) if run else None,
+        "spend_window_days": days, "spend_currency": "USD",
+        "touch_window_days": policy.window_days,
+        "period_start": start.isoformat(), "period_end_exclusive": end.isoformat(),
+    }
+    stale = run is not None and (
+        end != engine.reporting_period(now, days)[1] or await inputs_changed(user_id, run, policy)
+    )
+    spend = await repo.campaign_spend_minor(user_id, urn, days=days, as_of=cutoff)
+    proof = engine.campaign_proof(
+        campaign_urn=urn, run=run.result if run and not stale else None,
+        policy=policy.engine(), spend_minor=spend, period=(start, end),
+    )
+    if stale:
+        proof.reasons = ["attribution inputs or reporting period changed, refresh the run"]
+        proof.run_as_of = cutoff.isoformat()
+    return {**asdict(proof), **metadata, "needs_refresh": stale}
+
+
 async def proof_for_ad_campaign(user_id: str, campaign_id: UUID | str) -> dict:
     urn = ad_campaign_urn(campaign_id)
     try:
-        policy = await repo.get_policy(user_id)
-        run = await repo.latest_run(user_id)
-        spend = await repo.campaign_spend_minor(user_id, urn, days=policy.window_days)
-        proof = engine.campaign_proof(
-            campaign_urn=urn, run=run.result if run else None,
-            policy=policy.engine(), spend_minor=spend,
-        )
-    except Exception:  # noqa: BLE001 - evidence must never break the money path
+        out = await campaign_evidence(user_id, urn)
+        out.pop("conversion", None)
+        return out
+    except Exception:
         log.exception("revenue proof unavailable for %s", urn)
         return {"campaign_urn": urn, "status": "unavailable"}
-    out = asdict(proof)
-    out.pop("conversion", None)
-    out["run_id"] = str(run.id) if run else None
-    return out
