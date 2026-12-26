@@ -270,6 +270,58 @@ class FakeBus:
         raise AssertionError(url)
 
 
+@pytest.mark.parametrize("alternate_first", (False, True))
+async def test_scalar_mixed_publishers_keep_one_outcome_per_revision(pool, monkeypatch, alternate_first):
+    """A change to the delivery key does not create a second booking."""
+    import asyncio
+    from pathlib import Path
+
+    from backend.routes import revenue as r
+    from marketer import admetos_bus
+    from marketer.repos import revenue as repo
+
+    org = f"org_{uuid4().hex[:8]}"
+    uid, _, _ = await _setup(pool, org=org)
+    cfg = admetos_bus.BusConfig(
+        issuer="https://issuer.test", client_id="marketer-web", client_secret="s",
+        events_url="https://events.test", secret_key=b"k" * 32,
+    )
+    monkeypatch.setattr(admetos_bus, "bus_config", lambda: cfg)
+    admetos_bus.reset_token_cache()
+    bus = FakeBus()
+    await admetos_bus.ensure_subscriptions(org, cfg=cfg, send=bus.send, origin="https://marketer.test")
+    secrets = {row["filter"]: f"whsec_{sid}" for sid, row in bus.subs.items()}
+
+    async def deliver(event):
+        request, signature = _scalar_request(event, secrets[event["type"]])
+        return await r.scalar_events(request, admetos_signature=signature)
+
+    events = json.loads((Path(__file__).parents[1] / "fixtures/scalar/deal_events.json").read_text())
+    won = events["won"] | {"orgid": org}
+    # Same CloudEvent in the Orbit campaign branch fixture at 2119b2c.
+    alternate = won | {"idempotencykey": "scalar_c0ddaa3a9eb009017dd06f02ba6cc86bab9ecbbf"}
+    assert won["idempotencykey"] != alternate["idempotencykey"]
+    first, second = (alternate, won) if alternate_first else (won, alternate)
+    assert await deliver(first) == {"accepted": True, "duplicate": False}
+    results = await asyncio.gather(*(deliver(ev) for ev in (second, first, second, first)))
+    assert all(result == {"accepted": True, "duplicate": True} for result in results)
+    [initial] = await repo.list_outcomes(uid)
+    assert initial.value_minor == won["data"]["amount"]
+    with pytest.raises(HTTPException) as conflict:
+        await deliver(second | {"data": {**won["data"], "amount": 1}})
+    assert conflict.value.status_code == 409
+    for name in ("corrected", "reopened"):
+        revision = events[name] | {"orgid": org}
+        assert await deliver(revision) == {"accepted": True, "duplicate": False}
+        assert await deliver(first) == {"accepted": True, "duplicate": True}
+        [latest] = await repo.list_outcomes(uid)
+        assert latest.event_id == revision["id"]
+        assert latest.value_minor == revision["data"]["amount"]
+    assert latest.state == "open" and not await repo.outcome_is_current(uid, initial)
+    assert await pool.fetchval("select count(*) from revenue_outcomes where user_id=$1", uid) == 3
+    assert sum(a.action == "outcome.reported" for a in await repo.list_audit(uid)) == 3
+
+
 async def test_scalar_webhook_subscribes_maps_org_and_dedupes(pool, monkeypatch):
     import base64
 
