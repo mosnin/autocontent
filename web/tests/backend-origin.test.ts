@@ -31,3 +31,24 @@ test("unsafe or credential-bearing service addresses are rejected", () => {
   }
   assert.equal(backendOrigin({}), "");
 });
+
+test("managed Admetos deployments cannot fall back to Clerk or split the API origin", () => {
+  const env = {
+    ADMETOS_REQUIRED: "true",
+    ADMETOS_ISSUER: "https://accounts.example",
+    ADMETOS_CLIENT_ID: "local-test",
+    ADMETOS_CLIENT_SECRET: "fixture",
+    MARKETER_API_BASE_URL: "https://api.marketer.test",
+  };
+  assert.equal(admetosConfig(env)?.apiBase, env.MARKETER_API_BASE_URL);
+  for (const override of [
+    { ADMETOS_ISSUER: "http://accounts.example" },
+    { ADMETOS_ISSUER: "bad" },
+    { ADMETOS_CLIENT_ID: "" },
+    { ADMETOS_CLIENT_SECRET: " " },
+    { ADMETOS_REQUIRED: "maybe" },
+    { MARKETER_API_BASE_URL: "" },
+    { NEXT_PUBLIC_API_BASE_URL: "https://other.marketer.test" },
+  ]) assert.throws(() => admetosConfig({ ...env, ...override }));
+  assert.equal(admetosConfig({ ADMETOS_REQUIRED: "false" }), null);
+});

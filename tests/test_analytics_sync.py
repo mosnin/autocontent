@@ -49,6 +49,7 @@ def _stub_modal(monkeypatch):
         def apt_install(self, *a, **kw): return self
         def pip_install_from_pyproject(self, *a, **kw): return self
         def add_local_python_source(self, *a, **kw): return self
+        def add_local_dir(self, *a, **kw): return self
 
     fake_modal.App = _FakeApp
     fake_modal.Volume = _FakeVolume

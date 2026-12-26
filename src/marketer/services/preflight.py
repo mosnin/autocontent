@@ -458,18 +458,19 @@ def check_web_origin() -> CheckResult:
 
 
 def check_hosted_safety() -> CheckResult:
-    """Public Clerk signup + billing off burns the operator's provider keys."""
+    """Check provider spending for the actual identity configuration."""
+    from .. import admetos  # noqa: PLC0415
+
+    using_admetos = admetos.enabled()
     if settings.billing_enabled:
         return _ok("hosted_safety", "Billing enabled — pipeline spend requires prepaid credit.")
-    if not settings.clerk_jwks_url:
-        return _ok(
-            "hosted_safety",
-            "No Clerk JWKS configured — public signup is not wired.",
-        )
+    if not settings.clerk_jwks_url and not using_admetos:
+        return _ok("hosted_safety", "No public sign-in configured.")
+    authority = "Admetos" if using_admetos else "Clerk"
     if settings.allow_unbilled_usage:
         return _warn(
             "hosted_safety",
-            "Clerk auth is configured but billing is off and "
+            f"{authority} auth is configured but billing is off and "
             "MARKETER_ALLOW_UNBILLED_USAGE is true — any signed-up user "
             "can spend this deployment's provider keys, limited only by "
             "the spend caps they set. Enable billing for hosted SaaS, or "
@@ -477,7 +478,7 @@ def check_hosted_safety() -> CheckResult:
         )
     return _error(
         "hosted_safety",
-        "Clerk auth is configured, billing is off, and "
+        f"{authority} auth is configured, billing is off, and "
         "MARKETER_ALLOW_UNBILLED_USAGE is false — pipeline spend is "
         "refused. Enable MARKETER_BILLING_ENABLED or turn unbilled "
         "usage back on for self-host.",
@@ -485,6 +486,10 @@ def check_hosted_safety() -> CheckResult:
 
 
 def check_clerk_audience() -> CheckResult:
+    from .. import admetos  # noqa: PLC0415
+
+    if admetos.enabled():
+        return _ok("clerk_audience", "Admetos is active. Clerk sign-in is disabled.")
     if not settings.clerk_jwks_url:
         return _ok("clerk_audience", "Clerk unset — audience check not applicable.")
     if settings.clerk_audience:

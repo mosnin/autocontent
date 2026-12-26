@@ -80,6 +80,9 @@ async def _budget_spent_handler(request, exc: Exception):
 
 
 def create_app() -> FastAPI:
+    from marketer.admetos import verify_deployment_identity  # noqa: PLC0415
+
+    verify_deployment_identity()
     _configure_logging()
 
     app = FastAPI(title="marketer api", version="0.1.0", lifespan=_lifespan)

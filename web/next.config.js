@@ -61,7 +61,8 @@ const nextConfig = {
   // when the request is same-origin. Nothing is reimplemented here - the
   // request is forwarded verbatim, headers and all.
   async rewrites() {
-    const { backendOrigin } = await import("./lib/backend-origin.js");
+    const { backendOrigin, verifyDeploymentIdentity } = await import("./lib/backend-origin.js");
+    verifyDeploymentIdentity();
     const api = backendOrigin();
     if (!api) return [];
     return [

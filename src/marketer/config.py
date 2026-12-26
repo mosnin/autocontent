@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     # Sign in with Admetos (OIDC). On only when all three are set, and then
     # it is the ONLY human sign-in: Clerk JWTs are refused (PATs still work).
     # Unprefixed on purpose: the web app reads the same three variables.
+    # Managed releases explicitly refuse an incomplete identity configuration.
+    admetos_required: bool = Field(False, validation_alias="ADMETOS_REQUIRED")
     admetos_issuer: str = Field("", validation_alias="ADMETOS_ISSUER")
     admetos_client_id: str = Field("", validation_alias="ADMETOS_CLIENT_ID")
     admetos_client_secret: str = Field("", validation_alias="ADMETOS_CLIENT_SECRET")
