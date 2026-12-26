@@ -181,6 +181,9 @@ TOOL_POLICY: dict[str, ToolPolicy] = {
     "run_revenue_attribution": WRITE,
     "list_revenue_runs": READ,
     "get_revenue_run": READ,
+    "list_creative_versions": READ,
+    "campaign_opportunities": READ,
+    "campaign_retest": READ,
     "campaign_revenue_proof": READ,
     "evaluate_revenue_conversion": WRITE,  # records a decision, sends nothing
     "list_revenue_conversions": READ,

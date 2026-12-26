@@ -50,7 +50,7 @@ log = logging.getLogger(__name__)
 
 APP_ID = "marketer"
 SOURCE = f"adm://{APP_ID}"
-ORIGIN = "https://marketer.sh"
+ORIGIN = "https://www.marketer.sh"
 
 # --------------------------------------------------------------- objects
 

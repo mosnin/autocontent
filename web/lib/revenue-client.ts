@@ -25,6 +25,7 @@ export type ProofStatus = "not_proven" | "insufficient_evidence" | "proven";
 export type MoneyByCurrency = Record<string, { won_minor: number; attributed_minor: number }>;
 
 export interface RevenueOverview {
+  needs_refresh?: boolean;
   engine: string;
   policy: RevenuePolicy;
   sources: RevenueSource[];
@@ -180,6 +181,7 @@ export const PROOF_LABEL: Record<ProofStatus, string> = {
 
 export const REASON_LABEL: Record<string, string> = {
   not_won: "Not won",
+  conflicting_revision: "Conflicting deal reports require review",
   no_identity: "Deal names no person",
   no_touch_for_subject: "No touch for this person",
   no_touch_in_window: "No touch in the window",
@@ -196,6 +198,8 @@ export const REASON_LABEL: Record<string, string> = {
 /** Why a deal is on the ledger but never credited. */
 export const NOT_CREDITABLE_LABEL: Record<string, string> = {
   no_amount: "The deal has no amount",
+  missing_close_time: "The original close date is missing",
+  conflicting_revision: "Conflicting deal reports require review",
   currency_unsupported: "Its currency is not counted",
   amount_not_exact: "Its amount is not exact",
 };
@@ -255,4 +259,37 @@ export async function revenueMutate<T>(path: string, method: string, body?: unkn
     throw new Error(detail);
   }
   return res.json() as Promise<T>;
+}
+
+export interface BudgetEvidence {
+  campaign_urn: string;
+  status: ProofStatus;
+  currency: string | null;
+  proven_revenue_minor: number;
+  counted_outcomes: number;
+  spend_minor: number | null;
+  spend_currency: string;
+  return_on_spend: string | null;
+  run_as_of: string | null;
+  run_id: string | null;
+  period_start: string;
+  period_end_exclusive: string;
+  touch_window_days: number;
+  needs_refresh: boolean;
+  reasons: string[];
+}
+
+/** Never use an old approval snapshot when a fresh read is missing. */
+export function budgetSummary(proof: BudgetEvidence, campaign: string) {
+  if (proof.campaign_urn !== campaign || !proof.period_start || !proof.period_end_exclusive ||
+      typeof proof.needs_refresh !== "boolean") return "Reporting period unavailable";
+  if (proof.needs_refresh) return "Refresh attribution before using these figures";
+  if (!proof.run_id || !proof.run_as_of) return "No attribution run yet";
+  if (proof.counted_outcomes === 0 || !proof.currency) return "No credited deals in this period";
+  const booked = formatMinor(proof.proven_revenue_minor, proof.currency);
+  const deals = proof.counted_outcomes === 1 ? "1 deal" : proof.counted_outcomes + " deals";
+  const ratio = proof.status === "proven" && proof.currency === proof.spend_currency &&
+    proof.spend_minor != null && proof.spend_minor > 0 && proof.return_on_spend != null
+    ? " · " + proof.return_on_spend + "× spend" : "";
+  return PROOF_LABEL[proof.status] + " · " + deals + " · " + booked + " booked" + ratio;
 }
