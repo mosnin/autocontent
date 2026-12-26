@@ -168,3 +168,40 @@
 @media (min-width: 80rem) {
   .app-grouped-table > div { overflow: visible; }
 }
+
+/* Keep the complete campaign and selection in one narrow viewport. */
+@media (max-width: 39.99rem) {
+  .app-view-header { gap: .375rem; }
+  .app-campaigns table { table-layout: fixed; }
+  .app-campaigns th[data-field="select"] { width: 2rem; }
+  .app-campaigns th[data-field]:not([data-field="select"]),
+  .app-campaigns td[data-field="status"] { display: none; }
+  .app-campaigns tbody, .app-campaigns thead { display: block; }
+  .app-campaigns tr { display: table; width: 100%; table-layout: fixed; }
+  .app-campaigns tbody tr.app-row-hover {
+    display: grid;
+    height: auto;
+    min-height: 2.75rem;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: center;
+    padding: .5rem .75rem .5rem 0;
+    row-gap: .125rem;
+  }
+  .app-campaigns td[data-field] { min-width: 0; padding: 0; }
+  .app-campaigns td[data-field="select"] { padding-left: .5rem; }
+  .app-campaigns td[data-field="name"] { grid-column: 2; padding-right: .375rem; }
+  .app-campaigns td[data-field="budget_usd"] { grid-column: 3; font-variant-numeric: tabular-nums; }
+  .app-campaigns td[data-field="ends_at"], .app-campaigns td[data-field="objective"] {
+    grid-column: 2 / -1;
+    overflow: hidden;
+  }
+  .app-campaigns td[data-field="ends_at"]:has(.hidden) { display: none; }
+  .app-campaigns td[data-field="ends_at"] > span, .app-campaigns td[data-field="objective"] span { font-size: .75rem; }
+}
+
+/* Sidebar and its mobile portal use the same neutral selection contrast. */
+body:has(.app-window), .app-window {
+  --color-sidebar-accent: hsl(var(--foreground) / 0.07);
+  --color-sidebar-accent-foreground: hsl(var(--foreground));
+  --color-sidebar-border: hsl(var(--border));
+}

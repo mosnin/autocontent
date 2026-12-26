@@ -42,10 +42,10 @@ export function SquareHeader() {
     // The view header: one 52px row, the title and the product it sits in,
     // then the actions (app/app-shell.css).
     <header className="app-view-header w-full shrink-0">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
         <SidebarTrigger className="-ml-2 rounded-full" />
         <div className="flex min-w-0 items-center gap-2">
-          <Icon className="text-muted-foreground size-4 shrink-0" />
+          <Icon className="text-muted-foreground hidden sm:block size-4 shrink-0" />
           {pages.length > 1 ? (
             // The place's other pages live here, not in the sidebar.
             <DropdownMenu>
@@ -84,7 +84,7 @@ export function SquareHeader() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1 sm:gap-2">
         <button
           type="button"
           onClick={openCommandPalette}
@@ -124,8 +124,10 @@ function PrimaryAction({ pathname }: { pathname: string }) {
     <Link
       className="bg-foreground text-background focus-ring inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-opacity hover:opacity-85"
       href={primary.href}
+      aria-label={primary.label}
     >
-      {primary.label}
+      <span className="sm:hidden">New</span>
+      <span className="hidden sm:inline">{primary.label}</span>
     </Link>
   );
 }

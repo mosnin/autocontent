@@ -51,6 +51,7 @@ export function CampaignsClient({
   const [budget, setBudget] = React.useState("50");
   const [endsAt, setEndsAt] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const creation = React.useRef<{ input: string; request: string } | null>(null);
 
   const create = async () => {
     if (!name.trim()) {
@@ -59,13 +60,22 @@ export function CampaignsClient({
     }
     setBusy(true);
     try {
-      const campaign = await campaignMutate("/api/v1/campaigns", "POST", {
+      const draft = {
         name: name.trim(),
         objective,
         budget_usd: budget || "50",
         ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+      };
+      // Keep the request ID in this form for a retry after a lost reply.
+      const input = JSON.stringify(draft);
+      if (creation.current?.input !== input) {
+        creation.current = { input, request: crypto.randomUUID() };
+      }
+      const campaign = await campaignMutate("/api/v1/campaigns", "POST", {
+        ...draft, request_id: creation.current.request,
       });
-      toast.success("Campaign created - add lanes and press start");
+      creation.current = null;
+      toast.success("Draft created. Add lanes and review before starting.");
       router.push(`/campaigns/${campaign.id}`);
     } catch (e) {
       toastActionError(e instanceof Error ? e.message : undefined, "Couldn't create the campaign");
@@ -88,7 +98,7 @@ export function CampaignsClient({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cmp-budget">Credit budget (USD)</Label>
-              <Input id="cmp-budget" type="number" min={1} step="1"
+              <Input id="cmp-budget" type="number" min="0.01" step="0.01"
                 value={budget} onChange={(e) => setBudget(e.target.value)} />
             </div>
           </div>
